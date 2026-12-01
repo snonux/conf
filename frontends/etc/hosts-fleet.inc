@@ -71,6 +71,8 @@ fd02:ca0b:f1cb:20::128 pi3.lan6 pi3.lan6.buetow.org
 192.168.2.132 f2.wg0.wan.buetow.org f2.wg0
 192.168.2.203 pi0.wg0.wan.buetow.org pi0.wg0
 192.168.2.204 pi1.wg0.wan.buetow.org pi1.wg0
+192.168.2.206 pi2.wg0.wan.buetow.org pi2.wg0
+192.168.2.207 pi3.wg0.wan.buetow.org pi3.wg0
 192.168.2.200 earth.wg0.wan.buetow.org earth.wg0
 192.168.2.201 pixel7pro.wg0.wan.buetow.org pixel7pro.wg0
 192.168.2.133 f3.wg0.wan.buetow.org f3.wg0
@@ -87,6 +89,8 @@ fd42:beef:cafe:2::131 f1.wg0.wan.buetow.org f1.wg0
 fd42:beef:cafe:2::132 f2.wg0.wan.buetow.org f2.wg0
 fd42:beef:cafe:2::203 pi0.wg0.wan.buetow.org pi0.wg0
 fd42:beef:cafe:2::204 pi1.wg0.wan.buetow.org pi1.wg0
+fd42:beef:cafe:2::206 pi2.wg0.wan.buetow.org pi2.wg0
+fd42:beef:cafe:2::207 pi3.wg0.wan.buetow.org pi3.wg0
 fd42:beef:cafe:2::200 earth.wg0.wan.buetow.org earth.wg0
 fd42:beef:cafe:2::201 pixel7pro.wg0.wan.buetow.org pixel7pro.wg0
 fd42:beef:cafe:2::133 f3.wg0.wan.buetow.org f3.wg0

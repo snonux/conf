@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Managed by gonf (rocky_mesh_zone). Zone of wg0 on pi2/pi3. The default
+     zone "public" admits ssh, http, cockpit, DNS and 2222, and f3s_guard only
+     filters eth0, so wg0 needs its own zone. DROP also drops ICMP, hence the
+     two protocol entries. There is no forward element: nothing crosses from
+     wg0 to the LAN or to Docker. -->
+<zone target="DROP">
+  <short>wgmesh</short>
+  <description>WireGuard mesh: ICMP only, everything else is dropped.</description>
+  <interface name="wg0"/>
+  <protocol value="icmp"/>
+  <protocol value="ipv6-icmp"/>
+</zone>

@@ -167,6 +167,8 @@ var wireGuardAddresses = []WireGuardAddress{
 	{Name: "f2", IPv4: "192.168.2.132", IPv6: "fd42:beef:cafe:2::132"},
 	{Name: "pi0", IPv4: "192.168.2.203", IPv6: "fd42:beef:cafe:2::203"},
 	{Name: "pi1", IPv4: "192.168.2.204", IPv6: "fd42:beef:cafe:2::204"},
+	{Name: "pi2", IPv4: "192.168.2.206", IPv6: "fd42:beef:cafe:2::206"},
+	{Name: "pi3", IPv4: "192.168.2.207", IPv6: "fd42:beef:cafe:2::207"},
 	{Name: "earth", IPv4: "192.168.2.200", IPv6: "fd42:beef:cafe:2::200"},
 	{Name: "pixel7pro", IPv4: "192.168.2.201", IPv6: "fd42:beef:cafe:2::201"},
 }

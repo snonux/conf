@@ -65,5 +65,16 @@ pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30222 label "dst_forgejo_ssh"
 pass out on wg0 proto tcp to { 192.168.2.130 192.168.2.131 192.168.2.132 } port 3900  label "dst_garage"
 
+# pi2 and pi3 are mesh members only so that the frontends can connect to them.
+# They may open no connection to this host, nor through it to other peers or
+# the Internet (both frontends forward). ICMP echo to this host's own mesh
+# address stays for diagnostics. The frontends' own connections to the Pis are
+# unaffected: their replies match existing state. These quick rules must stay
+# ahead of the general mesh rule.
+table <wg_status_hosts> const { 192.168.2.206 192.168.2.207 fd42:beef:cafe:2::206 fd42:beef:cafe:2::207 }
+pass in quick on wg0 inet proto icmp from <wg_status_hosts> to (wg0) icmp-type echoreq label "wg_status_icmp"
+pass in quick on wg0 inet6 proto icmp6 from <wg_status_hosts> to (wg0) icmp6-type echoreq label "wg_status_icmp6"
+block drop in quick on wg0 from <wg_status_hosts> label "wg_status_block"
+
 # Authenticated mesh access, including rsync and administrative monitoring.
 pass in on wg0 label "wg_mesh_in"

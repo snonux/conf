@@ -30,6 +30,22 @@ func (KernelAudit) DescUnits() string {
 	return "Installs rocky-kernel-audit SystemdTimer (daily, per-host calendar)"
 }
 
+func (Mesh) DescPerms() string {
+	return "Keeps /etc/wireguard private without touching its content, as on r0-r2"
+}
+
+func (Mesh) DescSelinux() string {
+	return "Keeps SELinux enforcing with only wireguard_t permissive, as on r0-r2"
+}
+
+func (Mesh) DescService() string {
+	return "Installs wireguard-tools and enables wg-quick@wg0 once the generator has installed wg0.conf"
+}
+
+func (Mesh) DescZone() string {
+	return "Puts wg0 in a firewalld zone that drops everything except ICMP"
+}
+
 func (PowerButton) DescUnit() string {
 	return "Installs and enables (without starting) the boot-time power-button catch-up unit on the hosts marked BhyveGuest"
 }

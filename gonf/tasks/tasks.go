@@ -66,6 +66,8 @@ func Register() {
 	// rocky_kernel_audit_packages installs its own ksh interpreter, so it
 	// also deploys on its own.
 	RegisterOnCluster(cluster.NameRockyPis, rocky.KernelAudit{}, rocky.Goprecords{})
+	// wg0 on the Pis: firewalld zone first, then wg-quick as on the r-nodes.
+	RegisterOnCluster(cluster.NameRockyPis, rocky.Mesh{})
 	RegisterMethods(pihole.Deployment{}, WithPrefix("pihole_"), OnCluster(cluster.NameRockyPis))
 	RegisterOnCluster(cluster.NameRockyPis, pihole.Firewall{})
 
