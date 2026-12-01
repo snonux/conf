@@ -27,6 +27,8 @@ import (
 // kept: the user decides about their removal. SELinux wireguard_t is
 // Base.SelinuxWireguard's.
 //
+// rocky.Mesh reuses Perms and Service for pi2/pi3, where firewalld is on.
+//
 // Register with OnCluster(cluster.NameRockyK3s); nothing here is per host.
 type WireGuard struct {
 	RequiresRoot

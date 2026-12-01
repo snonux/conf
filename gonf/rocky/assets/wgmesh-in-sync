@@ -1,0 +1,27 @@
+#!/bin/sh
+# Managed by gonf (rocky_mesh_zone).
+# Succeeds only if the running firewalld uses exactly the wgmesh zone and the
+# wgmesh-deny policy that are on disk, and wg0 is in that zone. Comparing the
+# whole definition, not just the target, also catches an earlier reload that
+# failed. firewall-offline-cmd reads the files; firewall-cmd asks the daemon.
+set -u
+
+# The first line is the name, which may carry "(active)"; skip it.
+_body() { sed -e 1d -e 's/[[:space:]]*$//'; }
+
+# _same OPTION...: compares the definition on disk with the running one.
+_same() {
+	disk=$(firewall-offline-cmd "$@" 2>/dev/null) || return 1
+	live=$(firewall-cmd "$@" 2>/dev/null) || return 1
+	disk=$(printf '%s\n' "$disk" | _body)
+	live=$(printf '%s\n' "$live" | _body)
+	[ -n "$disk" ] && [ "$disk" = "$live" ]
+}
+
+_fail() { echo "wgmesh: $*" >&2; exit 1; }
+
+_same --info-zone=wgmesh || _fail 'the running zone wgmesh differs from the file'
+_same --info-policy=wgmesh-deny || _fail 'the running policy wgmesh-deny differs from the file'
+firewall-cmd --info-zone=wgmesh | grep -Eq '^[[:space:]]*target: DROP$' || _fail 'the zone target is not DROP'
+firewall-cmd --info-policy=wgmesh-deny | grep -Eq '^[[:space:]]*target: DROP$' || _fail 'the policy target is not DROP'
+[ "$(firewall-cmd --get-zone-of-interface=wg0 2>/dev/null)" = wgmesh ] || _fail 'wg0 is not in the zone wgmesh'
