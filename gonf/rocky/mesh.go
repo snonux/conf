@@ -82,6 +82,10 @@ func (Mesh) OptsBind() TaskOptions {
 // step restarts the tunnel. The drop-in describes what happens when firewalld
 // restarts, stops or crashes.
 func (Mesh) Bind() {
+	// wireguard-tools ships wg-quick@.service. Without that unit, systemd
+	// ignores the drop-in, so the unit check below would fail on every run
+	// of a first install. Mesh.Service declares the package too.
+	tools := Package("wireguard-tools")
 	EnsureDir("/usr/local/sbin", RootOwned)
 	firewall := InstallFile(meshFirewall, paths.GonfAsset("rocky", "wg0-firewall"), RootExec)
 	EnsureDir(meshUnitDir, RootOwned)
@@ -91,7 +95,7 @@ func (Mesh) Bind() {
 		WithName("wg0-forward-block"), DependsOn(firewall))
 	Command("sh", List("-ec", "systemctl daemon-reload\n"+meshUnitLoaded),
 		Unless("sh", List("-c", meshUnitLoaded)),
-		WithName("wg0-unit-reload"), DependsOn(firewall, dropIn))
+		WithName("wg0-unit-reload"), DependsOn(tools, firewall, dropIn))
 }
 
 // Selinux keeps SELinux enforcing with only wireguard_t permissive, as on r0-r2.

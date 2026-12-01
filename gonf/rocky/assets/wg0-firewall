@@ -9,6 +9,10 @@
 # rules. "firewalld is active" is not proof enough: it does not show which
 # rules firewalld loaded.
 #
+# check expects the nft layout of firewalld 1.3 (Rocky 9). firewalld 2.x names
+# its input chains differently (filter_INPUT_dispatch): there check fails and
+# wg0 stays down until this script is updated.
+#
 # The forward block is its own nft table. firewalld accepts DNATed packets
 # ("ct status dnat accept") before any zone or policy, so wgmesh-deny alone
 # would let wg0 reach published container ports. An accept in one base chain
