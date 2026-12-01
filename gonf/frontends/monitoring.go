@@ -21,6 +21,11 @@ const (
 	customOpenBSDPackages = "https://pkgrepo.f3s.buetow.org/openbsd/8.0/packages/amd64/"
 	gogiosPluginDir       = "/usr/local/libexec/nagios"
 	f3sTakenDown          = "/var/db/f3s/monitoring/f3s_taken_down"
+	// gogiosStateDir must survive a reboot: notify_state.json holds CRITICAL
+	// changes that have not been mailed yet. It was /var/run/gogios until
+	// task vr4, but OpenBSD's /etc/rc empties /var/run at every boot. The run
+	// lock in it is a flock(2), which the kernel releases after a crash.
+	gogiosStateDir = "/var/db/gogios"
 )
 
 // Monitoring owns frontend monitoring and custom-package configuration.
@@ -149,11 +154,12 @@ func (Monitoring) Gogios() {
 		plugins := Packages("monitoring-plugins")
 		cleanup := cleanupLegacyGogios()
 		gogios := Package("gogios", WithEnv(map[string]string{"PKG_PATH": customOpenBSDPackages}), IsLatest, DependsOn(cleanup))
-		account := frontendAccount(serviceAccount{Name: "_gogios", Home: "/var/run/gogios"})
+		account := frontendAccount(serviceAccount{Name: "_gogios", Home: gogiosStateDir})
 		statusDir := Dir("/var/www/htdocs/buetow.org/self/gogios", Perm(0o755, "_gogios:_gogios"), DependsOn(account))
-		runDir := Dir("/var/run/gogios", Perm(0o755, "_gogios:_gogios"), DependsOn(account))
+		// Private: only Gogios needs its state; the reports are in statusDir.
+		stateDir := Dir(gogiosStateDir, Perm(0o700, "_gogios:_gogios"), DependsOn(account))
 		mute := installMuteControl(account)
-		config := File("/etc/gogios.json", WithContent(renderGogios(server)), Perm(0o640, "root:_gogios"), DependsOn(plugins, gogios, statusDir, runDir, mute))
+		config := File("/etc/gogios.json", WithContent(renderGogios(server)), Perm(0o640, "root:_gogios"), DependsOn(plugins, gogios, statusDir, stateDir, mute))
 		syncthing := installSyncthingPlugin(syncthingSource, account)
 		if syncthing == nil {
 			return
@@ -163,7 +169,7 @@ func (Monitoring) Gogios() {
 		removeStaleDNSRoleFiles()
 		gogiosUser := WithCronUser("_gogios")
 		// -renotify and -force run at minute 2, off the */5 grid: Gogios
-		// (1.6.0+) serialises runs with a lock in /var/run/gogios, where a
+		// (1.6.0+) serialises runs with a lock in gogiosStateDir, where a
 		// plain run skips and these two wait, so the offset keeps them from
 		// waiting on (or re-running right after) a plain run.
 		CronAt("gogios-renotify", "2 7 * * *", "/usr/local/bin/gogios -renotify >/dev/null 2>&1", gogiosUser, cronDeps)
@@ -173,10 +179,11 @@ func (Monitoring) Gogios() {
 		// WARNING/UNKNOWN changes still wait for the 07:02 renotify.
 		CronAt("gogios-checks", "*/5 * * * *", "/usr/local/bin/gogios >/dev/null 2>&1", gogiosUser, cronDeps)
 		CronAt("gogios-force", "2 3 * * 0", "/usr/local/bin/gogios -force >/dev/null 2>&1", gogiosUser, cronDeps)
+		// The old state directory had to be recreated at every boot.
 		File("/etc/rc.local",
-			WithLine("if [ ! -d /var/run/gogios ]; then mkdir /var/run/gogios; fi"),
-			WithLine("chown _gogios /var/run/gogios"),
-			RootOwned, WithName("gogios-rc-local"), DependsOn(account, mute))
+			WithoutLine("if [ ! -d /var/run/gogios ]; then mkdir /var/run/gogios; fi"),
+			WithoutLine("chown _gogios /var/run/gogios"),
+			RootOwned, WithName("gogios-rc-local"), DependsOn(config, mute))
 	})
 }
 
@@ -345,7 +352,7 @@ func renderGogios(server Server) string {
 		CheckTimeoutS:             10,
 		CheckConcurrency:          3,
 		MinNotifyIntervalS:        3600,
-		StateDir:                  "/var/run/gogios",
+		StateDir:                  gogiosStateDir,
 		HTMLStatusFile:            "/var/www/htdocs/buetow.org/self/gogios/index.html",
 		PeerURL:                   "https://" + peer.FQDN + "/gogios/index.json",
 		PeerPrimaryName:           MustServer(Master).FQDN,

@@ -125,8 +125,9 @@ ssh -p 2 rex@<server> "doas rcctl check httpd relayd smtpd nsd"
 - User `_gogios`, config `/etc/gogios.json` (`renderGogios` in
   `../gonf/frontends/monitoring.go`), output
   `/var/www/htdocs/buetow.org/self/gogios/index.html`, state
-  `/var/run/gogios/state.json`.
-- Cron every 5 minutes 08:00-22:00. `RunInterval` per check is independent:
+  `/var/db/gogios/` (private; it must survive reboots, and `/etc/rc` empties
+  `/var/run` at boot).
+- Cron every 5 minutes, around the clock. `RunInterval` per check is independent:
   a 3600 s TLS check only reruns when its interval expired.
 
 ## Raspberry Pi roles (for monitoring)

@@ -12,9 +12,30 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
+# OpenBSD's /etc/rc empties /var/run at every boot, and the state holds CRITICAL
+# changes that have not been mailed yet. So it must not be there (task vr4).
+STATE_DIR = "/var/db/gogios"
+OLD_STARTUP_LINES = (
+    "if [ ! -d /var/run/gogios ]; then mkdir /var/run/gogios; fi",
+    "chown _gogios /var/run/gogios")
 
 
 class GogiosPlanTests(unittest.TestCase):
+    def check_persistent_state(self, operations, startup_lines):
+        """The state directory is private, and both hosts drop the old lines."""
+        directories = [op for op in operations if op.get("path") == STATE_DIR]
+        self.assertEqual(
+            [(op["mode"], op["owner"], op["group"]) for op in directories],
+            [("0700", "_gogios", "_gogios")] * 2)
+        removed = [line for op in operations if op.get("path") == "/etc/rc.local"
+                   for line in op.get("remove_lines", [])]
+        for line in OLD_STARTUP_LINES:
+            self.assertEqual(startup_lines.count(line), 0)
+            self.assertEqual(removed.count(line), 2)
+        leftovers = [op for op in operations if "/var/run/gogios" in json.dumps(
+            {key: value for key, value in op.items() if key != "remove_lines"})]
+        self.assertEqual(leftovers, [])
+
     def test_all_writers_preserve_private_mode_and_identical_configuration(self):
         binary = os.environ.get("GONF_TEST_BINARY")
         command = [binary] if binary else ["go", "run", "./cmd/gonf"]
@@ -34,11 +55,9 @@ class GogiosPlanTests(unittest.TestCase):
                     startup_lines = [line for op in operations
                                      if op.get("path") == "/etc/rc.local"
                                      for line in op.get("add_lines", [])]
-                    for line in (
-                            "rm -f /var/db/f3s/monitoring/f3s_taken_down",
-                            "if [ ! -d /var/run/gogios ]; then mkdir /var/run/gogios; fi",
-                            "chown _gogios /var/run/gogios"):
-                        self.assertEqual(startup_lines.count(line), 2)
+                    self.assertEqual(startup_lines.count(
+                        "rm -f /var/db/f3s/monitoring/f3s_taken_down"), 2)
+                    self.check_persistent_state(operations, startup_lines)
                 configs = [op for op in operations
                            if op.get("path") == "/etc/gogios.json"]
                 self.assertEqual(len(configs), 2)
@@ -48,6 +67,7 @@ class GogiosPlanTests(unittest.TestCase):
                         (config["mode"], config["owner"], config["group"]),
                         ("0640", "root", "_gogios"))
                     contents.append(json.loads(base64.b64decode(config["content_b64"])))
+                    self.assertEqual(contents[-1]["StateDir"], STATE_DIR)
                 if baseline is None:
                     baseline = contents
                 self.assertEqual(contents, baseline)
