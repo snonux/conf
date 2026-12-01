@@ -3,7 +3,7 @@
      zone "public" admits ssh, http, cockpit, DNS and 2222, and f3s_guard only
      filters eth0, so wg0 needs its own zone. DROP also drops ICMP, hence the
      two protocol entries. The zone alone does not stop traffic forwarded from
-     wg0 to Docker: see the policy wgmesh-deny. -->
+     wg0 to Docker: see the policy wgmesh-deny and wg0-firewall. -->
 <zone target="DROP">
   <short>wgmesh</short>
   <description>WireGuard mesh: ICMP only, everything else is dropped.</description>

@@ -1,0 +1,58 @@
+#!/bin/sh
+# Managed by gonf (rocky_mesh_bind). Firewall gate of wg-quick@wg0.
+#
+#   wg0-firewall load   load the forward block (atomic, safe to repeat)
+#   wg0-firewall check  succeed if the block and firewalld's wg0 rules are live
+#   wg0-firewall start  load, then wait up to 30 seconds for check
+#
+# The unit runs "start" as ExecStartPre, so wg0 does not come up without its
+# rules. "firewalld is active" is not proof enough: it does not show which
+# rules firewalld loaded.
+#
+# The forward block is its own nft table. firewalld accepts DNATed packets
+# ("ct status dnat accept") before any zone or policy, so wgmesh-deny alone
+# would let wg0 reach published container ports. An accept in one base chain
+# does not stop a drop in another one, so this drop always wins. It does not
+# depend on firewalld and stays loaded when firewalld reloads or stops.
+set -u
+
+load() {
+	# Adding the table first lets the delete succeed when it does not exist.
+	nft -f - <<'NFT'
+add table inet wg0_forward
+delete table inet wg0_forward
+table inet wg0_forward {
+	chain forward {
+		type filter hook forward priority -200; policy accept;
+		iifname "wg0" counter drop
+	}
+}
+NFT
+}
+
+# _has CHAIN REGEX: the live chain (family, table and name) has a matching line.
+_has() { nft list chain $1 2>/dev/null | grep -Eq "$2"; }
+
+check() {
+	_has 'inet wg0_forward forward' 'type filter hook forward priority' || { why='the forward chain is not loaded'; return 1; }
+	_has 'inet wg0_forward forward' '^[[:space:]]*iifname "wg0" counter packets [0-9]+ bytes [0-9]+ drop$' || { why='the forward block is not loaded'; return 1; }
+	_has 'inet firewalld filter_INPUT' '^[[:space:]]*jump filter_INPUT_ZONES$' || { why='the firewalld input rules are not loaded'; return 1; }
+	_has 'inet firewalld filter_INPUT_ZONES' '^[[:space:]]*iifname "wg0" goto filter_IN_wgmesh$' || { why='firewalld does not send wg0 to wgmesh'; return 1; }
+	_has 'inet firewalld filter_IN_wgmesh' '^[[:space:]]*drop$' || { why='the zone wgmesh does not drop'; return 1; }
+}
+
+why=
+case "${1:-}" in
+load) load ;;
+check) check || { echo "wg0-firewall: $why" >&2; exit 1; } ;;
+start)
+	load || { echo 'wg0-firewall: cannot load the forward block' >&2; exit 1; }
+	tries=0
+	until check; do
+		tries=$((tries + 1))
+		[ "$tries" -lt 30 ] || { echo "wg0-firewall: gave up: $why" >&2; exit 1; }
+		sleep 1
+	done
+	;;
+*) echo 'usage: wg0-firewall load|check|start' >&2; exit 2 ;;
+esac

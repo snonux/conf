@@ -2,12 +2,14 @@
 <!-- Managed by gonf (rocky_mesh_zone). Docker's policy docker-forwarding
      (priority -1) accepts traffic from ANY zone to its containers, and a
      policy with a negative priority is evaluated before the zones, so it wins
-     over the DROP target of wgmesh. This one has a lower priority number, is
-     evaluated first and drops everything forwarded from wg0. ANY does not
-     include the host itself: the zone wgmesh decides about that. -->
+     over the DROP target of wgmesh. This one has a lower priority number and
+     is evaluated first. It does not cover DNATed packets (published container
+     ports): firewalld accepts those before any policy. The nft table
+     wg0_forward (wg0-firewall) drops them. ANY does not include the host
+     itself: the zone wgmesh decides about that. -->
 <policy target="DROP" priority="-100">
   <short>wgmesh-deny</short>
-  <description>Nothing is forwarded from the WireGuard mesh.</description>
+  <description>No forwarding from the WireGuard mesh, except DNATed packets (see wg0-firewall).</description>
   <ingress-zone name="wgmesh"/>
   <egress-zone name="ANY"/>
 </policy>

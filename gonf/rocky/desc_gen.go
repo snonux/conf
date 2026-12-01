@@ -30,7 +30,9 @@ func (KernelAudit) DescUnits() string {
 	return "Installs rocky-kernel-audit SystemdTimer (daily, per-host calendar)"
 }
 
-func (Mesh) DescBind() string { return "Lets wg-quick@wg0 run only while firewalld is running" }
+func (Mesh) DescBind() string {
+	return "Blocks all forwarding from wg0 and lets the tunnel run only with its firewall"
+}
 
 func (Mesh) DescPerms() string {
 	return "Keeps /etc/wireguard private without touching its content, as on r0-r2"
@@ -45,7 +47,7 @@ func (Mesh) DescService() string {
 }
 
 func (Mesh) DescZone() string {
-	return "Puts wg0 in a firewalld zone that drops everything except ICMP and forwards nothing"
+	return "Puts wg0 in a firewalld zone that drops everything except ICMP, with a policy against forwarding"
 }
 
 func (PowerButton) DescUnit() string {

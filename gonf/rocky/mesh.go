@@ -17,10 +17,11 @@ import (
 // http, cockpit, DNS and 2222. f3s_guard does not help: it only filters
 // eth0. Two things keep wg0 from running unfiltered:
 //   - Zone gives wg0 a drop-by-default zone, plus a policy against
-//     forwarding. Service needs Zone, so gonf never starts the tunnel before
-//     firewalld uses both.
-//   - Bind makes systemd run the tunnel only while firewalld runs, at boot
-//     and later. It does not check which rules firewalld loaded.
+//     forwarding (except DNATed packets, see Bind). Service needs Zone, so
+//     gonf never starts the tunnel before firewalld uses both.
+//   - Bind makes systemd run the tunnel only while firewalld runs, and start
+//     it only after wg0-firewall has loaded its own forward block and found
+//     wg0's firewalld rules live.
 //
 // Register with OnCluster(cluster.NameRockyPis).
 type Mesh struct {
@@ -32,9 +33,15 @@ const (
 	meshPolicyFile = "/etc/firewalld/policies/wgmesh-deny.xml"
 	meshInSync     = "/usr/local/sbin/wgmesh-in-sync"
 	meshUnitDir    = "/etc/systemd/system/wg-quick@wg0.service.d"
+	meshFirewall   = "/usr/local/sbin/wg0-firewall"
 )
 
-// Zone puts wg0 in a firewalld zone that drops everything except ICMP and forwards nothing.
+// meshUnitLoaded succeeds when systemd uses the drop-in as it is on disk.
+const meshUnitLoaded = `test "$(systemctl show -p NeedDaemonReload --value wg-quick@wg0)" = no &&
+systemctl show -p BindsTo --value wg-quick@wg0 | grep -qw firewalld.service &&
+systemctl show -p ExecStartPre --value wg-quick@wg0 | grep -q '/usr/local/sbin/wg0-firewall start'`
+
+// Zone puts wg0 in a firewalld zone that drops everything except ICMP, with a policy against forwarding.
 //
 // Zone installs the zone, the policy and wgmesh-in-sync, which compares both
 // definitions on disk with the running firewalld. The reload depends on that
@@ -60,15 +67,31 @@ func (Mesh) Zone() {
 		WithName("wgmesh-loaded"), DependsOn(reload))
 }
 
-// Bind lets wg-quick@wg0 run only while firewalld is running.
+// OptsBind records Zone first: wg0-firewall check needs its rules.
+func (Mesh) OptsBind() TaskOptions {
+	return TaskOptions{Needs(Mesh.Zone)}
+}
+
+// Bind blocks all forwarding from wg0 and lets the tunnel run only with its firewall.
 //
-// Bind installs a drop-in with BindsTo= and After=firewalld.service. Loading
-// it does not restart the tunnel. The drop-in describes what happens when
-// firewalld restarts, stops or crashes.
+// Bind installs wg0-firewall and a drop-in with BindsTo= and
+// After=firewalld.service that runs "wg0-firewall start" before each tunnel
+// start. Both reloads below depend on the live state, not on a file change,
+// so one that failed is retried by the next run. The block is also loaded
+// now, because a running tunnel would only get it at its next start. Neither
+// step restarts the tunnel. The drop-in describes what happens when firewalld
+// restarts, stops or crashes.
 func (Mesh) Bind() {
+	EnsureDir("/usr/local/sbin", RootOwned)
+	firewall := InstallFile(meshFirewall, paths.GonfAsset("rocky", "wg0-firewall"), RootExec)
 	EnsureDir(meshUnitDir, RootOwned)
 	dropIn := InstallFile(meshUnitDir+"/10-firewalld.conf", paths.GonfAsset("rocky", "wg0-firewalld.conf"), RootOwned)
-	DaemonReload(OnChange(dropIn))
+	Command("sh", List("-c", meshFirewall+" load && "+meshFirewall+" check"),
+		Unless("sh", List("-c", meshFirewall+" check")),
+		WithName("wg0-forward-block"), DependsOn(firewall))
+	Command("sh", List("-ec", "systemctl daemon-reload\n"+meshUnitLoaded),
+		Unless("sh", List("-c", meshUnitLoaded)),
+		WithName("wg0-unit-reload"), DependsOn(firewall, dropIn))
 }
 
 // Selinux keeps SELinux enforcing with only wireguard_t permissive, as on r0-r2.
