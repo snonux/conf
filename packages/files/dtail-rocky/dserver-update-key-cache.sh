@@ -46,10 +46,20 @@ lock=$RUNDIR/key-cache.lock
 # The daemon's start and the periodic job can start a refresh at the same
 # moment (a systemd timer catches up at boot). Wait a bounded time for the
 # other refresh; a lock that is still held after that belongs to a hung
-# refresh or is stale, and is reported.
+# refresh or is stale, and is reported. DSERVER_KEY_CACHE_LOCK_WAIT (seconds,
+# digits only) shortens the wait for tests.
 lockwait=${DSERVER_KEY_CACHE_LOCK_WAIT:-300}
+case $lockwait in
+    *[!0-9]*) _fail 'DSERVER_KEY_CACHE_LOCK_WAIT must be a number of seconds' ;;
+esac
 waited=0
 until mkdir -m 700 "$lock" 2>/dev/null; do
+    # Only an existing lock is worth waiting for. Otherwise try once more,
+    # so mkdir shows its real error (read-only or full file system).
+    if [ ! -e "$lock" ] && [ ! -L "$lock" ]; then
+        mkdir -m 700 "$lock" && break
+        _fail "cannot create the lock $lock"
+    fi
     [ "$waited" -lt "$lockwait" ] ||
         _fail "lock held for ${lockwait}s: a refresh hangs, or the lock is stale ($lock)"
     sleep 1

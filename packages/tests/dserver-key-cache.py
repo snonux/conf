@@ -109,6 +109,32 @@ class CacheSecurity(unittest.TestCase):
                 self.assertGreaterEqual(time.monotonic() - started, 2)
                 self.assertTrue(lock.exists(), 'must not remove a lock it does not own')
 
+    def test_all_variants_refuse_a_wait_that_is_not_a_number(self):
+        for variant, name in enumerate(SCRIPTS):
+            with self.subTest(script=name):
+                _, _, script = self.fixture(variant)
+                proc = self.run_with_wait(script, '1+1')
+                out, err = proc.communicate(timeout=15)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn('must be a number of seconds', err)
+
+    def test_all_variants_show_a_real_lock_error(self):
+        # A file system error must not look like a held lock.
+        for variant, name in enumerate(SCRIPTS):
+            with self.subTest(script=name):
+                base, _, script = self.fixture(variant)
+                self.run_script(script)
+                content = script.read_text().replace(
+                    'lock=$RUNDIR/key-cache.lock', 'lock=$RUNDIR/missing/key-cache.lock')
+                script.write_text(content)
+                started = time.monotonic()
+                proc = self.run_with_wait(script, 10)
+                out, err = proc.communicate(timeout=15)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn('cannot create the lock', err)
+                self.assertNotIn('lock held', err)
+                self.assertLess(time.monotonic() - started, 5)
+
     def test_all_variants_two_refreshes_at_once(self):
         for variant, name in enumerate(SCRIPTS):
             with self.subTest(script=name):
