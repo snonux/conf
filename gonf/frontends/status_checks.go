@@ -13,8 +13,9 @@ import (
 // only base perl modules: fishfinger has no python3.
 const statusFilePlugin = "/usr/local/bin/check_status_file"
 
-// statusFileHosts serve a status file on their wg0 address. pf lets the
-// frontends reach them there (<wg_status_hosts> in pf.conf.tpl).
+// statusFileHosts serve a status file on their wg0 address. The frontends
+// connect out to them; pf.conf.tpl's <wg_status_hosts> only blocks the
+// hosts' own connections in, apart from ping.
 var statusFileHosts = []string{"pi2", "pi3"}
 
 // installStatusFilePlugin installs check_status_file for the checks below.

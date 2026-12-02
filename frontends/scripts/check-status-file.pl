@@ -7,8 +7,9 @@
 #                     [--timeout SECONDS] [--now EPOCH]
 #
 # The Gogios pages are public, so the output is only a fixed reason word,
-# plus the file's age in health mode. Nothing from the file is ever printed,
-# also not in errors, and warnings are discarded. Exit codes are Nagios':
+# plus the file's age in health mode while it is within bounds (at most
+# 600 s). Nothing else from the file is ever printed, also not in errors,
+# and warnings are discarded. Exit codes are Nagios':
 # 0 OK, 2 CRITICAL, 3 UNKNOWN.
 #
 # health: CRITICAL "unreachable" (no connection, timeout), "http" (not 200,
@@ -21,8 +22,11 @@
 #   right schema and host, even when the file is stale or a health item
 #   failed. OK when it is false and the whole file is valid and fresh.
 #   UNKNOWN otherwise: the data cannot be trusted, and health pages for it.
-# Both: an internal error (bad arguments, a crash, the 8 s run limit) is
-#   CRITICAL "error", because health cannot notice a broken alerts check.
+# Both: an internal error (bad arguments, a crash) is CRITICAL "error",
+#   because health cannot notice a broken alerts check. The 8 s run limit
+#   ends a slow fetch inside HTTP::Tiny, which reports it like a timeout:
+#   "unreachable" in health, UNKNOWN "unknown" in alerts. Outside the fetch
+#   it is an "error".
 #
 # Only base perl modules: fishfinger has no python3. --now is for tests.
 use strict;
@@ -109,7 +113,8 @@ sub health {
     my $doc = decode($body);
     finish(CRITICAL, 'invalid') unless $doc && valid($doc, $opt->{host});
     my $age = $opt->{now} - $doc->{generated_at};
-    finish(CRITICAL, 'stale', $age) if $age > MAX_AGE;
+    # No age when stale: it would be an unbounded number from the file.
+    finish(CRITICAL, 'stale') if $age > MAX_AGE;
     finish(CRITICAL, 'future') if -$age > MAX_AHEAD;
     finish(CRITICAL, 'failed', $age < 0 ? 0 : $age) if grep { !$_ } values %{$doc->{health}};
     finish(OK, 'ok', $age < 0 ? 0 : $age);

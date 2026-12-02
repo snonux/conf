@@ -51,6 +51,19 @@ ROUTES = {}
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
+        if self.path == "/drip":
+            body = document()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            try:
+                for byte in body:
+                    self.wfile.write(bytes([byte]))
+                    self.wfile.flush()
+                    time.sleep(0.5)
+            except OSError:
+                pass
+            return
         status, body, delay, headers = ROUTES[self.path]
         time.sleep(delay)
         self.send_response(status)
@@ -154,7 +167,8 @@ class PluginTest(unittest.TestCase):
     def test_health_time_bounds(self):
         route("ok", document())
         self.expect("health", "ok", 0, "OK: ok (age 600s)", now=NOW + 600)
-        self.expect("health", "ok", 2, "CRITICAL: stale (age 601s)", now=NOW + 601)
+        self.expect("health", "ok", 2, "CRITICAL: stale", now=NOW + 601)
+        self.expect("health", "ok", 2, "CRITICAL: stale", now=NOW + 4242424)
         self.expect("health", "ok", 0, "OK: ok (age 0s)", now=NOW - 300)
         self.expect("health", "ok", 2, "CRITICAL: future", now=NOW - 301)
 
@@ -164,7 +178,7 @@ class PluginTest(unittest.TestCase):
 
     def test_health_stale_beats_failed(self):
         body = document(health={"dns_udp": False})
-        self.expect("health", route("stalefail", body), 2, "CRITICAL: stale (age 700s)",
+        self.expect("health", route("stalefail", body), 2, "CRITICAL: stale",
                     now=NOW + 700)
 
     def test_health_ignores_alerts(self):
@@ -189,6 +203,37 @@ class PluginTest(unittest.TestCase):
                     3, "UNKNOWN: unknown")
         self.expect("alerts", route("activestr", document(alerts=alerts("true"))),
                     3, "UNKNOWN: unknown")
+
+    def test_alerts_time_bounds(self):
+        route("ok", document())
+        self.expect("alerts", "ok", 0, "OK: ok", now=NOW + 600)
+        self.expect("alerts", "ok", 0, "OK: ok", now=NOW - 300)
+        self.expect("alerts", "ok", 3, "UNKNOWN: unknown", now=NOW + 601)
+        self.expect("alerts", "ok", 3, "UNKNOWN: unknown", now=NOW - 301)
+
+    def test_missing_fields(self):
+        for field in ("schema", "host", "generated_at", "health", "alerts"):
+            doc = json.loads(document())
+            del doc[field]
+            name = route("drop-" + field, json.dumps(doc).encode())
+            with self.subTest(field=field):
+                self.expect("health", name, 2, "CRITICAL: invalid")
+                self.expect("alerts", name, 3, "UNKNOWN: unknown")
+        for field in ("active", "count", "last_at", "recent"):
+            doc = json.loads(document())
+            del doc["alerts"][field]
+            name = route("drop-alerts-" + field, json.dumps(doc).encode())
+            with self.subTest(field="alerts." + field):
+                self.expect("health", name, 2, "CRITICAL: invalid")
+                self.expect("alerts", name, 3, "UNKNOWN: unknown")
+
+    def test_slow_body_ends_at_the_run_limit(self):
+        # Headers at once, then one byte every half second: no single read
+        # times out, so the plugin's 8 s run limit has to end it.
+        started = time.monotonic()
+        self.expect("health", "drip", 2, "CRITICAL: unreachable")
+        self.expect("alerts", "drip", 3, "UNKNOWN: unknown")
+        self.assertLess(time.monotonic() - started, 2 * 9.5)
 
     def test_alerts_untrusted_is_unknown(self):
         route("ok", document())
