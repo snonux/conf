@@ -10,7 +10,7 @@ Internet -> relayd (OpenBSD, TLS) -> WireGuard -> Traefik -> svc forgejo:80 -> p
 git+ssh  -> relayd :2022 (TCP) ----> NodePort 30222 -------------------------> pod:2222
 ```
 
-- Image `codeberg.org/forgejo/forgejo:17.0.1-rootless`: UID/GID 1000, all
+- Image `codeberg.org/forgejo/forgejo:17.0.2-rootless`: UID/GID 1000, all
   capabilities dropped.
 - SQLite, one writer (`replicas: 1`, strategy `Recreate`). The DB sits on
   the NFS data volume, so WAL is off: `SQLITE_JOURNAL_MODE=DELETE`, 60 s busy
@@ -22,8 +22,10 @@ git+ssh  -> relayd :2022 (TCP) ----> NodePort 30222 -------------------------> p
   [`../docs/nfs-sentinel-initcontainer.md`](../docs/nfs-sentinel-initcontainer.md)).
 - Installer locked (`INSTALL_LOCK=true`), registration disabled.
 
-17.0.0 was held because of upstream Git regressions. Version 17.0.1 includes
-the follow-up Git fixes and is deployed (verified 2026-11-08). The old hold
+17.0.0 was held because of upstream Git regressions. Version 17.0.1 included
+the follow-up Git fixes (verified 2026-11-08); 17.0.2, a security release, is
+deployed since 2026-12-02 (snapshot before it:
+`zdata/enc/nfsdata@lr4-before-forgejo-17.0.2-20261202` on f0). The old hold
 must not be interpreted as a reason to deploy 17.0.0.
 
 The active configuration is `/var/lib/gitea/custom/conf/app.ini`
