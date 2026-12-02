@@ -85,7 +85,7 @@ it does not contact the cluster. The chart archive includes its dependencies.
 
 ```sh
 helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version 93.1.0 --destination /tmp
-podman pull docker.io/library/nginx:1.30.6-alpine@sha256:583b7f2fce1cdb8da5ad5c39ebd3c33b98b87d493190e548bdee1fa8c619c311
+podman pull docker.io/library/nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
 HELM_CHART=/tmp/kube-prometheus-stack-93.1.0.tgz python3 -m unittest discover -s f3s/prometheus/tests -v
 just --justfile f3s/prometheus/Justfile --dry-run firing-alerts
 ```
