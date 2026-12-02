@@ -195,7 +195,7 @@ func registerRockyPiHosts() (pi2, pi3 HostRef) {
 		WithData(rocky.UnattendedCalendar{OnCalendar: "*-*-* *:35:00"}),
 		WithData(rocky.KernelAuditCalendar{OnCalendar: "*-*-* 06:45:00"}),
 		WithData(goprecords.ClientHost{Host: "pi3"}),
-		WithData(rocky.StatusHost{LAN: "10.20.0.128", WG4: "192.168.2.207", WG6: "fd42:beef:cafe:2::207"}),
+		WithData(rocky.StatusHost{LAN: "10.20.0.128", WG4: "192.168.2.207", WG6: "fd42:beef:cafe:2::207", Aux: true}),
 	)
 	return pi2, pi3
 }

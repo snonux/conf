@@ -64,8 +64,13 @@ Tracked here:
 - `docker-pi/dnsmasq.d/99-f3s-lan-wildcard.conf`: `*.f3s.lan.buetow.org` ->
   CARP VIP 10.20.0.138. On the Pis it goes into `~/pihole/etc-dnsmasq.d/`
   (bind-mounted to `/etc/dnsmasq.d`), then `docker compose restart`.
-- `docker-pi/docker-compose.yml`: the live compose file, deployed with the
+- `docker-pi/docker-compose.yml`: the compose file, deployed with the
   wildcard to `~/pihole` on pi2/pi3 by gonf (`./gonf.sh cluster rocky-pis pihole`).
+  It is a gonf template: a Pi marked `StatusHost.Aux` gets extra environment
+  lines from its gonf secrets, so the file in git is not valid YAML on its
+  own. Pi-hole v6 writes `FTLCONF_` values into `pihole.toml` ("CHANGED
+  (env)"); removing a line does not reset the value, so set the default with
+  `pihole-FTL --config <key> <default>` when you remove one.
 
 ```sh
 cd ~/pihole && docker compose ps | logs | restart

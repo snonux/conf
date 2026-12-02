@@ -21,6 +21,10 @@ type StatusHost struct {
 	LAN string // address Pi-hole answers DNS on, checked by the writer
 	WG4 string // wg0 IPv4 address the server listens on
 	WG6 string // wg0 IPv6 address the server listens on
+	// Aux marks a host with host-local settings in gonf secrets
+	// (pis/<host>/aux/...). They are then required: a controller without
+	// them must fail, not silently apply the defaults (see AuxSecret).
+	Aux bool
 }
 
 const (

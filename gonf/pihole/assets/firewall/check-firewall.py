@@ -62,7 +62,15 @@ while True:
    data,peer=key.fileobj.recvfrom(256);key.fileobj.sendto(data,peer)
 '''])
     time.sleep(.15)
-    rules = str(Path(__file__).with_name('f3s-guard.nft'))
+    # f3s-guard.nft is a gonf template: render it without host-local rules,
+    # as for a host that has none (the optional block disappears entirely).
+    template = Path(__file__).with_name('f3s-guard.nft').read_text()
+    start = template.index('\n{{- if .Extra}}')
+    end = template.index('{{- end}}', start) + len('{{- end}}')
+    rendered = template[:start] + template[end:]
+    assert '{{' not in rendered, 'unrendered template marker'
+    rules = '/tmp/f3s-guard-rendered.nft'
+    Path(rules).write_text(rendered)
     run('nft', 'add', 'table', 'inet', 'unrelated_fixture')
     untouched = run('nft', 'list', 'table', 'inet', 'unrelated_fixture')
     for _ in range(2):

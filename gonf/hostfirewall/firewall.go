@@ -16,6 +16,9 @@ type Profile struct {
 	WireGuardPort   uint16
 	// Rules optionally selects a group-owned candidate instead of the template.
 	Rules string
+	// Extra is inserted by templates that support it (the Pi-hole guard):
+	// host-local rules from gonf secrets, empty for most hosts.
+	Extra string
 }
 
 // Stage installs candidates and the guarded activation helper. It neither loads

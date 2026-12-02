@@ -10,6 +10,10 @@ table inet f3s_guard {
     }
     chain from_lan {
         ct state established,related return
+{{- if .Extra}}
+        # Host-local rules from gonf secrets (pis/<host>/aux/guard.nft).
+{{.Extra}}
+{{- end}}
         # Task j24 retired the igc1 recovery aliases 10.98.0.127/.128 and
         # their laptop-only SSH chain: such destinations fall to the drop.
         # Task 074: the old 192.168.1.0/24 resolver addresses were retired in

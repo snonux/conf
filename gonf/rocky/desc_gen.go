@@ -2,6 +2,14 @@
 
 package rocky
 
+func (Aux) DescAddress() string {
+	return "Adds the extra address of the host's secret to eth0, now and in its profile"
+}
+
+func (Aux) DescListen() string {
+	return "Lets services bind to addresses that are not configured yet, and restricts sshd to the addresses in the host's secret"
+}
+
 func (Goprecords) DescUpload() string {
 	return "Installs the goprecords upload client, token, env file and hourly system timer (oneshot + timer), replacing the hand-made units of the same name when present"
 }

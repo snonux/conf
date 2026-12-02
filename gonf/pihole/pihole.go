@@ -8,6 +8,7 @@ import (
 
 	"github.com/snonux/conf/gonf/etchosts"
 	"github.com/snonux/conf/gonf/paths"
+	"github.com/snonux/conf/gonf/rocky"
 )
 
 // Deployment owns the compose file and the LAN wildcard of the Pi-hole
@@ -39,8 +40,18 @@ func hostDNSRows() string {
 // them one at a time when the image tag changes (the compose file pins it).
 func (Deployment) Compose() {
 	rows := hostDNSRows()
-	compose := InstallFile(piholeDir+"/docker-compose.yml",
-		paths.PiholeAsset("docker-compose.yml"), Perm(0o644, "paul:paul"))
+	// A host marked rocky.StatusHost.Aux gets the environment lines of its
+	// secret pis/<host>/aux/pihole.env in its compose file (required for it);
+	// for every other host the file is byte for byte what it was before.
+	// Pi-hole v6 writes such settings into pihole.toml ("CHANGED (env)"), so
+	// removing a line does not reset its value: set the default explicitly.
+	var compose Resource
+	EachHostNamed(func(host string, h rocky.StatusHost) {
+		extra, _ := rocky.AuxSecret(host, h, "pihole.env")
+		compose = InstallFile(piholeDir+"/docker-compose.yml",
+			paths.PiholeAsset("docker-compose.yml"), Perm(0o644, "paul:paul"),
+			WithTemplateData(map[string]string{"Extra": strings.TrimRight(extra, "\n")}))
+	})
 	wildcard := InstallFile(piholeDir+"/etc-dnsmasq.d/99-f3s-lan-wildcard.conf",
 		paths.PiholeAsset("dnsmasq.d/99-f3s-lan-wildcard.conf"), RootOwned)
 	// Privileged validators require a root-owned parent chain; the live mount

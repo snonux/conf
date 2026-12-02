@@ -17,6 +17,7 @@ from the vault; everything else comes from files below this directory.
 | `paths.FrontendSecret("etc/goprecords/<host>.token")`, blowfish and fishfinger | `Infra/goprecords-token-<host>` | `gonf/secrets/frontends/etc/goprecords/<host>.token` |
 | `paths.FHostSecret("goprecords/<host>.token")` (`freebsd.GoprecordsToken`), f0-f3 | `Infra/goprecords-token-<host>` | none (imported from the hosts' `/etc/goprecords-upload.token`, task lk2) |
 | `paths.PiSecret("goprecords/<host>.token")` (`goprecords.PiToken`), pi0-pi3 | (none yet) | `gonf/secrets/pis/goprecords/<host>.token` |
+| `paths.PiSecret("<host>/aux/{address,sshd.conf,pihole.env,guard.nft}")` (`rocky.AuxSecret`), Rocky Pis marked `StatusHost.Aux` | (none) | `gonf/secrets/pis/<host>/aux/*`; required for a marked host, so a controller without them fails instead of deploying the defaults |
 | `paths.FHostSecret("carp/vhid1.pass")` (`freebsd.CarpPassSecret`), f0/f1 | `Infra/carp-vhid1-pass` | none (imported from the hosts' `ifconfig_re0_alias0` in `/etc/rc.conf`, task gk2; rotated 2026-09-25, task 1l2) |
 | `paths.FrontendSecret("etc/rsync/shuriken.password")` | `Infra/rsync-shuriken` | none; task 9n3 preparation, provision only during an approved rollout |
 | `paths.FrontendSecret("etc/foostats/ip-hmac.key")` | `Infra/foostats-ip-hmac` | none; task an3 preparation, provision only during an approved rollout |

@@ -70,6 +70,8 @@ func Register() {
 	RegisterOnCluster(cluster.NameRockyPis, rocky.Mesh{})
 	// The status file the frontends read over wg0 (tr4).
 	RegisterOnCluster(cluster.NameRockyPis, rocky.Status{})
+	// Host-local settings from gonf secrets (pis/<host>/aux/...).
+	RegisterOnCluster(cluster.NameRockyPis, rocky.Aux{})
 	RegisterMethods(pihole.Deployment{}, WithPrefix("pihole_"), OnCluster(cluster.NameRockyPis))
 	RegisterOnCluster(cluster.NameRockyPis, pihole.Firewall{})
 
