@@ -29,6 +29,7 @@ type StatusHost struct {
 
 const (
 	statusWriter = "/usr/local/sbin/pi-status"
+	statusClear  = "/usr/local/sbin/pi-status-clear"
 	statusDir    = "/var/www/status"
 	statusUnits  = "/etc/systemd/system/"
 	statusConf   = "/etc/httpd/conf/pi-status.conf"
@@ -44,7 +45,9 @@ type statusTemplate struct {
 //
 // Writer installs pi-status and its timer. The script refuses to write
 // before the clock is synchronised; a run that fails leaves the old file,
-// which the reader then reports as too old.
+// which the reader then reports as too old. pi-status-clear archives the
+// alerts a status file has shown; it only matters on a host with
+// host-local checks (an optional /etc/pi-status/local.json, see pi-status).
 //
 // httpd may only read httpd_sys_content_t. A new directory gets the label of
 // its parent, not the one the policy names: on pi2 /var/www/status was
@@ -55,6 +58,7 @@ func (Status) Writer() {
 	pkgs := Packages("python3", "bind-utils")
 	EnsureDir("/usr/local/sbin", RootOwned)
 	script := InstallFile(statusWriter, paths.GonfAsset("rocky", "pi-status"), RootExec, DependsOn(pkgs))
+	InstallFile(statusClear, paths.GonfAsset("rocky", "pi-status-clear"), RootExec, DependsOn(pkgs))
 	EnsureDir("/var/www", RootOwned)
 	dir := EnsureDir(statusDir, RootOwned)
 	Command("restorecon", List("-R", statusDir),

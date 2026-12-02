@@ -1,0 +1,45 @@
+#!/usr/bin/python3 -I
+"""Archives the alerts a status file has shown (managed by gonf, rocky_status_writer).
+
+    pi-status-clear [--local /etc/pi-status/local.json] [--status /var/www/status/status.json]
+
+An alert stays active while its event file is in the spool (see pi-status).
+This moves only the events listed in the current status file's
+alerts.recent into the archive directory, so an event that arrived after
+that file was written stays in the spool and keeps the alert active. With
+more events than the file lists, run it again after the next status run.
+Run it as root after reading the events.
+"""
+import argparse
+import json
+import os
+import sys
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Archive the alerts the status file shows.")
+    parser.add_argument("--local", default="/etc/pi-status/local.json")
+    parser.add_argument("--status", default="/var/www/status/status.json")
+    args = parser.parse_args()
+    with open(args.local, encoding="utf-8") as handle:
+        local = json.load(handle)
+    with open(args.status, encoding="utf-8") as handle:
+        shown = [entry["id"] for entry in json.load(handle)["alerts"]["recent"]]
+    spool, archive = local["spool"], local["archive"]
+    for name in shown:
+        # Only plain file names from the spool: never follow a path.
+        if os.path.basename(name) != name or name.startswith(".") or not name.endswith(".json"):
+            sys.exit(f"pi-status-clear: refusing the event name {name!r}")
+    os.makedirs(archive, mode=0o700, exist_ok=True)
+    moved = 0
+    for name in shown:
+        try:
+            os.replace(os.path.join(spool, name), os.path.join(archive, name))
+            moved += 1
+        except FileNotFoundError:
+            pass  # cleared before
+    print(f"pi-status-clear: archived {moved} of {len(shown)} shown events")
+
+
+if __name__ == "__main__":
+    main()

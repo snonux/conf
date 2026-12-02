@@ -9,8 +9,24 @@ the reader must treat that as a failure. Nothing is written before the clock
 is synchronised: the Pis have no RTC, and a wrong generated_at could make an
 old file look fresh or a fresh one look old.
 
-A failed DNS check is not a failed run: it is reported in "health". "alerts"
-is always empty here.
+A failed DNS check is not a failed run: it is reported in "health".
+
+Optional host-local checks come from a JSON file (--local, default
+/etc/pi-status/local.json, absent on most hosts: then "alerts" stays empty
+and "health" has only the DNS items). It names a systemd unit, the TCP and
+UDP ports that must listen on one address, a local receiver and the event
+spool the receiver writes:
+  aux_service  the unit is active
+  aux_sockets  every named port listens on the address (ss, no connection)
+  aux_reader   the receiver answers a GET with 405 and its X-Aux-Reader
+               marker (a check that creates no event), the newest self-test
+               event is at most selftest_max_age seconds old, and the spool
+               holds fewer than max_events files
+Every spool file that is not a self-test is an alert; a corrupt one too.
+"alerts" lists the newest RECENT of them by id (the file name), time, type
+and source; pi-status-clear archives the ones a status file has shown. An
+unreadable local file or spool fails the run, so the file goes stale and the
+frontends see that.
 """
 import argparse
 import json
@@ -18,10 +34,14 @@ import os
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 
 SCHEMA = 1
 # A record that Pi-hole answers itself, so the check needs no upstream DNS.
 NAME, WANT = "foo.f3s.lan.buetow.org", "10.20.0.138"
+LOCAL = "/etc/pi-status/local.json"
+RECENT = 20  # alerts listed in the file; pi-status-clear archives these
 
 
 def run(args, timeout):
@@ -49,6 +69,101 @@ def dns_ok(server, protocol, timeout):
     return output is not None and output.split() == [WANT]
 
 
+def load_local(path):
+    """Returns the host-local configuration, or None when the host has none."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            config = json.load(handle)
+    except FileNotFoundError:
+        return None
+    if not isinstance(config, dict):
+        raise ValueError("not an object")
+    return config
+
+
+def unit_active(unit, timeout):
+    output = run(["systemctl", "is-active", unit], timeout)
+    return output is not None and output.strip() == "active"
+
+
+def listening(flag, address, timeout):
+    """Returns the ports that listen on address, or None if ss fails."""
+    output = run(["ss", "-H", "-n", "-l", flag], timeout)
+    if output is None:
+        return None
+    ports = set()
+    for line in output.splitlines():
+        fields = line.split()
+        if len(fields) < 4:
+            continue
+        host, _, port = fields[3].rpartition(":")
+        if host == address and port.isdigit():
+            ports.add(int(port))
+    return ports
+
+
+def sockets_ok(config, timeout):
+    tcp = listening("-t", config["address"], timeout)
+    udp = listening("-u", config["address"], timeout)
+    return (tcp is not None and udp is not None
+            and set(config["tcp"]) <= tcp and set(config["udp"]) <= udp)
+
+
+def receiver_ok(url, timeout):
+    """The receiver refuses a GET with 405 and its marker; anything else fails."""
+    try:
+        urllib.request.urlopen(urllib.request.Request(url, method="GET"), timeout=timeout)
+    except urllib.error.HTTPError as err:
+        return err.code == 405 and err.headers.get("X-Aux-Reader") == "ok"
+    except (OSError, ValueError):
+        return False
+    return False
+
+
+def parse_event(path):
+    """Returns (time, type, source, selftest); a corrupt file is an alert."""
+    try:
+        with open(path, encoding="utf-8") as handle:
+            event = json.load(handle)
+        fields = (event["t"], event["type"], event["src"], event["selftest"])
+        if (type(fields[0]) is int and type(fields[1]) is int
+                and isinstance(fields[2], str) and type(fields[3]) is bool):
+            return fields
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return int(os.stat(path).st_mtime), 0, "", False
+
+
+def read_spool(spool):
+    """Returns {name: event} for the finished files (temporary ones start with ".")."""
+    return {name: parse_event(os.path.join(spool, name))
+            for name in os.listdir(spool)
+            if name.endswith(".json") and not name.startswith(".")}
+
+
+def local_checks(config, timeout):
+    """Returns the extra health items and the alerts of the spool."""
+    events = read_spool(config["spool"])
+    selftests = [t for t, _, _, selftest in events.values() if selftest]
+    fresh = bool(selftests) and time.time() - max(selftests) <= config["selftest_max_age"]
+    health = {
+        "aux_service": unit_active(config["unit"], timeout),
+        "aux_sockets": sockets_ok(config, timeout),
+        "aux_reader": (fresh and len(events) < config["max_events"]
+                       and receiver_ok(config["receiver"], timeout)),
+    }
+    found = sorted(((t, name, kind, src) for name, (t, kind, src, selftest)
+                    in events.items() if not selftest), reverse=True)
+    alerts = {
+        "active": bool(found),
+        "count": len(found),
+        "last_at": found[0][0] if found else None,
+        "recent": [{"id": name, "at": t, "type": kind, "source": src}
+                   for t, name, kind, src in found[:RECENT]],
+    }
+    return health, alerts
+
+
 def write(path, status):
     """Replaces path atomically. A leftover temporary file is overwritten."""
     tmp = os.path.join(os.path.dirname(path), f".{os.path.basename(path)}.tmp")
@@ -72,18 +187,32 @@ def main():
     parser.add_argument("--host", required=True)
     parser.add_argument("--server", required=True, help="DNS server address to check")
     parser.add_argument("--timeout", type=int, default=5)
+    parser.add_argument("--local", default=LOCAL, help="host-local checks (optional file)")
     args = parser.parse_args()
 
     if not clock_synchronised(args.timeout):
         sys.exit("pi-status: clock is not synchronised, file not written")
+    try:
+        local = load_local(args.local)
+    except (OSError, ValueError) as err:
+        sys.exit(f"pi-status: cannot read host-local checks {args.local}: {err}")
     health = {"dns_udp": dns_ok(args.server, "+notcp", args.timeout),
               "dns_tcp": dns_ok(args.server, "+tcp", args.timeout)}
+    alerts = {"active": False, "count": 0, "last_at": None, "recent": []}
+    if local is not None:
+        try:
+            extra, alerts = local_checks(local, args.timeout)
+        except KeyError as err:
+            sys.exit(f"pi-status: cannot read host-local checks {args.local}: missing {err}")
+        except OSError as err:
+            sys.exit(f"pi-status: cannot read the event spool: {err.strerror}")
+        health.update(extra)
     status = {
         "schema": SCHEMA,
         "host": args.host,
         "generated_at": int(time.time()),
         "health": health,
-        "alerts": {"active": False, "count": 0, "last_at": None, "recent": []},
+        "alerts": alerts,
     }
     try:
         write(args.out, status)
