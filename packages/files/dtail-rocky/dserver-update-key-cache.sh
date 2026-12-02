@@ -55,10 +55,11 @@ esac
 waited=0
 until mkdir -m 700 "$lock" 2>/dev/null; do
     # Only an existing lock is worth waiting for. Otherwise try once more,
-    # so mkdir shows its real error (read-only or full file system).
+    # so mkdir shows its real error (read-only or full file system); if a
+    # third refresh took the lock in between, keep waiting.
     if [ ! -e "$lock" ] && [ ! -L "$lock" ]; then
         mkdir -m 700 "$lock" && break
-        _fail "cannot create the lock $lock"
+        [ -e "$lock" ] || [ -L "$lock" ] || _fail "cannot create the lock $lock"
     fi
     [ "$waited" -lt "$lockwait" ] ||
         _fail "lock held for ${lockwait}s: a refresh hangs, or the lock is stale ($lock)"
