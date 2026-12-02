@@ -34,6 +34,8 @@ const (
 	meshInSync     = "/usr/local/sbin/wgmesh-in-sync"
 	meshUnitDir    = "/etc/systemd/system/wg-quick@wg0.service.d"
 	meshFirewall   = "/usr/local/sbin/wg0-firewall"
+	// meshConf is installed by wireguardmeshgenerator; without it the tunnel cannot start.
+	meshConf = "/etc/wireguard/wg0.conf"
 )
 
 // meshUnitLoaded succeeds when systemd uses the drop-in as it is on disk.

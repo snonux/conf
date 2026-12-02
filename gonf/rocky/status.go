@@ -65,24 +65,31 @@ func (Status) Writer() {
 	})
 }
 
-// OptsServer opens the port and installs the writer first.
+// OptsServer opens the port and installs the writer first. Mesh.Service
+// brings up the tunnel with its firewall gate (Mesh.Bind) before the server,
+// whose unit would otherwise start the tunnel itself.
 func (Status) OptsServer() TaskOptions {
-	return TaskOptions{Needs(Status.Writer, Mesh.Zone)}
+	return TaskOptions{Needs(Status.Writer, Mesh.Zone, Mesh.Service)}
 }
 
 // Server serves the status file on wg0, port 8008, with its own httpd.
 //
 // Server installs httpd-core and runs it as pi-status-httpd with its own
 // configuration, validated with "httpd -t" before it is installed. The unit
-// is tied to wg-quick@wg0, whose addresses it listens on.
+// is tied to wg-quick@wg0, whose addresses it listens on, so starting it
+// starts the tunnel too. It is therefore only declared once the generator has
+// installed wg0.conf, like Mesh.Service; until then the task does nothing.
+// A changed configuration or unit restarts it.
 func (Status) Server() {
 	pkg := Package("httpd-core")
-	EachHostNamed(func(host string, h StatusHost) {
-		data := statusTemplate{Host: host, StatusHost: h}
-		conf := InstallFile(statusConf, paths.GonfAsset("rocky", "pi-status-httpd.conf.tmpl"),
-			WithTemplateData(data), RootOwned, DependsOn(pkg),
-			WithValidation("/usr/sbin/httpd", List("-t", "-f", CandidatePath)))
-		unit := InstallFile(statusUnits+"pi-status-httpd.service", paths.GonfAsset("rocky", "pi-status-httpd.service"), RootOwned)
-		SystemdUnits(FanIn(conf, unit), ActivateService("pi-status-httpd"))
+	WhenPathExists(meshConf, func() {
+		EachHostNamed(func(host string, h StatusHost) {
+			data := statusTemplate{Host: host, StatusHost: h}
+			conf := InstallFile(statusConf, paths.GonfAsset("rocky", "pi-status-httpd.conf.tmpl"),
+				WithTemplateData(data), RootOwned, DependsOn(pkg),
+				WithValidation("/usr/sbin/httpd", List("-t", "-f", CandidatePath)))
+			unit := InstallFile(statusUnits+"pi-status-httpd.service", paths.GonfAsset("rocky", "pi-status-httpd.service"), RootOwned)
+			SystemdUnits(FanIn(conf, unit), ActivateService("pi-status-httpd", WithRestart))
+		})
 	})
 }

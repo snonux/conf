@@ -10,7 +10,7 @@ is synchronised: the Pis have no RTC, and a wrong generated_at could make an
 old file look fresh or a fresh one look old.
 
 A failed DNS check is not a failed run: it is reported in "health". "alerts"
-is always empty here. Credentials must never go into this file.
+is always empty here.
 """
 import argparse
 import json
