@@ -19,13 +19,23 @@ helm install radicale . --namespace services --create-namespace
 
 ## Image
 
-Radicale 3.9.0 is built from `../docker-image` (Alpine 3.24.4, UID 1000).
+Radicale 3.9.2 is built from `../docker-image` (Alpine 3.24.4, UID 1000).
 The image contains configuration only; the existing PVC supplies `/auth/htpasswd`.
 
 ```sh
-podman build -t r0.lan.buetow.org:30001/radicale:3.9.0 ../docker-image
-podman push --tls-verify=false r0.lan.buetow.org:30001/radicale:3.9.0
+podman build -t r0.lan.buetow.org:30001/radicale:3.9.2 ../docker-image
+podman push --tls-verify=false r0.lan.buetow.org:30001/radicale:3.9.2
 ```
+
+## Patch upgrade to 3.9.2, 2026-12-02 (task lr4)
+
+3.9.1 moved `requests` and `pika` into the optional `[oauth2]` and
+`[rabbitmq]` extras; this setup uses neither. Pushed through
+`kubectl -n infra port-forward svc/docker-registry-service 35000:5000`,
+since the registry NodePort does not accept this laptop. Before the
+rollout an auth/collections archive went to
+`~/.local/state/conf/lr4-20261202/`; afterwards the collection file hashes
+were unchanged and anonymous requests were still rejected.
 
 ## Verified upgrade, 2026-11-08
 
