@@ -122,6 +122,11 @@ cp "$repo/.attic/gamma-3.0.pkg" "$repo/All/"
 sh "$tool" index "$repo" > "$work/out"
 test ! -e "$repo/All/gamma-3.0.pkg" || fail 'identical archived copy stayed in All/'
 expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
+# Publishing an archived version again is refused before it is placed.
+make_pkg gamma 3.0 "$work/again" ' rebuilt'
+must_fail_unchanged 'add of an archived version' sh "$tool" add "$work/again/gamma-3.0.pkg" "$repo"
+grep -q 'archived in .attic' "$work/out" || fail 'archived publish: wrong reason'
+test ! -e "$repo/All/gamma-3.0.pkg" || fail 'archived version was placed'
 # A different file of an archived name is refused before anything moves.
 attic_sum=$(sha256 -q "$repo/.attic/gamma-3.0.pkg")
 make_pkg gamma 3.0 "$work/other" ' rebuilt'

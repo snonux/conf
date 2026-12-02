@@ -195,6 +195,10 @@ add_package() {
         *) fail "Not a .pkg file: $name";;
     esac
     check_repository "$repo"
+    # An archived version was replaced by a newer one; placing it again
+    # would only make keep_newest refuse every later index.
+    test ! -e "$repo/.attic/$name" && test ! -L "$repo/.attic/$name" \
+        || fail "$name was published before and is archived in .attic; publish a newer version"
     temp_package=$(mktemp "$repo/All/.publish.XXXXXXXXXX")
     cp "$artifact" "$temp_package"
     test "$(sha256 -q "$artifact")" = "$(sha256 -q "$temp_package")" \

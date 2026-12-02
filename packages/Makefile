@@ -181,9 +181,9 @@ pkg-freebsd: /tmp/$(NAME)-freebsd
 # dtail-freebsd-publish end with. Only the newest version of each name stays
 # in All/; older ones move to .attic. Use it after removing a package by
 # hand, after a rollback (see the header of freebsd-repo.sh: the newer file
-# must leave All/ too) or to repair a catalog. The catalog is staged next to the repository, checked
-# to list each All/*.pkg and only then renamed into place, so a failure keeps
-# the previous catalog.
+# must leave All/ too) or to repair a catalog. The catalog is staged next to
+# the repository, checked to list each All/*.pkg and only then renamed into
+# place, so a failure keeps the previous catalog.
 freebsd-reindex:
 	@echo "Regenerating the FreeBSD repo catalog..."
 	job=$$($(FREEBSD_SSH) $(FREEBSD_HOST) "umask 077; mktemp -d /tmp/freebsd-repo.XXXXXXXXXX")
