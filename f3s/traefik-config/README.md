@@ -4,8 +4,10 @@ Argo application `traefik-config` owns the `kube-system/traefik`
 HelmChartConfig and its forwarding/header middlewares. K3s owns the bundled
 Traefik chart and Helm release; change this chart through GitOps.
 
-The image override selects Traefik 3.7.17 by its immutable publisher digest
-(task 244, 2026-11-08). The existing chart remains bundled with k3s; no CRD,
+The image override selects Traefik 3.7.20 by its immutable publisher digest
+(task 244 pinned 3.7.17 on 2026-11-08; lr4 moved to 3.7.20 on 2026-12-02:
+BasicAuth rejects passwords over 1024 bytes, and sanitizePath resolves
+`..;x`, `.;x` and `;x` segments). The existing chart remains bundled with k3s; no CRD,
 entrypoint, service, port, authentication or NetworkPolicy change is needed.
 
 Only the TLS-terminating OpenBSD frontends at `192.168.2.110/32` and
