@@ -25,8 +25,14 @@
 # did not upgrade clients while one name had several versions in it (task
 # jm4: f0-f3 stayed on f3sctl 0.9.2 after 0.12.0 was published). Older files
 # move from All/ to REPOSITORY/.attic, which pkg repo skips like every
-# dot-directory; move one back and re-index to roll back. A move that the
-# catalog does not reflect yet only fails a fetch of that older version.
+# dot-directory. An archived copy is never overwritten: a different file of
+# the same name stops the index before anything moves.
+#
+# Roll back to an older version: move the NEWER file from All/ to .attic
+# and the older one from .attic to All/, then index. Moving only the older
+# one back does nothing, as the newer one still wins. Note that a newer
+# version is listed alone, so the hosts' unattended `pkg upgrade` installs
+# it (see docs/dtail-freebsd-package-migration.md for dtail).
 #
 # A lock directory serializes concurrent indexers. Every publisher indexes
 # after its own package is in place, so the last indexer sees all packages.
@@ -82,11 +88,11 @@ list_packages() {
     done
 }
 
-# keep_newest REPOSITORY: move every All/*.pkg that is not the newest
-# version of its name (by pkg version -t, so 1.10 > 1.9) to .attic and
-# report it. Unreadable files stay; verify_catalog refuses them later.
-keep_newest() {
-    attic=$1/.attic
+# older_files REPOSITORY: print "FILE NAME NEWEST" for every All/*.pkg that
+# is not the newest version of its name (by pkg version -t, so 1.10 > 1.9;
+# of two equal versions the first file in glob order stays). Unreadable
+# files are skipped; verify_catalog refuses them later.
+older_files() {
     found=''
     for package in "$1"/All/*.pkg; do
         test -f "$package" || continue
@@ -94,12 +100,11 @@ keep_newest() {
         found="$found$meta ${package##*/}
 "
     done
-    names=$(printf '%s' "$found" | cut -d' ' -f1 | sort -u)
-    for name in $names; do
+    for pkgname in $(printf '%s' "$found" | cut -d' ' -f1 | sort -u); do
         newest=''
         newest_file=''
         while read -r n version file; do
-            test "$n" = "$name" || continue
+            test "$n" = "$pkgname" || continue
             if test -z "$newest" || test "$(pkg version -t "$version" "$newest")" = '>'; then
                 newest=$version
                 newest_file=$file
@@ -108,15 +113,38 @@ keep_newest() {
 $found
 EOF
         while read -r n version file; do
-            test "$n" = "$name" && test "$file" != "$newest_file" || continue
-            test -d "$attic" || mkdir -m 755 "$attic"
-            mv -f "$1/All/$file" "$attic/$file"
-            printf 'Moved %s to %s (not the newest %s; %s is)\n' \
-                "$file" "$attic" "$name" "$newest"
+            test "$n" = "$pkgname" && test "$file" != "$newest_file" || continue
+            printf '%s %s %s\n' "$file" "$pkgname" "$newest"
         done <<EOF
 $found
 EOF
     done
+}
+
+# keep_newest REPOSITORY: move the older files to .attic and report each.
+# All collisions are checked first, so a refused index moves nothing. An
+# identical copy already in .attic only drops the file from All/.
+keep_newest() {
+    attic=$1/.attic
+    older=$(older_files "$1")
+    test -n "$older" || return 0
+    while read -r file pkgname newest; do
+        test ! -e "$attic/$file" || cmp -s "$1/All/$file" "$attic/$file" \
+            || fail "$attic/$file exists and differs from All/$file; not overwriting an archived copy"
+    done <<EOF
+$older
+EOF
+    test -d "$attic" || mkdir -m 755 "$attic"
+    while read -r file pkgname newest; do
+        if test -e "$attic/$file"; then
+            rm -f "$1/All/$file"
+        else
+            mv "$1/All/$file" "$attic/$file"
+        fi
+        printf 'Moved %s to %s (%s %s is the version listed)\n' "$file" "$attic" "$pkgname" "$newest"
+    done <<EOF
+$older
+EOF
 }
 
 # verify_catalog STAGE PACKAGES: both catalog archives list every package.
@@ -177,8 +205,14 @@ add_package() {
     # pkg-freebsd.sh always did.
     mv -f "$temp_package" "$repo/All/$name"
     temp_package=''
-    printf 'Placed %s\n' "$repo/All/$name"
+    placed=$repo/All/$name
+    printf 'Placed %s\n' "$placed"
+    # Saved first: POSIX sh has no local variables, and index_repository's
+    # helpers reuse name.
     index_repository "$repo"
+    # keep_newest archived it: a newer version of the same name is listed.
+    test -e "$placed" \
+        || fail "${placed##*/} is older than the listed version and was archived to .attic, not published"
 }
 
 trap cleanup EXIT

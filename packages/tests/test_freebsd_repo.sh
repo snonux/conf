@@ -28,11 +28,12 @@ trap 'rm -rf "$work"' EXIT
 trap 'exit 1' HUP INT TERM
 repo=$work/repo
 
-# make_pkg NAME VERSION OUTDIR: a minimal one-file package.
+# make_pkg NAME VERSION OUTDIR [NOTE]: a minimal one-file package; NOTE
+# changes its content, for a different file of the same name and version.
 make_pkg() {
     dir=$work/build-$1-$2
     mkdir -p "$dir/stage/usr/local/share/$1" "$dir/meta"
-    printf '%s %s\n' "$1" "$2" > "$dir/stage/usr/local/share/$1/version"
+    printf '%s %s%s\n' "$1" "$2" "${4:-}" > "$dir/stage/usr/local/share/$1/version"
     printf '{"name":"%s","version":"%s","origin":"local/%s",%s}\n' \
         "$1" "$2" "$1" '"comment":"fixture","desc":"fixture","maintainer":"fixture@example.invalid","www":"https://example.invalid","prefix":"/usr/local"' \
         > "$dir/meta/+MANIFEST"
@@ -108,12 +109,41 @@ expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
 test -f "$repo/.attic/gamma-3.0.pkg" || fail 'old version not kept in .attic'
 test ! -e "$repo/All/gamma-3.0.pkg" || fail 'old version still in All/'
 grep -q 'gamma-3.0.pkg' "$work/out" || fail 'the move was not reported'
-# Publishing an older version keeps the newer one and reports it.
+# Publishing an older version keeps the newer one and fails, saying so.
 make_pkg gamma 3.9 "$work/new"
-sh "$tool" add "$work/new/gamma-3.9.pkg" "$repo" > "$work/out"
+if sh "$tool" add "$work/new/gamma-3.9.pkg" "$repo" > "$work/out" 2>&1; then
+    fail 'an older publish succeeded'
+fi
+grep -q 'older than the listed version' "$work/out" || fail 'older publish: wrong reason'
 expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
 test -f "$repo/.attic/gamma-3.9.pkg" || fail 'older publish not moved to .attic'
-grep -q 'gamma-3.9.pkg' "$work/out" || fail 'the older publish was not reported'
+# An identical copy of an archived file only leaves All/ again.
+cp "$repo/.attic/gamma-3.0.pkg" "$repo/All/"
+sh "$tool" index "$repo" > "$work/out"
+test ! -e "$repo/All/gamma-3.0.pkg" || fail 'identical archived copy stayed in All/'
+expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
+# A different file of an archived name is refused before anything moves.
+attic_sum=$(sha256 -q "$repo/.attic/gamma-3.0.pkg")
+make_pkg gamma 3.0 "$work/other" ' rebuilt'
+cp "$work/other/gamma-3.0.pkg" "$repo/All/"
+must_fail_unchanged 'index over a different archived copy' sh "$tool" index "$repo"
+grep -q 'not overwriting an archived copy' "$work/out" || fail 'collision: wrong reason'
+test "$(sha256 -q "$repo/.attic/gamma-3.0.pkg")" = "$attic_sum" || fail 'archived copy changed'
+test -f "$repo/All/gamma-3.0.pkg" || fail 'a refused index moved a file'
+rm "$repo/All/gamma-3.0.pkg"
+# The documented rollback: moving only the older file back does nothing ...
+mv "$repo/.attic/gamma-3.9.pkg" "$repo/All/"
+sh "$tool" index "$repo" > "$work/out"
+expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
+# ... moving the newer one out as well lists the older one.
+mv "$repo/.attic/gamma-3.9.pkg" "$repo/All/"
+mv "$repo/All/gamma-3.10.pkg" "$repo/.attic/"
+sh "$tool" index "$repo" > "$work/out"
+expect_catalog 'alpha-1.0 beta-2.0 gamma-3.9'
+mv "$repo/All/gamma-3.9.pkg" "$repo/.attic/"
+mv "$repo/.attic/gamma-3.10.pkg" "$repo/All/"
+sh "$tool" index "$repo" > "$work/out"
+expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
 
 # --- Negative cases: each fails and keeps the published catalog.
 must_fail_unchanged 'index without a repository' sh "$tool" index "$work/missing"
@@ -159,13 +189,25 @@ fi
 
 # --- A real client reads the catalog, and pkg fetch checks every checksum.
 mkdir "$work/repos" "$work/root" "$work/db" "$work/cache"
-printf 'fixture: { url: "file://%s", mirror_type: "NONE", signature_type: "NONE", enabled: yes }\n' \
-    "$repo" > "$work/repos/fixture.conf"
 client() {
     INSTALL_AS_USER=true pkg -R "$work/repos" -r "$work/root" \
         -o PKG_DBDIR="$work/db" -o PKG_CACHEDIR="$work/cache" "$@"
 }
+# A client with an older gamma upgrades to the listed version (task jm4).
+mkdir -p "$work/oldrepo/All"
+cp "$repo/.attic/gamma-3.0.pkg" "$work/oldrepo/All/"
+pkg repo -q "$work/oldrepo"
+printf 'fixture: { url: "file://%s", mirror_type: "NONE", signature_type: "NONE", enabled: yes }\n' \
+    "$work/oldrepo" > "$work/repos/fixture.conf"
 client update -f > "$work/out"
+client install -y gamma > "$work/out"
+test "$(client query '%v' gamma)" = 3.0 || fail 'client did not install gamma 3.0'
+printf 'fixture: { url: "file://%s", mirror_type: "NONE", signature_type: "NONE", enabled: yes }\n' \
+    "$repo" > "$work/repos/fixture.conf"
+client update -f > "$work/out"
+client upgrade -y > "$work/out"
+test "$(client query '%v' gamma)" = 3.10 || fail 'client did not upgrade gamma to 3.10'
+
 want=$(entries "$repo/packagesite.pkg" packagesite.yaml)
 test "$(client rquery -a '%n-%v' | sort)" = "$want" || fail 'client sees other packages'
 client fetch -y -o "$work/fetched" -a > "$work/out"

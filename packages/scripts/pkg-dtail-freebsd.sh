@@ -73,6 +73,9 @@ publish() {
     case "$revision" in ''|0*|*[!0-9]*) fail 'Invalid package revision';; esac
     final="$destination/All/dtail-$version.pkg"
     test ! -e "$final" && test ! -L "$final" || fail 'This package version is already published; increment DTAIL_FREEBSD_REVISION'
+    # freebsd-repo.sh archives older versions to .attic; never republish one.
+    archived="$destination/.attic/dtail-$version.pkg"
+    test ! -e "$archived" && test ! -L "$archived" || fail 'This package version was published before (now in .attic); increment DTAIL_FREEBSD_REVISION'
     lock="$destination/.dtail-publish.lock"
     mkdir "$lock" || fail 'Another DTail publication is running'
     temporary=''
