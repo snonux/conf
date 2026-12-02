@@ -6,8 +6,10 @@
 # failed. firewall-offline-cmd reads the files; firewall-cmd asks the daemon.
 set -u
 
-# The first line is the name, which may carry "(active)"; skip it.
-_body() { sed -e 1d -e 's/[[:space:]]*$//'; }
+# The first line is the name, which may carry "(active)"; skip it. firewalld
+# lists rich rules in no fixed order, so the lines are sorted; duplicates stay,
+# so an extra copy of a rule is still a difference.
+_body() { sed -e 1d -e 's/[[:space:]]*$//' | LC_ALL=C sort; }
 
 # _same OPTION...: compares the definition on disk with the running one.
 _same() {
