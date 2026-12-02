@@ -1,0 +1,80 @@
+package rocky
+
+import (
+	. "github.com/snonux/gonf/api"
+
+	"github.com/snonux/conf/gonf/paths"
+)
+
+// Status publishes a small JSON status file on pi2/pi3 that the frontends'
+// Gogios reads over wg0 (tasks tr4, pr4). Writer creates the file every
+// minute; Server serves it on wg0, port 8008, to the frontends only (Mesh.Zone
+// opens the port for their wg0 addresses).
+//
+// Register with OnCluster(cluster.NameRockyPis); every member needs StatusHost.
+type Status struct {
+	RequiresRoot
+}
+
+// StatusHost is a Rocky Pi's addresses for the status file (host data).
+type StatusHost struct {
+	LAN string // address Pi-hole answers DNS on, checked by the writer
+	WG4 string // wg0 IPv4 address the server listens on
+	WG6 string // wg0 IPv6 address the server listens on
+}
+
+const (
+	statusWriter = "/usr/local/sbin/pi-status"
+	statusDir    = "/var/www/status"
+	statusUnits  = "/etc/systemd/system/"
+	statusConf   = "/etc/httpd/conf/pi-status.conf"
+)
+
+// statusTemplate is the data of the per-host templates.
+type statusTemplate struct {
+	Host string
+	StatusHost
+}
+
+// Writer writes the status file every minute through a systemd timer.
+//
+// Writer installs pi-status and its timer. The script refuses to write
+// before the clock is synchronised; a run that fails leaves the old file,
+// which the reader then reports as too old. The directory gets
+// httpd_sys_content_t from the default SELinux rules for /var/www.
+func (Status) Writer() {
+	pkgs := Packages("python3", "bind-utils")
+	EnsureDir("/usr/local/sbin", RootOwned)
+	script := InstallFile(statusWriter, paths.GonfAsset("rocky", "pi-status"), RootExec, DependsOn(pkgs))
+	EnsureDir("/var/www", RootOwned)
+	dir := EnsureDir(statusDir, RootOwned)
+	EachHostNamed(func(host string, h StatusHost) {
+		data := statusTemplate{Host: host, StatusHost: h}
+		service := InstallFile(statusUnits+"pi-status.service", paths.GonfAsset("rocky", "pi-status.service.tmpl"),
+			WithTemplateData(data), RootOwned)
+		timer := InstallFile(statusUnits+"pi-status.timer", paths.GonfAsset("rocky", "pi-status.timer"), RootOwned)
+		SystemdUnits(FanIn(script, dir, service, timer), ActivateTimer("pi-status"))
+	})
+}
+
+// OptsServer opens the port and installs the writer first.
+func (Status) OptsServer() TaskOptions {
+	return TaskOptions{Needs(Status.Writer, Mesh.Zone)}
+}
+
+// Server serves the status file on wg0, port 8008, with its own httpd.
+//
+// Server installs httpd-core and runs it as pi-status-httpd with its own
+// configuration, validated with "httpd -t" before it is installed. The unit
+// is tied to wg-quick@wg0, whose addresses it listens on.
+func (Status) Server() {
+	pkg := Package("httpd-core")
+	EachHostNamed(func(host string, h StatusHost) {
+		data := statusTemplate{Host: host, StatusHost: h}
+		conf := InstallFile(statusConf, paths.GonfAsset("rocky", "pi-status-httpd.conf.tmpl"),
+			WithTemplateData(data), RootOwned, DependsOn(pkg),
+			WithValidation("/usr/sbin/httpd", List("-t", "-f", CandidatePath)))
+		unit := InstallFile(statusUnits+"pi-status-httpd.service", paths.GonfAsset("rocky", "pi-status-httpd.service"), RootOwned)
+		SystemdUnits(FanIn(conf, unit), ActivateService("pi-status-httpd"))
+	})
+}

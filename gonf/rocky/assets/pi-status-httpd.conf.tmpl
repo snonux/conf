@@ -1,0 +1,52 @@
+# Managed by gonf (rocky_status_server). Serves one file, status.json, to the
+# frontends over wg0 (the firewalld zone wgmesh admits only them, on 8008).
+# GET and HEAD only; no listing, CGI, other files or access log.
+ServerRoot "/etc/httpd"
+PidFile "/run/httpd/pi-status.pid"
+Listen {{.WG4}}:8008
+Listen [{{.WG6}}]:8008
+
+LoadModule mpm_event_module modules/mod_mpm_event.so
+LoadModule unixd_module modules/mod_unixd.so
+LoadModule authz_core_module modules/mod_authz_core.so
+LoadModule allowmethods_module modules/mod_allowmethods.so
+LoadModule mime_module modules/mod_mime.so
+
+User apache
+Group apache
+ServerName {{.Host}}.wg0.wan.buetow.org
+ServerTokens Prod
+ServerSignature Off
+TraceEnable Off
+ErrorLog syslog:daemon
+LogLevel warn
+
+# Two readers, one small file.
+StartServers 1
+ServerLimit 1
+ThreadsPerChild 8
+MaxRequestWorkers 8
+MinSpareThreads 1
+MaxSpareThreads 8
+Timeout 10
+KeepAlive Off
+LimitRequestBody 1
+LimitRequestFields 30
+LimitRequestLine 512
+
+TypesConfig /dev/null
+AddType application/json .json
+DocumentRoot "/var/www/status"
+
+<Directory "/">
+    AllowOverride None
+    Options None
+    Require all denied
+</Directory>
+
+<Directory "/var/www/status">
+    <Files "status.json">
+        Require all granted
+        AllowMethods GET HEAD
+    </Files>
+</Directory>

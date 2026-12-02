@@ -1,0 +1,20 @@
+# Managed by gonf (rocky_status_server). Serves only /var/www/status/status.json
+# on wg0, port 8008, with its own configuration; the packaged httpd.service and
+# conf.d stay unused. It listens on wg0's addresses, so it needs wg0: BindsTo
+# stops it with the tunnel, and WantedBy starts it again with the tunnel, also
+# when the tunnel is started by hand. No NoNewPrivileges: it would keep httpd
+# out of its SELinux domain.
+[Unit]
+Description=Serve the status file to the frontends over wg0
+After=wg-quick@wg0.service
+BindsTo=wg-quick@wg0.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/httpd -DFOREGROUND -f /etc/httpd/conf/pi-status.conf
+Restart=on-failure
+RestartSec=5
+PrivateTmp=yes
+
+[Install]
+WantedBy=wg-quick@wg0.service

@@ -1,0 +1,95 @@
+#!/usr/bin/python3 -I
+"""Writes this Pi's status file (managed by gonf, rocky_status_writer).
+
+The frontends read the file over wg0. A systemd timer runs this every minute.
+
+The file is replaced by an atomic rename, so a reader never sees half of one.
+A run that fails leaves the old file, whose generated_at then becomes too old;
+the reader must treat that as a failure. Nothing is written before the clock
+is synchronised: the Pis have no RTC, and a wrong generated_at could make an
+old file look fresh or a fresh one look old.
+
+A failed DNS check is not a failed run: it is reported in "health". "alerts"
+is always empty here. Credentials must never go into this file.
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+
+SCHEMA = 1
+# A record that Pi-hole answers itself, so the check needs no upstream DNS.
+NAME, WANT = "foo.f3s.lan.buetow.org", "10.20.0.138"
+
+
+def run(args, timeout):
+    """Returns the output of a command, or None if it fails or hangs."""
+    try:
+        result = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                timeout=timeout, check=True)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return result.stdout.decode("utf-8", "replace")
+
+
+def clock_synchronised(timeout):
+    output = run(["chronyc", "-n", "tracking"], timeout) or ""
+    fields = dict(line.split(":", 1) for line in output.splitlines() if ":" in line)
+    leap = {key.strip(): value.strip() for key, value in fields.items()}.get("Leap status")
+    # chronyd also reports a pending leap second while it is synchronised.
+    return leap in ("Normal", "Insert second", "Delete second")
+
+
+def dns_ok(server, protocol, timeout):
+    # One try, and a hard limit a little above dig's own.
+    output = run(["dig", "+short", "+tries=1", f"+time={timeout}", protocol,
+                  f"@{server}", NAME, "A"], timeout + 1)
+    return output is not None and output.split() == [WANT]
+
+
+def write(path, status):
+    """Replaces path atomically. A leftover temporary file is overwritten."""
+    tmp = os.path.join(os.path.dirname(path), f".{os.path.basename(path)}.tmp")
+    try:
+        with open(tmp, "w", encoding="ascii") as out:
+            json.dump(status, out, sort_keys=True)
+            out.write("\n")
+            out.flush()
+            os.fchmod(out.fileno(), 0o644)  # the web server reads it
+            os.fsync(out.fileno())
+        os.replace(tmp, path)
+    except OSError:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Write this Pi's status file.")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--host", required=True)
+    parser.add_argument("--server", required=True, help="DNS server address to check")
+    parser.add_argument("--timeout", type=int, default=5)
+    args = parser.parse_args()
+
+    if not clock_synchronised(args.timeout):
+        sys.exit("pi-status: clock is not synchronised, file not written")
+    health = {"dns_udp": dns_ok(args.server, "+notcp", args.timeout),
+              "dns_tcp": dns_ok(args.server, "+tcp", args.timeout)}
+    status = {
+        "schema": SCHEMA,
+        "host": args.host,
+        "generated_at": int(time.time()),
+        "health": health,
+        "alerts": {"active": False, "count": 0, "last_at": None, "recent": []},
+    }
+    try:
+        write(args.out, status)
+    except OSError as err:
+        sys.exit(f"pi-status: cannot write {args.out}: {err.strerror}")
+
+
+if __name__ == "__main__":
+    main()

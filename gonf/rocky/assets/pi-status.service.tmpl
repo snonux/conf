@@ -1,0 +1,16 @@
+# Managed by gonf (rocky_status_writer). Writes the status file that the
+# frontends read over wg0; pi-status.timer runs it every minute.
+[Unit]
+Description=Write the status file read by the frontends
+After=chronyd.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/pi-status --out /var/www/status/status.json --host {{.Host}} --server {{.LAN}}
+TimeoutStartSec=50
+# It only queries DNS and chronyd, and writes /var/www/status.
+ProtectSystem=strict
+ReadWritePaths=/var/www/status
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes

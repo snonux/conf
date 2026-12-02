@@ -41,7 +41,7 @@ const meshUnitLoaded = `test "$(systemctl show -p NeedDaemonReload --value wg-qu
 systemctl show -p BindsTo --value wg-quick@wg0 | grep -qw firewalld.service &&
 systemctl show -p ExecStartPre --value wg-quick@wg0 | grep -q '/usr/local/sbin/wg0-firewall start'`
 
-// Zone puts wg0 in a firewalld zone that drops everything except ICMP, with a policy against forwarding.
+// Zone puts wg0 in a firewalld zone that drops everything except ICMP and the frontends' status reads, with a policy against forwarding.
 //
 // Zone installs the zone, the policy and wgmesh-in-sync, which compares both
 // definitions on disk with the running firewalld. The reload depends on that

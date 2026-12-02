@@ -68,6 +68,8 @@ func Register() {
 	RegisterOnCluster(cluster.NameRockyPis, rocky.KernelAudit{}, rocky.Goprecords{})
 	// wg0 on the Pis: firewalld zone first, then wg-quick as on the r-nodes.
 	RegisterOnCluster(cluster.NameRockyPis, rocky.Mesh{})
+	// The status file the frontends read over wg0 (tr4).
+	RegisterOnCluster(cluster.NameRockyPis, rocky.Status{})
 	RegisterMethods(pihole.Deployment{}, WithPrefix("pihole_"), OnCluster(cluster.NameRockyPis))
 	RegisterOnCluster(cluster.NameRockyPis, pihole.Firewall{})
 

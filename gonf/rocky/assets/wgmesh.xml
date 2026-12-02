@@ -2,12 +2,19 @@
 <!-- Managed by gonf (rocky_mesh_zone). Zone of wg0 on pi2/pi3. The default
      zone "public" admits ssh, http, cockpit, DNS and 2222, and f3s_guard only
      filters eth0, so wg0 needs its own zone. DROP also drops ICMP, hence the
-     two protocol entries. The zone alone does not stop traffic forwarded from
+     two protocol entries. The rules admit the status file (port 8008) from
+     the frontends only. The zone alone does not stop traffic forwarded from
      wg0 to Docker: see the policy wgmesh-deny and wg0-firewall. -->
 <zone target="DROP">
   <short>wgmesh</short>
-  <description>WireGuard mesh: ICMP only, everything else is dropped.</description>
+  <description>WireGuard mesh: ICMP, and the status file for the frontends; everything else is dropped.</description>
   <interface name="wg0"/>
   <protocol value="icmp"/>
   <protocol value="ipv6-icmp"/>
+  <!-- The status file (rocky_status_server), for the frontends' wg0
+       addresses only: blowfish .110, fishfinger .111. -->
+  <rule family="ipv4"><source address="192.168.2.110"/><port port="8008" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="192.168.2.111"/><port port="8008" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fd42:beef:cafe:2::110"/><port port="8008" protocol="tcp"/><accept/></rule>
+  <rule family="ipv6"><source address="fd42:beef:cafe:2::111"/><port port="8008" protocol="tcp"/><accept/></rule>
 </zone>

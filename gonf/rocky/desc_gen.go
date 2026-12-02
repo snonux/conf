@@ -47,7 +47,7 @@ func (Mesh) DescService() string {
 }
 
 func (Mesh) DescZone() string {
-	return "Puts wg0 in a firewalld zone that drops everything except ICMP, with a policy against forwarding"
+	return "Puts wg0 in a firewalld zone that drops everything except ICMP and the frontends' status reads, with a policy against forwarding"
 }
 
 func (PowerButton) DescUnit() string {
@@ -56,6 +56,14 @@ func (PowerButton) DescUnit() string {
 
 func (Resolver) DescConf() string {
 	return "Installs the NetworkManager global DNS drop-in for the lab resolver and reloads NetworkManager's configuration"
+}
+
+func (Status) DescServer() string {
+	return "Serves the status file on wg0, port 8008, with its own httpd"
+}
+
+func (Status) DescWriter() string {
+	return "Writes the status file every minute through a systemd timer"
 }
 
 func (Unattended) DescGonfLink() string {
