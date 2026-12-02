@@ -40,14 +40,22 @@ type statusTemplate struct {
 //
 // Writer installs pi-status and its timer. The script refuses to write
 // before the clock is synchronised; a run that fails leaves the old file,
-// which the reader then reports as too old. The directory gets
-// httpd_sys_content_t from the default SELinux rules for /var/www.
+// which the reader then reports as too old.
+//
+// httpd may only read httpd_sys_content_t. A new directory gets the label of
+// its parent, not the one the policy names: on pi2 /var/www/status was
+// created before httpd-filesystem labelled /var/www, became var_t, and httpd
+// answered 403. So restorecon runs whenever a label below statusDir differs
+// from the policy; the file the writer then creates inherits the right one.
 func (Status) Writer() {
 	pkgs := Packages("python3", "bind-utils")
 	EnsureDir("/usr/local/sbin", RootOwned)
 	script := InstallFile(statusWriter, paths.GonfAsset("rocky", "pi-status"), RootExec, DependsOn(pkgs))
 	EnsureDir("/var/www", RootOwned)
 	dir := EnsureDir(statusDir, RootOwned)
+	Command("restorecon", List("-R", statusDir),
+		Unless("sh", List("-c", `[ -z "$(restorecon -Rn -v `+statusDir+`)" ]`)),
+		WithName("status-relabel"), DependsOn(dir))
 	EachHostNamed(func(host string, h StatusHost) {
 		data := statusTemplate{Host: host, StatusHost: h}
 		service := InstallFile(statusUnits+"pi-status.service", paths.GonfAsset("rocky", "pi-status.service.tmpl"),
