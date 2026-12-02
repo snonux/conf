@@ -21,6 +21,13 @@
 #   unreadable package and still exits 0;
 # - only then are the files renamed over the live ones. Any failure leaves
 #   the previous catalog in place.
+# The catalog lists only the newest version of each package name: pkg(8)
+# did not upgrade clients while one name had several versions in it (task
+# jm4: f0-f3 stayed on f3sctl 0.9.2 after 0.12.0 was published). Older files
+# move from All/ to REPOSITORY/.attic, which pkg repo skips like every
+# dot-directory; move one back and re-index to roll back. A move that the
+# catalog does not reflect yet only fails a fetch of that older version.
+#
 # A lock directory serializes concurrent indexers. Every publisher indexes
 # after its own package is in place, so the last indexer sees all packages.
 #
@@ -75,6 +82,43 @@ list_packages() {
     done
 }
 
+# keep_newest REPOSITORY: move every All/*.pkg that is not the newest
+# version of its name (by pkg version -t, so 1.10 > 1.9) to .attic and
+# report it. Unreadable files stay; verify_catalog refuses them later.
+keep_newest() {
+    attic=$1/.attic
+    found=''
+    for package in "$1"/All/*.pkg; do
+        test -f "$package" || continue
+        meta=$(pkg query -F "$package" '%n %v' 2>/dev/null) || continue
+        found="$found$meta ${package##*/}
+"
+    done
+    names=$(printf '%s' "$found" | cut -d' ' -f1 | sort -u)
+    for name in $names; do
+        newest=''
+        newest_file=''
+        while read -r n version file; do
+            test "$n" = "$name" || continue
+            if test -z "$newest" || test "$(pkg version -t "$version" "$newest")" = '>'; then
+                newest=$version
+                newest_file=$file
+            fi
+        done <<EOF
+$found
+EOF
+        while read -r n version file; do
+            test "$n" = "$name" && test "$file" != "$newest_file" || continue
+            test -d "$attic" || mkdir -m 755 "$attic"
+            mv -f "$1/All/$file" "$attic/$file"
+            printf 'Moved %s to %s (not the newest %s; %s is)\n' \
+                "$file" "$attic" "$name" "$newest"
+        done <<EOF
+$found
+EOF
+    done
+}
+
 # verify_catalog STAGE PACKAGES: both catalog archives list every package.
 verify_catalog() {
     for file in $CATALOG_FILES; do
@@ -96,6 +140,7 @@ index_repository() {
     check_repository "$repo"
     case $LOCK_WAIT in ''|*[!0-9]*) fail "Invalid lock wait: $LOCK_WAIT";; esac
     acquire_lock "$repo"
+    keep_newest "$repo"
     # Snapshot under the lock: a package placed while pkg repo runs is
     # covered by its own publisher's index run, which waits for this lock.
     packages=$(list_packages "$repo")

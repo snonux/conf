@@ -177,9 +177,10 @@ pkg-freebsd: /tmp/$(NAME)-freebsd
 	rm -f /tmp/$(NAME)-freebsd
 
 # Regenerate the FreeBSD repo catalog (data.pkg, packagesite.pkg, meta.conf,
-# meta) from EVERY package in All/, the step pkg-freebsd and
-# dtail-freebsd-publish end with. Use it after removing a package by hand or
-# to repair a catalog. The catalog is staged next to the repository, checked
+# meta) from the packages in All/, the step pkg-freebsd and
+# dtail-freebsd-publish end with. Only the newest version of each name stays
+# in All/; older ones move to .attic (see freebsd-repo.sh). Use it after
+# removing or restoring a package by hand or to repair a catalog. The catalog is staged next to the repository, checked
 # to list each All/*.pkg and only then renamed into place, so a failure keeps
 # the previous catalog.
 freebsd-reindex:

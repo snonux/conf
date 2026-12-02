@@ -98,6 +98,23 @@ sh "$tool" add "$work/new/gamma-3.0.pkg" "$repo" > "$work/out"
 test -f "$repo/All/gamma-3.0.pkg" || fail 'add did not place the package'
 expect_catalog 'alpha-1.0 beta-2.0 gamma-3.0'
 
+# --- Task jm4: with two versions of one name in the catalog, pkg(8) did not
+# upgrade clients (f3sctl stayed on 0.9.2 after 0.12.0). The catalog keeps
+# only the newest version (by pkg's order: 1.10 > 1.9); older files move to
+# .attic, which pkg repo does not index.
+make_pkg gamma 3.10 "$work/new"
+sh "$tool" add "$work/new/gamma-3.10.pkg" "$repo" > "$work/out"
+expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
+test -f "$repo/.attic/gamma-3.0.pkg" || fail 'old version not kept in .attic'
+test ! -e "$repo/All/gamma-3.0.pkg" || fail 'old version still in All/'
+grep -q 'gamma-3.0.pkg' "$work/out" || fail 'the move was not reported'
+# Publishing an older version keeps the newer one and reports it.
+make_pkg gamma 3.9 "$work/new"
+sh "$tool" add "$work/new/gamma-3.9.pkg" "$repo" > "$work/out"
+expect_catalog 'alpha-1.0 beta-2.0 gamma-3.10'
+test -f "$repo/.attic/gamma-3.9.pkg" || fail 'older publish not moved to .attic'
+grep -q 'gamma-3.9.pkg' "$work/out" || fail 'the older publish was not reported'
+
 # --- Negative cases: each fails and keeps the published catalog.
 must_fail_unchanged 'index without a repository' sh "$tool" index "$work/missing"
 must_fail_unchanged 'usage error' sh "$tool" index
@@ -134,7 +151,7 @@ if doas -n true 2>/dev/null; then
     printf '#!/bin/sh\necho delta\n' > "$work/job/delta"
     sh "$work/job/pkg-freebsd.sh" delta 4.0 fixture fixture \
         fixture@example.invalid https://example.invalid "$repo" > "$work/out"
-    expect_catalog 'alpha-1.0 beta-2.0 delta-4.0 gamma-3.0'
+    expect_catalog 'alpha-1.0 beta-2.0 delta-4.0 gamma-3.10'
     publisher=yes
 else
     publisher='skipped (no passwordless doas)'
@@ -152,6 +169,7 @@ client update -f > "$work/out"
 want=$(entries "$repo/packagesite.pkg" packagesite.yaml)
 test "$(client rquery -a '%n-%v' | sort)" = "$want" || fail 'client sees other packages'
 client fetch -y -o "$work/fetched" -a > "$work/out"
+test "$(client rquery '%v' gamma)" = 3.10 || fail 'client does not see gamma 3.10 only'
 # A package that no longer matches its catalog checksum must be rejected.
 printf 'x' >> "$repo/All/alpha-1.0.pkg"
 if client fetch -y -o "$work/tampered" alpha > "$work/out" 2>&1; then
