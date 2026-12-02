@@ -43,7 +43,18 @@ _secure_dir() {
 _secure_dir "$RUNDIR"
 _secure_dir "$CACHEDIR"
 lock=$RUNDIR/key-cache.lock
-mkdir -m 700 "$lock" || _fail 'another refresh is running (or stale lock)'
+# The daemon's start and the periodic job can start a refresh at the same
+# moment (a systemd timer catches up at boot). Wait a bounded time for the
+# other refresh; a lock that is still held after that belongs to a hung
+# refresh or is stale, and is reported.
+lockwait=${DSERVER_KEY_CACHE_LOCK_WAIT:-300}
+waited=0
+until mkdir -m 700 "$lock" 2>/dev/null; do
+    [ "$waited" -lt "$lockwait" ] ||
+        _fail "lock held for ${lockwait}s: a refresh hangs, or the lock is stale ($lock)"
+    sleep 1
+    waited=$((waited + 1))
+done
 stage=
 _cleanup() {
     [ -z "$stage" ] || rm -rf "$stage"

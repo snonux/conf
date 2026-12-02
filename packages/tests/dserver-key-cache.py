@@ -70,6 +70,57 @@ class CacheSecurity(unittest.TestCase):
         return subprocess.run(['su', '-s', '/bin/sh', 'nobody', '-c', args],
                               capture_output=True, text=True, timeout=5)
 
+    def run_with_wait(self, script, wait):
+        env = dict(os.environ, DSERVER_KEY_CACHE_LOCK_WAIT=str(wait))
+        return subprocess.Popen(['sh', str(script)], env=env, text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+    def test_all_variants_wait_for_a_running_refresh(self):
+        # Task wr4: dserver's start and the timer can refresh at the same
+        # moment. The second one must wait for the lock, not fail.
+        for variant, name in enumerate(SCRIPTS):
+            with self.subTest(script=name):
+                base, source, script = self.fixture(variant)
+                self.run_script(script)  # creates the run directories
+                lock = base / 'run' / 'key-cache.lock'
+                lock.mkdir(mode=0o700)  # another refresh holds the lock
+                proc = self.run_with_wait(script, 10)
+                time.sleep(2)
+                self.assertIsNone(proc.poll(), 'did not wait for the lock')
+                lock.rmdir()  # the other refresh finishes
+                out, err = proc.communicate(timeout=15)
+                self.assertEqual(proc.returncode, 0, err)
+                self.assertFalse(lock.exists())
+                cache = base / 'run' / 'cache' / 'nobody.authorized_keys'
+                self.assertEqual(cache.read_text(), source.read_text())
+
+    def test_all_variants_report_a_lock_that_stays(self):
+        for variant, name in enumerate(SCRIPTS):
+            with self.subTest(script=name):
+                base, _, script = self.fixture(variant)
+                self.run_script(script)
+                lock = base / 'run' / 'key-cache.lock'
+                lock.mkdir(mode=0o700)  # hung refresh or stale lock
+                started = time.monotonic()
+                proc = self.run_with_wait(script, 2)
+                out, err = proc.communicate(timeout=15)
+                self.assertNotEqual(proc.returncode, 0)
+                self.assertIn('lock held for 2s', err)
+                self.assertGreaterEqual(time.monotonic() - started, 2)
+                self.assertTrue(lock.exists(), 'must not remove a lock it does not own')
+
+    def test_all_variants_two_refreshes_at_once(self):
+        for variant, name in enumerate(SCRIPTS):
+            with self.subTest(script=name):
+                base, source, script = self.fixture(variant)
+                self.run_script(script)
+                procs = [self.run_with_wait(script, 20) for _ in range(2)]
+                results = [p.communicate(timeout=30) + (p.returncode,) for p in procs]
+                self.assertEqual([r[2] for r in results], [0, 0], [r[1] for r in results])
+                self.assertFalse((base / 'run' / 'key-cache.lock').exists())
+                cache = base / 'run' / 'cache' / 'nobody.authorized_keys'
+                self.assertEqual(cache.read_text(), source.read_text())
+
     def test_all_variants_attack_and_normal_paths(self):
         for variant, name in enumerate(SCRIPTS):
             with self.subTest(script=name):
