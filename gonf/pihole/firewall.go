@@ -21,8 +21,9 @@ func (Firewall) OptsStage() TaskOptions { return TaskOptions{Operational()} }
 // A host marked rocky.StatusHost.Aux gets the rules of its secret
 // pis/<host>/aux/guard.nft early in its chain, before the general lab rule;
 // for every other host the candidate is byte for byte what it was before.
-// Each rule line must start with "ip daddr <the host's extra address> ", so
-// the secret can only add rules for that address.
+// Each rule line must start with "ip daddr <the host's extra address> " and
+// may not contain ";", "{" or "}" outside a set, so one line is one rule for
+// that address: a line could otherwise end the chain and add other tables.
 func (Firewall) Stage() {
 	EachHostNamed(func(host string, h rocky.StatusHost) {
 		extra := ""
@@ -45,12 +46,19 @@ func (Firewall) Stage() {
 	})
 }
 
-// checkGuardRules accepts only rule lines for the host's extra address.
+// checkGuardRules accepts only single rules for the host's extra address.
+// Braces may only open and close one set ("dport { 21, 22 }") on a line.
 func checkGuardRules(rules, addr string) error {
 	prefix := "ip daddr " + addr + " "
 	for _, line := range strings.Split(strings.TrimRight(rules, "\n"), "\n") {
-		if !strings.HasPrefix(strings.TrimSpace(line), prefix) {
+		line = strings.TrimSpace(line)
+		if !strings.HasPrefix(line, prefix) {
 			return fmt.Errorf("a line does not start with %q", prefix)
+		}
+		open, close := strings.Count(line, "{"), strings.Count(line, "}")
+		if strings.Contains(line, ";") || open != close || open > 1 ||
+			(open == 1 && strings.Index(line, "{") > strings.Index(line, "}")) {
+			return fmt.Errorf("a line is not one rule (no \";\", at most one { } set)")
 		}
 	}
 	return nil

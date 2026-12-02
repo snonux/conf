@@ -3,7 +3,9 @@
 import os
 from pathlib import Path
 import subprocess
+import shutil
 import sys
+import tempfile
 import time
 
 
@@ -69,7 +71,8 @@ while True:
     end = template.index('{{- end}}', start) + len('{{- end}}')
     rendered = template[:start] + template[end:]
     assert '{{' not in rendered, 'unrendered template marker'
-    rules = '/tmp/f3s-guard-rendered.nft'
+    rules_dir = tempfile.mkdtemp(prefix='f3s-guard-')
+    rules = str(Path(rules_dir) / 'f3s-guard.nft')
     Path(rules).write_text(rendered)
     run('nft', 'add', 'table', 'inet', 'unrelated_fixture')
     untouched = run('nft', 'list', 'table', 'inet', 'unrelated_fixture')
