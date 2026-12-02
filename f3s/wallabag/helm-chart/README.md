@@ -17,6 +17,16 @@ Manual install (normally ArgoCD deploys it):
 helm install wallabag . --namespace services --create-namespace
 ```
 
+## Wallabag 2.6.19, 2026-12-02 (task lr4)
+
+`wallabag/wallabag:2.6.19`, pinned by digest, on PHP 8.3 / Alpine 3.24.
+The image loads `/etc/php83/php.ini`, and php-fpm still runs with a 300 s
+execution time and 100M upload and post limits. Entry, user and tag counts
+were unchanged (2797, 2, 4). The release notes' steps (empty
+`web/uploads/import`, clear `var/cache`) concern paths inside the
+container. A `VACUUM INTO` backup taken before the upgrade is in
+`~/.local/state/conf/lr4-20261202/`.
+
 ## Image revision 2.6.15.1, 2026-11-09
 
 The image is `wallabag/wallabag:2.6.15.1`, pinned by its multi-arch
