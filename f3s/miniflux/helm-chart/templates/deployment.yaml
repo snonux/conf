@@ -28,7 +28,7 @@ spec:
               echo "Postgres is ready."
       containers:
         - name: miniflux
-          image: miniflux/miniflux:2.3.5
+          image: miniflux/miniflux:2.3.6@sha256:80e9be0525e4aa9f73af94eeead7aa95bbbde719539ca0622ff9c344c6c7e4bf
           # Memory from the 14-day peak working set (66Mi), limit well above
           # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
           resources:

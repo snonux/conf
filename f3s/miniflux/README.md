@@ -23,6 +23,17 @@ just status | logs [lines] | logs-postgres | port-forward [8080] | port-forward-
 just sync | argocd-status | restart | restart-postgres | psql
 ```
 
+## Upgrade to 2.3.6 and PostgreSQL 18.7 (2026-12-02, task lr4)
+
+PostgreSQL went from 18.6 to 18.7 (minor, same data files; no index uses a
+bpchar column, so no REINDEX), then Miniflux from 2.3.5 to 2.3.6, both
+pinned by digest. 2.3.6 stores API and Fever keys as SHA-256 hashes, a
+one-way database change: a new key is shown only once. A consistent
+custom-format dump taken before both steps is
+`~/.local/state/conf/lr4-20261202/miniflux-before-2.3.6.dump` (2 users,
+38 feeds, 250 entries, 2 API keys); a rollback restores it with the 2.3.5
+image and loses later writes.
+
 ## Application upgrade (2026-11-08)
 
 Miniflux 2.3.5 is running. Health, the authenticated user/feed APIs, invalid-token
