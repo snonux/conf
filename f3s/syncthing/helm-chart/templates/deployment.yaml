@@ -51,7 +51,7 @@ spec:
           readOnly: true
       containers:
       - name: syncthing
-        image: lscr.io/linuxserver/syncthing:v2.1.7-ls236
+        image: lscr.io/linuxserver/syncthing:v2.1.7-ls238@sha256:91e5a75d719b4f9919fc5332c7350d1477cf07bd62143506cec88694e94fbbc9
         # Memory from the 14-day peak working set (367Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:

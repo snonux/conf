@@ -38,6 +38,12 @@ after `mage buildOpenBSD` in `tools/check_syncthing`; the API key comes from
 `gonf/secrets/frontends/etc/check_syncthing/api.key` (untracked; copy of
 `<apikey>` in the config PV's `config.xml`).
 
+## Base image rebuild, 2026-12-02 (task lr4)
+
+LinuxServer v2.1.7-ls238, pinned by digest: the same Syncthing 2.1.7 on a
+rebuilt base image. Checked after the rollout: REST version, both peers
+connected, folders back to their earlier states.
+
 ## Verified upgrade, 2026-11-08
 
 Syncthing v2.1.7 (LinuxServer v2.1.7-ls236) is deployed. The running immutable
