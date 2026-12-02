@@ -309,6 +309,14 @@ class LocalChecksTest(StatusTest):
         self.assertEqual({e["type"] for e in alerts["recent"]}, {0})
         self.assertEqual({e["source"] for e in alerts["recent"]}, {""})
 
+    def test_event_that_vanishes_during_the_run_is_skipped(self):
+        # A file archived by pi-status-clear or pruned by the receiver
+        # between listdir and open; a dangling link has the same outcome.
+        (self.spool / "gone.json").symlink_to(self.dir / "absent")
+        self.event("real")
+        alerts = self.local_status()["alerts"]
+        self.assertEqual([e["id"] for e in alerts["recent"]], ["real.json"])
+
     def test_temporary_files_are_ignored(self):
         (self.spool / ".tmp-1").write_text("partial")
         self.assertFalse(self.local_status()["alerts"]["active"])

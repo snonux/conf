@@ -121,7 +121,12 @@ def receiver_ok(url, timeout):
 
 
 def parse_event(path):
-    """Returns (time, type, source, selftest); a corrupt file is an alert."""
+    """Returns (time, type, source, selftest); a corrupt file is an alert.
+
+    Returns None for a file that vanished after listdir: pi-status-clear
+    archived it or the receiver pruned an old self-test in the meantime.
+    Either way it is no longer pending, and the run must not fail for it.
+    """
     try:
         with open(path, encoding="utf-8") as handle:
             event = json.load(handle)
@@ -129,16 +134,23 @@ def parse_event(path):
         if (type(fields[0]) is int and type(fields[1]) is int
                 and isinstance(fields[2], str) and type(fields[3]) is bool):
             return fields
+    except FileNotFoundError:
+        return None
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return int(os.stat(path).st_mtime), 0, "", False
+    try:
+        return int(os.stat(path).st_mtime), 0, "", False
+    except FileNotFoundError:
+        return None
 
 
 def read_spool(spool):
-    """Returns {name: event} for the finished files (temporary ones start with ".")."""
-    return {name: parse_event(os.path.join(spool, name))
-            for name in os.listdir(spool)
-            if name.endswith(".json") and not name.startswith(".")}
+    """Returns {name: event} for the finished files (temporary ones start
+    with "."), leaving out files that vanished during the run."""
+    events = {name: parse_event(os.path.join(spool, name))
+              for name in os.listdir(spool)
+              if name.endswith(".json") and not name.startswith(".")}
+    return {name: event for name, event in events.items() if event is not None}
 
 
 def local_checks(config, timeout):
