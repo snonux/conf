@@ -36,6 +36,28 @@ class GogiosPlanTests(unittest.TestCase):
             {key: value for key, value in op.items() if key != "remove_lines"})]
         self.assertEqual(leftovers, [])
 
+    def check_status_file_checks(self, operations, config):
+        """Status checks (task pr4): Immediate, never muted or delayed, and
+        the plugin is installed before the configuration that names it."""
+        plugin = "/usr/local/bin/check_status_file"
+        names = sorted(name for name in config["Checks"] if name.startswith("Check Status "))
+        self.assertEqual(names, ["Check Status Alerts pi2", "Check Status Alerts pi3",
+                                 "Check Status Health pi2", "Check Status Health pi3"])
+        for name in names:
+            check = config["Checks"][name]
+            self.assertEqual(check["Plugin"], plugin)
+            self.assertIs(check.get("Immediate"), True)
+            for absent in ("OnlyIfNotExists", "DependsOn", "RunInterval", "Local"):
+                self.assertNotIn(absent, check, name)
+        paths = [op.get("path") for op in operations]
+        installs = [i for i, path in enumerate(paths) if path == plugin]
+        configs = [i for i, path in enumerate(paths) if path == "/etc/gogios.json"]
+        self.assertEqual(len(installs), 2)
+        self.assertEqual([op["mode"] for op in operations if op.get("path") == plugin],
+                         ["0755", "0755"])
+        for install, conf in zip(installs, configs):
+            self.assertLess(install, conf)
+
     def test_all_writers_preserve_private_mode_and_identical_configuration(self):
         binary = os.environ.get("GONF_TEST_BINARY")
         command = [binary] if binary else ["go", "run", "./cmd/gonf"]
@@ -58,6 +80,7 @@ class GogiosPlanTests(unittest.TestCase):
                     self.assertEqual(startup_lines.count(
                         "rm -f /var/db/f3s/monitoring/f3s_taken_down"), 2)
                     self.check_persistent_state(operations, startup_lines)
+                    gogios_operations = operations
                 configs = [op for op in operations
                            if op.get("path") == "/etc/gogios.json"]
                 self.assertEqual(len(configs), 2)
@@ -71,6 +94,7 @@ class GogiosPlanTests(unittest.TestCase):
                 if baseline is None:
                     baseline = contents
                 self.assertEqual(contents, baseline)
+        self.check_status_file_checks(gogios_operations, baseline[0])
 
 
 if __name__ == "__main__":

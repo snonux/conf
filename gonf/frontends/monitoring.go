@@ -159,7 +159,9 @@ func (Monitoring) Gogios() {
 		// Private: only Gogios needs its state; the reports are in statusDir.
 		stateDir := Dir(gogiosStateDir, Perm(0o700, "_gogios:_gogios"), DependsOn(account))
 		mute := installMuteControl(account)
-		config := File("/etc/gogios.json", WithContent(renderGogios(server)), Perm(0o640, "root:_gogios"), DependsOn(plugins, gogios, statusDir, stateDir, mute))
+		// The config names check_status_file, so the plugin comes first.
+		statusPlugin := installStatusFilePlugin()
+		config := File("/etc/gogios.json", WithContent(renderGogios(server)), Perm(0o640, "root:_gogios"), DependsOn(plugins, gogios, statusDir, stateDir, mute, statusPlugin))
 		syncthing := installSyncthingPlugin(syncthingSource, account)
 		if syncthing == nil {
 			return
@@ -298,6 +300,9 @@ type gogiosCheck struct {
 	// Local marks a check of the frontend itself (see addSystemChecks),
 	// which Gogios 1.6.0+ also runs on the passive frontend.
 	Local bool `json:"Local,omitempty"`
+	// Immediate (Gogios 1.8.0+) mails this check's transition into CRITICAL
+	// at once, also within MinNotifyIntervalS of the last mail.
+	Immediate bool `json:"Immediate,omitempty"`
 }
 
 // gogiosConfig is the typed top level of /etc/gogios.json. Its fields are
@@ -385,6 +390,7 @@ func gogiosChecks(server Server) map[string]gogiosCheck {
 	addSystemChecks(checks, server)
 	addShurikenChecks(checks)
 	addSyncthingChecks(checks)
+	addStatusFileChecks(checks)
 	return checks
 }
 
