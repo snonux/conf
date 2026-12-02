@@ -59,7 +59,7 @@ spec:
         # under nginx's 300 s fastcgi timeout, 2M/8M uploads). Pinned by
         # the multi-arch index digest so a re-pushed tag cannot change
         # what a restart pulls.
-        image: wallabag/wallabag:2.6.15.1@sha256:2e9d9fbbba6feee060109351d1235386fa4ac495f98c82d94a250d56feaeaeeb
+        image: wallabag/wallabag:2.6.19@sha256:957dd984804462367132482c37d7bd1512cabe8a9503ec22e06efddc2872942b
         # Memory from the 14-day peak working set (172Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
