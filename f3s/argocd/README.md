@@ -11,8 +11,17 @@ change to an existing installation; applying ingress.yaml does not delete the
 old public ingress.
 
 The chart version is pinned in the Justfile (`CHART_VERSION`, currently
-`10.15.0` = Argo CD v3.6.1, verified on 2026-11-07). Bump it on purpose;
+`10.20.4` = Argo CD v3.6.4, verified on 2026-12-02). Bump it on purpose;
 `just upgrade` never floats to the latest chart.
+
+10.15.0 → 10.20.4 (task lr4, 2026-12-02) passed the server dry run and an
+atomic Helm upgrade (revision 24); all 40 Applications stayed Synced and
+Healthy and a forced refresh read the newest commit. Chart changes taken on:
+pod securityContext defaults, no `helm.sh/chart` pod label (every pod rolled
+once), repo-server and Redis without an automounted service account token
+(no CMP sidecar here), notifications ClusterRole opt-in (notifications are
+disabled). Redis stays on 8.10.x, the line Argo CD 3.6.4 ships. The values
+before the upgrade are under `~/.local/state/conf/lr4-20261202/`.
 
 The 3.5 → 3.6 upgrade passed the server dry run and Helm atomic rollout.
 API health/version, repository access and all 40 Application health checks
