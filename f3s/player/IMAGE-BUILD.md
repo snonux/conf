@@ -1,5 +1,25 @@
 # Player image acceptance
 
+## v0.20.0 on Go 1.27.4 — 2026-12-03 (task ds4)
+
+Player and xplayer run registry.lan.buetow.org:30001/player:021e6fe-runtime20261203,
+the same source release v0.20.0:021e6fee04be918286d06f24a28de606bdaabc9a rebuilt
+with this Dockerfile's builder moved from golang:1.26-alpine (Go 1.26.10) to
+golang:1.27.4-alpine (security release), pinned by digest; the Alpine 3.24.4
+runtime pin is unchanged (ffmpeg 8.1.4). Registry manifest:
+sha256:d5ff26ae5df86c94287e231fbab13300c6a212e7b43924815a65fe02bea21e12.
+Build context: `git archive 021e6fe player-server`, same CPU/memory limits
+and labels as before; latest was not touched.
+
+The Go suite passed except `internal/mediatype` TestMIMETypeForExt (mkv,
+webm), which fails identically on Go 1.26.10 and 1.27.3: a stale test at
+021e6fe, not a toolchain regression. A disposable nonroot instance on a fresh
+DB answered healthz/readyz 200, logged version=0.20.0, ran as UID 65534 and
+the binary reports go1.27.4. No schema change. Held snapshot before the
+chart push: zdata/enc/nfsdata@ds4-before-player-xplayer-20261203, hold
+ds4-player-xplayer. Charts player 0.1.24, xplayer 0.1.22. Rollback is the
+021e6fe tag.
+
 ## v0.20.0 — 2026-11-09
 
 Player and xplayer run registry.lan.buetow.org:30001/player:021e6fe, built from
