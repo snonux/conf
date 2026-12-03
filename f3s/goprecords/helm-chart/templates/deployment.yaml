@@ -36,9 +36,9 @@ spec:
           readOnly: true
       containers:
       - name: goprecords
-        # App v0.6.2 on the refreshed runtime (Go 1.27.3, Alpine 3.24.4); immutable
-        # tag, never re-pushed. Build: docker-image/Justfile (task 644).
-        image: registry.lan.buetow.org:30001/goprecords:0.6.3-runtime20261114
+        # App v0.6.3 rebuilt on Go 1.27.4 and Alpine 3.24.4 (task ds4); immutable
+        # tag, never re-pushed. Build: docker-image/Justfile.
+        image: registry.lan.buetow.org:30001/goprecords:0.6.3-runtime20261203
         imagePullPolicy: Always
         args:
           - -daemon
