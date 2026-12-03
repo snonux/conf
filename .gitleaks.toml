@@ -13,6 +13,15 @@ regexes = [
   '''^wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY$''',
 ]
 
+# keybr image references (registry .../keybr:<commit date>-<short commit>-<rev>):
+# "keybr" trips generic-api-key; the tag holds a public upstream commit id.
+[[allowlists]]
+description = "keybr image tag"
+regexTarget = "match"
+regexes = [
+  '''keybr:[0-9]{8}-[0-9a-f]{7}-[0-9]+''',
+]
+
 [[rules]]
 id = "wireguard-private-key"
 description = "WireGuard private key assigned in interface configuration"

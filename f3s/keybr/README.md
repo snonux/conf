@@ -9,6 +9,30 @@ Self-hosted [keybr.com](https://github.com/aradzie/keybr.com) typing tutor,
 just status | logs [lines] | port-forward [3000] | sync | argocd-status | restart
 ```
 
+## Image
+
+Self-built from a pinned upstream commit, since upstream
+(`aradzie/keybr.com`) has no tags, releases or image and `ryanrhymes/keybr`
+only ever published a 2023 `:latest`. Current:
+`registry.lan.buetow.org:30001/keybr:20260928-05a37bc-1` (commit
+05a37bc5265f65ff538c59c613db29442f345d51 of 2026-09-28; node 26.14.0 trixie
+build, trixie-slim runtime, both by digest). The runtime holds only the
+webpack bundle and public assets (`root/`); SQLite is node's built-in
+`node:sqlite`. Upstream's `initdb.ts` is deliberately not run: it creates a
+demo login (`/login/xyz`).
+
+Rebuild: bump `COMMIT`/`SHORT`/`DATE` (or `REVISION` for a base refresh) in
+`docker-image/Justfile`, then
+
+```sh
+kubectl -n infra port-forward svc/docker-registry-service 35000:5000 &
+cd docker-image && just f3s          # PORT=35000; build + push to the forward
+```
+
+and set the new tag in `helm-chart/templates/deployment.yaml`. Verify:
+`curl --compressed https://keybr.f3s.buetow.org/` returns 200 and the
+`/assets/*.js` it references load.
+
 ## Backing up progress
 
 In anonymous mode progress lives in the browser's IndexedDB, not on the
