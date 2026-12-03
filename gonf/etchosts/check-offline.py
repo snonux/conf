@@ -8,9 +8,12 @@ no retired .recovery/10.98 names, .old only where the old address is still
 held, the upstream router view, the AP on its Wi-Fi address only (i74),
 the JetKVM leases and ULA only under explicit .lan6 names. Also checks that
 gen refuses missing arguments and, where the gonf secrets exist, that the
-lab-only extra names (aux.go) stay out of the generated files.
+lab-only extra names (aux.go) stay out of the generated files and that no
+aux secret (pis/<host>/aux/..., triggerfish/aux/forward) or leak word
+reaches a tracked file.
 """
 from pathlib import Path
+import re
 import subprocess
 import tempfile
 
@@ -33,14 +36,28 @@ with tempfile.TemporaryDirectory(prefix='etchosts-check-') as directory:
     assert hosts.read_bytes() == HOSTS.read_bytes(), 'hosts-fleet.inc stale: run go generate ./etchosts'
     assert nsd.read_bytes() == NSD.read_bytes(), 'fleet-lan.inc stale: run go generate ./etchosts'
 
-# The aux values (the names and addresses above, and the addresses of the
-# router's aux forward, triggerfish/aux/forward, rendered only into the
-# router's private profiles) must not reach any tracked file of this public
-# repository either: code, docs, fixtures and generated files alike.
+# The aux values must not reach any tracked file of this public repository
+# either: code, docs, fixtures and generated files alike. They are every
+# secret below pis/<host>/aux/ (the names and addresses above, the service's
+# files of rocky/auxservice.go, its token and marker): each file's whole
+# content and, for a one-line file, that line and the value after its first
+# "=" (token.env). Not single lines of longer files: their unit and config
+# lines are common. Then the addresses of the router's aux forward
+# (triggerfish/aux/forward, rendered only into the router's private
+# profiles). An optional pis/<host>/aux/leak-words lists words, one per line,
+# that no tracked file may contain as a whole word in any case; the words
+# themselves would give the service away, so they stay in that secret.
 # Checked where the secrets exist; the message names the secret's path only.
-aux_values = []
-for secret in sorted((GONF / 'secrets/pis').glob('*/aux/name')) + sorted((GONF / 'secrets/pis').glob('*/aux/address')):
-    aux_values.append((secret, secret.read_text().strip()))
+aux_values, leak_words = [], []
+for secret in sorted(p for p in (GONF / 'secrets/pis').glob('*/aux/**/*') if p.is_file()):
+    text = secret.read_text().strip()
+    if secret.name == 'leak-words':
+        leak_words += [(secret, word.strip().lower()) for word in text.splitlines() if word.strip()]
+        continue
+    values = {text}
+    if '\n' not in text:
+        values.add(text.partition('=')[2] if '=' in text else text)
+    aux_values += [(secret, value) for value in sorted(values) if len(value) >= 6]
 forward = GONF / 'secrets/triggerfish/aux/forward'
 if forward.exists():
     for line in forward.read_text().splitlines():
@@ -55,6 +72,9 @@ for path in filter(None, tracked):
     data = file.read_bytes()
     for secret, value in aux_values:
         assert value.encode() not in data, f'{secret.relative_to(GONF)} reached a tracked file'
+    lower = data.lower()
+    for secret, word in leak_words:
+        assert not re.search(rb'\b' + re.escape(word.encode()) + rb'\b', lower), f'a word of {secret.relative_to(GONF)} is in {path.decode()}'
 
 for args in ([], ['-hosts', 'x'], ['-nsd', 'x'], ['-hosts', 'x', '-nsd', 'y', 'extra']):
     p = subprocess.run(['go', 'run', './etchosts/gen', *args], cwd=GONF, capture_output=True)

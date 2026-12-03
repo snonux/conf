@@ -2,12 +2,32 @@
 
 package rocky
 
+func (Aux) DescAccount() string {
+	return "Creates the aux system user and the directories its service writes"
+}
+
 func (Aux) DescAddress() string {
 	return "Adds the extra address of the host's secret to eth0, now and in its profile"
 }
 
+func (Aux) DescChecks() string {
+	return "Adds the service's checks and its events as alerts to the status file"
+}
+
 func (Aux) DescListen() string {
 	return "Lets services bind to addresses that are not configured yet, and restricts sshd to the addresses in the host's secret"
+}
+
+func (Aux) DescReceiver() string {
+	return "Runs the local receiver that spools the service's events for the status writer"
+}
+
+func (Aux) DescSelftest() string {
+	return "Installs the hourly self-test of the path from the service to the status file"
+}
+
+func (Aux) DescService() string {
+	return "Runs the aux container, built on the host, with its config, log rotation and firewalld rules"
 }
 
 func (Goprecords) DescUpload() string {

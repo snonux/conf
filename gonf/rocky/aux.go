@@ -19,9 +19,12 @@ import (
 // Order on a host: stage, apply and confirm the guard (pihole_firewall_stage,
 // f3s-firewall), then Listen, then the Pi-hole compose file, then Address.
 // Address refuses unless the guard is confirmed and the listeners are in
-// place. Both tasks are Operational: run them by name, with the rollback
-// steps of the private plan at hand. Rollback goes the other way round: the
-// address first (see Address).
+// place. Listen and Address are Operational: run them by name, with the
+// rollback steps of the private plan at hand. Rollback goes the other way
+// round: the address first (see Address).
+//
+// The service on the extra address (Account, Receiver, Service, Selftest,
+// Checks in auxservice.go) is routine and joins the rocky aggregate.
 //
 // Register with OnCluster(cluster.NameRockyPis); every member needs StatusHost.
 type Aux struct {
