@@ -1,3 +1,7 @@
+# Stay on Rust 1.99.x: with rust:1.100.1 (cargo's new build-dir layout) the
+# Anki 26.09.4 rslib build script fails to find anki_descriptors.bin
+# ("No such file or directory", task ds4, 2026-12-03). Retry a newer Rust
+# together with a newer Anki release.
 FROM rust:1.99.1-alpine3.24 AS builder
 
 ARG ANKI_VERSION
@@ -12,6 +16,10 @@ RUN cargo install --git https://github.com/ankitects/anki.git \
 anki-sync-server
 
 FROM alpine:3.24.4
+
+# apk upgrade pulls Alpine security fixes published after the base image was
+# built; the immutable image tag freezes the resulting package set.
+RUN apk upgrade --no-cache
 
 # Default PUID and PGID values (can be overridden at runtime). Use these to
 # ensure the files on the volume have the permissions you need.

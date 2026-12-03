@@ -1,8 +1,12 @@
 VERSION := "26.09.4"
-IMAGE := "r0.lan.buetow.org:30001/anki-sync-server:" + VERSION
+# Immutable image tag: the Anki release plus -runtime<date> for a rebuild of
+# the same release on newer bases (Rust builder, Alpine packages). Bump it for
+# every rebuild; never re-push a deployed tag.
+TAG := "26.09.4-runtime20261203"
+IMAGE := "r0.lan.buetow.org:30001/anki-sync-server:" + TAG
 
 build:
-    podman build --format docker -t {{IMAGE}} --build-arg ANKI_VERSION={{VERSION}} .
+    podman build --pull=always --format docker -t {{IMAGE}} --build-arg ANKI_VERSION={{VERSION}} .
 
 push:
     podman push --tls-verify=false {{IMAGE}}

@@ -2,7 +2,8 @@
 
 `https://anki.f3s.buetow.org`. Namespace `services`, ArgoCD app
 `anki-sync-server`, PVC `anki-data-pvc` mounted at `/anki_data`. Image built
-from `docker-image/`, pinned to Anki 26.09.4.
+from `docker-image/`, pinned to Anki 26.09.4; image tag
+`26.09.4-runtime20261203` (rollback: `26.09.4`).
 
 The login comes from secret `anki-sync-server-secret` (env `SYNC_USER1`,
 `user:password`), not in git:
@@ -16,6 +17,18 @@ kubectl edit secret anki-sync-server-secret -n services    # change it
 ```sh
 just status | logs [lines] | port-forward [8080] | sync | argocd-status | restart
 ```
+
+## Runtime rebuild, 2026-12-03 (task ds4)
+
+Same Anki 26.09.4 rebuilt as `26.09.4-runtime20261203` (manifest
+sha256:c99c584d...): fresh `rust:1.99.1-alpine3.24` builder and an `apk
+upgrade` in the Alpine 3.24.4 runtime (OpenSSL 3.5.10, zlib 1.4, busybox
+r32). `rust:1.100.1` cannot build Anki 26.09.4: the rslib build script does
+not find `anki_descriptors.bin` under cargo's new build-dir layout, so the
+builder stays on 1.99.x until a newer Anki. A disposable local instance
+passed health, wrong-password 403, hostKey login and protocol-11 meta.
+Held snapshot before the sync: `zdata/enc/nfsdata@ds4-before-anki-20261204`
+(hold `ds4-anki`).
 
 ## Verified upgrade, 2026-11-08
 
