@@ -1006,3 +1006,26 @@ variants and a forward to a camera alias from Wi-Fi, and an activation that
 adds the aliases after each gateway, then a timed restore that removes them.
 The HEAD helper fails the accepted case (`camera zone must stay
 default-deny`).
+
+Live 2026-12-03, under `live-rollout.lock`: the target host's guard first
+(secret rules, applied and confirmed with `f3s-firewall`), then trial
+`ss4-aux-20261203-a`
+re-applied `lab-final` (gonf built from conf abc79fa; every staged profile
+equal to the render, the helper equal to that commit, live files equal to
+the previous render, candidate vs live exactly `hostname.igc0`,
+`hostname.igc2`, `hostname.igc3` and `pf.conf`; window 900 s). The first
+gate failed only `dhcp_igc2` (the laptop's Wi-Fi DHCP probe, as in rs4); the
+second passed. Step checks passed: every loaded pass rule `(if-bound)`,
+no floating state, 12/12 fresh host SSH, unbound names, each port's gateway
+still its first IPv4 address, the `rdr-to` rules and the camera deny
+loaded. From the laptop, the forwarded ports behaved as expected over the
+Wi-Fi host alias, routed over Wi-Fi and over wg2; the target host recorded
+the client source, and pflog's rule number told the `rdr-to` path from the
+routed one. Other ports of the Wi-Fi alias, the other segments' aliases from
+Wi-Fi and the target's other ports were refused. The first routed-Wi-Fi
+test connection failed on the laptop (no SYN reached the router per pflog);
+its retry passed and the trial was confirmed at 07:48:20Z. Not tested end to end: the
+uplink and camera aliases (no client on igc0 besides the CPE, igc3 has no
+carrier). No reboot test: the boot-time change is three standard
+`inet alias A 255.255.255.255` lines, which netstart applies after each
+gateway line. Receipts: `~/.local/state/conf/ss4-20261203/`.
