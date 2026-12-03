@@ -7,7 +7,9 @@ change it.
 Runs a patched build of the fork `~/git/filebrowser` (`snonux/filebrowser`),
 not the upstream image: upstream was archived on 2026-09-01 and left published
 security advisories unfixed. The image lives in the f3s registry, tagged with
-the fork's server release (`v2.63.25` currently).
+the fork's server release; a rebuild of the same release adds `-runtime<date>`
+(currently `v2.63.25-runtime20261203`: Go 1.27.4, busybox 1.38.0-musl runtime,
+Alpine 3.24 fetcher, task ds4; rollback is `v2.63.25`, built with Go 1.26.8).
 
 Volumes under `/data/nfs/k3svolumes/filebrowser/`: `data` (50Gi, also served
 by [WebDAV](../webdav/README.md)), `database` (1Gi), `config` (1Gi). Create
@@ -32,7 +34,7 @@ The frontend needs Node >= 24 and pnpm, so it is built in a container; the
 cd ~/git/filebrowser
 go test ./... && go vet ./...
 
-podman run --rm -v "$PWD/frontend:/src:Z" -w /src docker.io/library/node:24-alpine \
+podman run --rm -e CI=true -v "$PWD/frontend:/src:Z" -w /src docker.io/library/node:24-alpine \
   sh -c 'corepack enable && pnpm install --frozen-lockfile && pnpm run build'
 
 TAG=$(git describe --tags --exact-match --match 'v*')
@@ -46,6 +48,8 @@ podman build -t filebrowser:$TAG .
 podman tag filebrowser:$TAG r0.lan.buetow.org:30001/filebrowser:$TAG
 podman push --tls-verify=false r0.lan.buetow.org:30001/filebrowser:$TAG
 ```
+
+`CI=true` stops pnpm aborting (no TTY) when an old `node_modules` exists.
 
 Then set the version in `helm-chart/Chart.yaml` (`appVersion`) and
 `helm-chart/templates/deployment.yaml` (`image`), commit, push the commit to `master` on the `forgejo` remote
