@@ -67,6 +67,14 @@ nodeSelector in `templates/cronjob.yaml`.
   `cover.jpg` in the folder and `beet embedart -f cover.jpg -- album:"X"`.
 - Corrupt DB: delete `beets-art-state-pvc`; the next run rebuilds it.
 
+## Image update, 2026-12-03 (task ds4)
+
+Scheduled jobs and `just shell` use LinuxServer `2.14.1-ls362` (base-image
+rebuild of 2026-11-28; beets is still 2.14.1). A one-shot pod on the new
+image ran `beet version` and `beet stats` against a disposable copy of the
+library DB with music and state mounted read-only; no art sweep was run for
+the test. Rollback is `2.14.1-ls359`.
+
 ## Verified image update, 2026-11-08
 
 Future scheduled jobs use LinuxServer `2.14.1-ls359` (beets itself remains
