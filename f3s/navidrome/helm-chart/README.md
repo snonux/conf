@@ -221,11 +221,20 @@ passwords, stars, play counts and play queues are kept.
 
 Rollback to 0.63.2:
 
-1. Disable Argo auto-sync for `navidrome`, scale the Deployment to 0.
+1. Hold GitOps: set `automated.enabled: false` on the live Application
+   (`kubectl -n cicd patch application navidrome --type merge -p
+   '{"spec":{"syncPolicy":{"automated":{"enabled":false}}}}'`; it holds
+   because the Application is applied with kubectl), then scale the
+   Deployment to 0.
 2. In `/data/nfs/k3svolumes/navidrome/data`: move `navidrome.db`, `-wal` and
    `-shm` aside, copy `navidrome-before-0.64.2.db` to `navidrome.db` (and its
    `-wal` if present).
-3. Revert the chart commit (image, configmap, env), push, re-enable auto-sync.
+3. Revert the chart commit (image, configmap, env) and push. Before
+   re-enabling auto-sync, hard-refresh the app (`kubectl -n cicd annotate
+   application navidrome argocd.argoproj.io/refresh=hard --overwrite`)
+   and confirm `status.sync.revision` is the revert commit: a sync on a
+   stale revision would start the newer image against the restored DB
+   and migrate it again (cs4 review). Then re-enable auto-sync.
 
 Writes made under 0.64.2 (plays, stars, playlists, users) are lost on
 rollback. Never roll back the shared NFS dataset for this.
