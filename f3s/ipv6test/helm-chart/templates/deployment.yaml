@@ -16,9 +16,10 @@ spec:
       containers:
       - name: ipv6test
         # Built from ~/git/ipv6test/docker-image on the official
-        # httpd:2.4.71-alpine3.24 image, pinned by digest (unchanged CGI).
+        # httpd:2.4.71-alpine3.24 image, pinned by digest (unchanged CGI);
+        # base re-pinned to the rebuilt index on 2026-12-03 (task ds4).
         # Tags are immutable: rebuild under a new tag, never re-push one.
-        image: registry.lan.buetow.org:30001/ipv6test:1.6.2-runtime20261113
+        image: registry.lan.buetow.org:30001/ipv6test:1.6.2-runtime20261203
         ports:
         - containerPort: 8080
         securityContext:
