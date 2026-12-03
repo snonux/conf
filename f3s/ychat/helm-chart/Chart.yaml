@@ -3,4 +3,4 @@ name: ychat
 description: yChat revival (SQLite-backed, persistent registered accounts) for f3s
 type: application
 version: 0.8.4
-appVersion: "fdb28f8"
+appVersion: "fdb28f8-runtime20261203"

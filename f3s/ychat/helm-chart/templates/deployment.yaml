@@ -42,8 +42,10 @@ spec:
       containers:
         - name: ychat
           # SQLite is now mandatory (see ychat/DOCKER.md); the image tag tracks
-          # the ychat repo commit that build was cut from.
-          image: registry.lan.buetow.org:30001/ychat:fdb28f8
+          # the ychat repo commit that build was cut from, plus a
+          # -runtime<date> suffix for a base-only rebuild of the same commit
+          # (here: Rocky Linux 9.9 packages, task ds4).
+          image: registry.lan.buetow.org:30001/ychat:fdb28f8-runtime20261203
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
