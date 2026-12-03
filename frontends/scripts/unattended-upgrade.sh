@@ -38,10 +38,13 @@ LOG=${UNATTENDED_UPGRADE_TEST_LOG:-/var/log/unattended-upgrade.log}
 SERVICES=/etc/unattended-upgrade-services
 LOCK=${UNATTENDED_UPGRADE_TEST_LOCK:-/var/run/unattended-upgrade.lock}
 
-# Same health-check constants as dns-failover.ksh.
+# Same health-check constants as dns-failover.ksh: the tries are spaced so
+# that together they outlast one relayd check interval (10 s), in which a
+# single slow check round marks a loopback table down (task 8s4); a
+# partner that only had such a blip is not reported unhealthy.
 readonly LOOKUP_TIMEOUT=10
 readonly HEALTH_TRIES=3
-readonly HEALTH_RETRY_SLEEP=2
+readonly HEALTH_RETRY_SLEEP=6
 
 mode=${1:-}
 case $mode in
