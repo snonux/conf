@@ -91,9 +91,9 @@ spec:
                 containers:
                   main:
                     image:
-                      # v3.x drops the pgvecto.rs extension; the Postgres bundle
-                      # was migrated to VectorChord first (Stage A), so the DB is
-                      # 3.x-ready and preloads vchord.so + vectors.so as 3.0.1+ needs.
+                      # v3.x needs VectorChord (pgvecto.rs is gone); immich-postgres
+                      # preloads vchord.so. Migrations are forward-only: take a
+                      # quiesced pg_dump before changing this tag (../../immich/README.md).
                       tag: v3.4.2
             resources:
               requests:
@@ -160,9 +160,9 @@ spec:
                 containers:
                   main:
                     image:
-                      # v3.x drops the pgvecto.rs extension; the Postgres bundle
-                      # was migrated to VectorChord first (Stage A), so the DB is
-                      # 3.x-ready and preloads vchord.so + vectors.so as 3.0.1+ needs.
+                      # v3.x needs VectorChord (pgvecto.rs is gone); immich-postgres
+                      # preloads vchord.so. Migrations are forward-only: take a
+                      # quiesced pg_dump before changing this tag (../../immich/README.md).
                       tag: v3.4.2
                     env:
                       MACHINE_LEARNING_MODEL_INTRA_OP_THREADS: "4"

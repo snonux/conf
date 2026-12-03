@@ -3,10 +3,16 @@
 Photo/video backup, `https://immich.f3s.buetow.org` (LAN ingress in
 `ingress-lan.yaml`). Namespace `services`. ArgoCD app `immich` has two
 sources: `f3s/immich/helm-chart` (PVs/PVCs, PostgreSQL with pgvector,
-Traefik middleware, LAN ingress) and upstream chart `immich` 0.12.0
-(release `immich`: server, machine learning, Valkey). Server and machine
-learning images are pinned to `v3.3.6` in the ArgoCD application. Valkey is
-`9.1.3-alpine`, pinned by digest.
+Traefik middleware, LAN ingress) and upstream chart `immich` 0.13.4 from
+`oci://ghcr.io/immich-app/immich-charts/immich` (release `immich`: server,
+machine learning, Valkey). Server and machine learning images are pinned to
+`v3.4.2` in the ArgoCD application. Valkey is `9.1.4-alpine`, pinned by
+digest. PostgreSQL is 18.7 with VectorChord 1.1.1 and pgvector 0.8.7.
+
+The Application is applied with `kubectl apply` (no app-of-apps), so a
+change to `../argocd-apps/services/immich.yaml` (chart version, image tags,
+values) takes effect only after the push *and* that apply. Changes under
+`helm-chart/` sync from Git on their own.
 
 | Volume | Size | hostPath |
 |---|---|---|
@@ -51,6 +57,66 @@ kubectl rollout restart deployment -l app.kubernetes.io/instance=immich -n servi
 kubectl rollout restart deployment/immich-postgres -n services
 ```
 
+## Upgrade to v3.4.2, chart 0.13.4, PostgreSQL 18.7 (2026-12-03, task bs4)
+
+- **Chart:** the HTTP repo stops at 0.12.0; 0.13+ is OCI only, so the
+  source is `oci://ghcr.io/immich-app/immich-charts/immich` with `path: .`
+  (the kube-prometheus-stack shape). 0.13's strict values schema rejects
+  `size`/`storageClass` next to `existingClaim`; they never rendered, so
+  they were dropped. With the same values, the 0.12.0 to 0.13.4 render
+  (bjw-s common v5) differs only in the `app.kubernetes.io/version` and
+  `helm.sh/chart` labels on metadata. Selectors and pod templates are
+  unchanged, so Valkey was not restarted. Before the next chart bump, run
+  `helm template` on both versions with the Application's values and diff
+  the output.
+- **Server/ML:** v3.4.2 ran three migrations (`AddPasskeyTable`,
+  `AddUpdateIdIndexes`, `AddAssetOwnerIdUpdateIdIndex`) and reported no
+  schema drift. The FUTO Backups bootstrap created its tables and
+  `/data/backups/yucca`. It has no backends or schedules, and its new master
+  key only matters once FUTO Backups is configured. On startup the server
+  also re-imported geodata (229,133 to 229,324 places).
+- **PostgreSQL 18.7:** the image `immich-postgres:18.7-vchord1.1.1-pgvector0.8.7`
+  (manifest `sha256:a21d7732…`) is the unmodified upstream bundle
+  `ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.7@sha256:4925961e…`.
+  Since 2026-12-01 that bundle ships PG 18.7 and pgvector 0.8.7, so our
+  package pins were dropped. `vchord.so` is byte-identical to the 18.6 image.
+  The same PGDATA was reused: same major version and same glibc 2.36, so no
+  collation change. Following the
+  [18.7 notes](https://www.postgresql.org/docs/release/18.7/), all seven GIN
+  `gin_trgm_ops` indexes were reindexed. There is no `gist_trgm_ops` index,
+  and the only `bpchar` column is `CHAR(2)`, which is not at risk. Stay on
+  PG 18, because VectorChord has no PG 19 build.
+- **Procedure:** first a trial on the laptop. A live dump was restored into
+  the new image and Immich v3.4.2 was run against it with the api worker
+  only, on an internal podman network. Then, live: Argo auto-sync was
+  removed, server and ML were scaled to 0, and a quiesced dump was taken.
+  Next `kubectl set image` moved PostgreSQL to the Git tag. Finally
+  `kubectl apply` of the Application switched the chart and tags and
+  restored `{prune: false, selfHeal: true}`. Downtime was 20:44 to
+  20:47:37 UTC.
+- **Checks:** all key counts are unchanged: 90,058 assets, 2 users,
+  1 album, 309 people, 15,130 faces and 80,340 smart-search rows. The only
+  other diffs are new tables and migration rows. There are no invalid
+  indexes. clip_index top-50 through the index equals the exact result.
+  `/api/server/ping` and `/api/server/version` (3.4.2) answer via the
+  service, the public ingress and the LAN ingress. These also passed:
+  statistics (79,405 photos, 5,851 videos, 146,067,998,232 bytes),
+  thumbnail and original reads, and ML-backed smart search. A wrong or
+  missing API key gets 401. ML `/ping` returns pong. Queue counters and
+  the faceDetection pause are unchanged. ArgoCD reports Synced/Healthy.
+- **Backup:** `~/.local/state/conf/bs4-20261203/backup/immich-before-v3.4.2-pg18.7.dump`
+  (312,648,438 bytes, SHA-256 `735bb828…`). It was taken quiesced on 18.6
+  with v3.3.6. `pg_restore --list` reads it, and a full restore into a
+  scratch container reproduced every table count.
+- **Rollback:** migrations are forward-only. First hold GitOps by removing
+  `automated` from the live Application, or revert in Git and push.
+  Otherwise selfHeal re-applies the 18.7 image and v3.4.2. Then stop server
+  and ML, restore that dump into a fresh PGDATA, and point the image back to
+  `18.6-vchord1.1.1-pgvector0.8.7` and the tags back to v3.3.6. Account for
+  writes made since 2026-12-03 20:44 UTC. A PostgreSQL-only rollback to
+  18.6 needs no restore, since it is the same major version and the same
+  extension versions. Never roll back the shared NFS dataset.
+
 ## pgvector 0.8.7 (2026-11-09)
 
 The database image is now `immich-postgres:18.6-vchord1.1.1-pgvector0.8.7`
@@ -66,10 +132,11 @@ Compatibility: [pgvector 0.8.7](https://github.com/pgvector/pgvector/blob/v0.8.7
 is the latest tag. Immich v3.3.6 accepts `vector >=0.5 <1`, and its
 [standalone Postgres docs](https://docs.immich.app/administration/postgres-standalone)
 say VectorChord works with pgvector `>= 0.7, < 0.9`. VectorChord 1.1.1
-remains the latest release. Upstream's bundle still ships 0.8.5 only
-because its Renovate rule watches GitHub releases
+remains the latest release. At the time, upstream's bundle still shipped
+0.8.5 because its Renovate rule watched GitHub releases
 ([base-images#405](https://github.com/immich-app/base-images/issues/405)).
-When upstream ships 0.8.7, consider returning to its image.
+Upstream shipped 0.8.7 on 2026-12-01, and the image returned to it with
+PG 18.7 (see above).
 
 Before the live change, a copied-database trial ran the same sequence.
 Restore with the old image, switch to the new binary, then `ALTER`. Data,
@@ -183,16 +250,20 @@ hold; PostgreSQL was running when it was taken.
 Rollback requires returning to the old image, mount path, and PGDATA and
 accounting for writes made since the restore.
 
-The image is built from `docker-image/postgres/Dockerfile`. The latest
-upstream extension bundle still had PostgreSQL 18.4, so the Dockerfile
-pins the PostgreSQL 18.6 Debian packages (and, since 2026-11-09, pgvector
-0.8.7; see above). Build and push under a new tag; never overwrite an
-existing tag, since the Deployment's default IfNotPresent policy keeps
-using cached copies on the nodes:
+The image is built from `docker-image/postgres/Dockerfile`. Since
+2026-12-03 it is the upstream bundle pinned by digest, unchanged. Until then
+it pinned PGDG packages for PostgreSQL 18.6 and pgvector 0.8.7 on top of an
+older bundle. Build and push under a new tag. Never overwrite an existing
+tag, because the Deployment's default IfNotPresent policy keeps using cached
+copies on the nodes. The registry NodePort refuses the laptop, so push
+through a port-forward:
 
 ```sh
-podman build -t r0.lan.buetow.org:30001/immich-postgres:18.6-vchord1.1.1-pgvector0.8.7 docker-image/postgres
-podman push --tls-verify=false r0.lan.buetow.org:30001/immich-postgres:18.6-vchord1.1.1-pgvector0.8.7
+TAG=18.7-vchord1.1.1-pgvector0.8.7
+podman build -t localhost:35000/immich-postgres:$TAG docker-image/postgres
+kubectl -n infra port-forward svc/docker-registry-service 35000:5000 &
+podman push --tls-verify=false localhost:35000/immich-postgres:$TAG
+# Deployment pulls registry.lan.buetow.org:30001/immich-postgres:$TAG
 ```
 
 The upstream image rejects NFS by default. `IGNORE_DATABASE_FSTYPE=true`
