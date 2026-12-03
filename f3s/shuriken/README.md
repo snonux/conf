@@ -44,8 +44,9 @@ cd ~/git/conf/f3s/shuriken
 just build-push      # -> r0.lan.buetow.org:30001/shuriken:<TAG>, run on rocky
 ```
 
-Pods pull `registry.lan.buetow.org:30001/shuriken:0.14.1-runtime20261108`
-(shuriken 0.14.1 on a digest-pinned Alpine 3.24.4 base, task 744). Tags are
+Pods pull `registry.lan.buetow.org:30001/shuriken:0.14.1-runtime20261203`
+(shuriken 0.14.1 on a digest-pinned Alpine 3.24.4 base, task 744; apk
+packages refreshed under a new tag by task ds4, 2026-12-03). Tags are
 immutable: for a new release or a base/package refresh, build under a NEW
 tag and bump `TAG` in `docker-image/Justfile`, chart `appVersion` and both
 CronJob `image:` lines together (the unit tests check they agree). The
