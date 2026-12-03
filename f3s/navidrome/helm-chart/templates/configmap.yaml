@@ -1,14 +1,15 @@
 # Navidrome config file (ND_CONFIGFILE in deployment.yaml).
 #
-# DbPath must be set here, not as ND_DBPATH: Navidrome 0.64.2 registers no
-# viper default for "dbpath", so the environment variable is silently ignored.
+# DbPath must be set here, not as ND_DBPATH: Navidrome (0.64.2, still in
+# 0.65.0) registers no viper default for "dbpath", so the environment variable
+# is silently ignored.
 #
 # Scanner.Schedule lives here too (task o44). Until 2026-11-09 the chart set
-# ND_SCANSCHEDULE=1h, an old key that 0.63 and 0.64 ignore: they logged
+# ND_SCANSCHEDULE=1h, an old key that 0.63 and later ignore: they logged
 # "Periodic scan is DISABLED". Navidrome warns about unknown keys in this
 # file ("Option '...' is not recognized") but not about unknown ND_*
 # variables, so a future rename shows up in the log here. The value goes
-# through robfig/cron (scheduler.ParseCrontab in 0.64.2): a cron spec, a
+# through robfig/cron (scheduler.ParseCrontab, 0.64.2 and 0.65.0): a cron spec, a
 # descriptor such as "@every 1h", or a bare Go duration ("1h" becomes
 # "@every 1h"); "0" disables it. The interval counts from process start.
 # The periodic scan is needed because the library watcher uses inotify,
@@ -45,14 +46,14 @@
 #   PRAGMA synchronous = NORMAL by default, the value upstream intends.
 # - No second process can open the DB while Navidrome runs. That is why
 #   ND_DEVEXTERNALSCANNER=false keeps the scanner in-process. The native CLI
-#   cannot run alongside the server (kubectl exec into the pod fails), and
-#   with the pod stopped backup, doctor and search abort: they call
-#   requireExistingDB, which cuts DbPath at "?" and stats
-#   "file:/data/navidrome.db", a path that does not exist. The other DB
-#   commands (user, pls, missing, plugin, artwork, scan) skip that check and
-#   work with the pod stopped.
+#   cannot run alongside the server (kubectl exec into the pod fails).
+#   With the pod stopped, user, pls, missing, plugin, artwork and scan
+#   work. Under 0.64.2 backup, doctor and search aborted ("No existing
+#   database": they stat'ed "file:/data/navidrome.db"). 0.65.0 resolves the
+#   path with db.FilePath, which strips "file:" and the query string, so
+#   they should work too (not yet exercised here).
 #   Back up from ZFS snapshots of the NFS dataset, or copy the files with
-#   the pod stopped.
+#   the pod stopped (task cs4 did that for the 0.65.0 upgrade).
 # - A second pod cannot share the DB by accident: it fails with "database is
 #   locked" and restarts until the old process has released the lock.
 apiVersion: v1

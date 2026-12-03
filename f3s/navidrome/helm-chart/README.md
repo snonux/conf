@@ -1,7 +1,8 @@
 # Navidrome
 
-Subsonic-compatible music server, `deluan/navidrome:0.64.2` (pinned by
-digest), port 4533.
+Subsonic-compatible music server, `deluan/navidrome:0.65.0` (pinned by
+digest; the same index as upstream's new official `navidrome/navidrome`),
+port 4533.
 Namespace `services`, ArgoCD app `navidrome`, runs on any r-node (both
 volumes are NFS hostPath; shared music PVC with
 [beets-art](../../beets-art/helm-chart/README.md)).
@@ -54,13 +55,13 @@ Navidrome finds new music in three ways:
   server (f0) or from another r-node do not trigger it. They wait for the
   next periodic scan.
 
-Until 2026-11-09 the chart set `ND_SCANSCHEDULE=1h`. 0.63 and 0.64 ignore
+Until 2026-11-09 the chart set `ND_SCANSCHEDULE=1h`. 0.63 and later ignore
 that old key, so the log said "Periodic scan is DISABLED" and server-side
 additions only appeared after a restart (task o44). The schedule now lives
 in the config file because Navidrome warns about unknown keys there
 (`Option '...' is not recognized`) but ignores unknown `ND_*` variables
 silently. Accepted values (robfig/cron via `scheduler.ParseCrontab` in
-0.64.2): a cron spec (`0 * * * *`), a descriptor (`@every 1h`) or a bare Go
+0.64.2 and 0.65.0): a cron spec (`0 * * * *`), a descriptor (`@every 1h`) or a bare Go
 duration (`1h` becomes `@every 1h`); `0` disables it.
 
 Verified on 2026-11-09 with fixtures built from the rendered chart. A copied
@@ -105,8 +106,8 @@ the pool keep normal WAL semantics. The same NFS copy then managed about
 
 Constraints that follow:
 
-- `DbPath` must come from the config file. 0.64.2 has no viper default for
-  `dbpath`, so `ND_DBPATH` is silently ignored. The private-cache retry in
+- `DbPath` must come from the config file. 0.64.2 and 0.65.0 have no viper
+  default for `dbpath`, so `ND_DBPATH` is silently ignored. The private-cache retry in
   October never took effect for that reason.
 - `file:` is not required for `vfs=`: go-sqlite3 v1.14.52 reads `vfs` from
   the query with or without the prefix. Only `cache=shared` needs `file:`.
@@ -118,12 +119,12 @@ Constraints that follow:
   is kept as tested; go-sqlite3 sets `synchronous = NORMAL` by default anyway.
 - No second process can open the DB while Navidrome runs. The scanner runs
   in-process (`ND_DEVEXTERNALSCANNER=false`, a developer option). No native
-  CLI command runs alongside the server. With the pod stopped, `backup`,
-  `doctor` and `search` abort with "No existing database":
-  `requireExistingDB` cuts `DbPath` at `?` and checks
-  `file:/data/navidrome.db`, a path that does not exist. The other DB
-  commands (`user`, `pls`, `missing`, `plugin`, `artwork`, `scan`) skip that
-  check and work with the pod stopped. An online `sqlite3`
+  CLI command runs alongside the server. With the pod stopped, `user`,
+  `pls`, `missing`, `plugin`, `artwork` and `scan` work. Under 0.64.2
+  `backup`, `doctor` and `search` aborted with "No existing database"
+  (`requireExistingDB` checked `file:/data/navidrome.db`); 0.65.0 resolves
+  the path with `db.FilePath`, which strips `file:` and the query, so they
+  should work too (not yet exercised here). An online `sqlite3`
   backup from another process also fails. Back up from a ZFS snapshot of
   `zdata/enc/nfsdata`, or copy the files with the pod stopped.
 - A second pod (rollout overlap, node partition) fails with `database is
@@ -137,6 +138,37 @@ With the default DSN the same copy timed out on login. Evidence:
 `~/.local/state/conf/444-navidrome-20261108/`.
 
 ## Upgrade and rollback
+
+### 0.65.0 (task cs4, 2026-12-03)
+
+Backup first: Argo auto-sync paused (`automated.enabled: false` on the live
+Application), Deployment scaled to 0, then the closed DB (fully
+checkpointed, no `-wal`) copied to `/data/navidrome-before-0.65.0.db` and to
+`~/.local/state/conf/cs4-20261203/` on the laptop (integrity ok, schema
+20260922230428). Counts: 2,626 tracks, 901 albums, 1,879 artists, 1 user
+(admin), 0 playlists, 297 annotations (5 stars, 411 plays), 1 play queue.
+
+The schema migrations (to 20261127164354) add the player API-key column,
+the per-library PID columns, `api_grant`, `folder.lyrics_files` and
+`album.birth_time`, and set album `created_at` to the first scan time. They
+keep album IDs: a library scanned with the old default PID gets it as a
+per-library override, and nothing forces a full rescan.
+
+Upstream's breaking changes, as they apply here:
+- Last.fm leaves the default `Agents` (now `deezer,listenbrainz`). It never
+  ran here: the agent needs `LastFM.ApiKey` and `LastFM.Secret`, and
+  neither is set (no user had a Last.fm session either). `Agents` stays at
+  the default; set it, and the key, only to bring Last.fm in.
+- "Recently added" sorts by first scan time (`RecentlyAddedBy = "scan"`)
+  instead of the oldest file birth time. Kept at the default.
+- Movement number and count (ID3 `MVIN`, MP4) need a full scan. The library
+  is FLAC except for 20 M4A and 1 MP3 files.
+- `setRating` rejects values outside 0-5; no stored rating was out of range.
+
+Rollback to 0.64.2: as below, with `navidrome-before-0.65.0.db` and the
+0.64.2 image (`sha256:38dc2727...`). Writes made under 0.65.0 are lost.
+
+### 0.64.2 (task 444, 2026-11-09)
 
 0.64 migrates the schema (canonical IDs, artwork tables). Rolled out on
 2026-11-09 (11:33 UTC, conf push `1fc3dfa`). A one-time `pre-upgrade-backup`
@@ -172,7 +204,7 @@ rollback. Never roll back the shared NFS dataset for this.
 
 ## Lyrics
 
-Navidrome 0.64.2 reads existing lyrics from matching sidecar files or embedded
+Navidrome (0.64.2 and later) reads existing lyrics from sidecar files or embedded
 metadata. Its default `LyricsPriority` is
 `.ttml,.yaml,.yml,.elrc,.lrc,.srt,.txt,embedded`; the first available source wins.
 For `Artist/Album/Song.mp3`, place `Song.lrc` or `Song.txt` in that same folder.
