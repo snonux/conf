@@ -20,13 +20,16 @@ are stale:
   `grafana/loki` >= 7, which is the Enterprise Logs chart. Chart 12 renames
   `SingleBinary` to `Monolithic`, chart 20 rejects unknown top-level values
   keys.
-- Alloy: chart 1.16 / Alloy 1.22; restore the `discovery`/`loki.write`/
-  `otelcol` blocks from git history (before dd89e14) and set
-  `alloy.enableReporting: false`.
+- Alloy: chart 1.16 / Alloy 1.22; the `discovery`/`loki.write`/`otelcol`
+  pipeline is still in `alloy-values.yaml` here (the Argo app's inline
+  values were cut to a no-op in 4b4cde4); set `alloy.enableReporting: false`.
 - Grafana is disabled too (kube-prometheus-stack `grafana.enabled=false`),
   so a log store has no UI until that comes back.
 
 Grafana datasource: type Loki, `http://loki.monitoring.svc.cluster.local:3100`.
+
+Historical: these recipes drove the removed deployment (fs4) and have
+nothing to act on until it is re-enabled.
 
 ```sh
 just status | logs-loki | logs-alloy | port-forward-loki [3100]
