@@ -108,11 +108,16 @@ kubectl rollout restart deployment/immich-postgres -n services
   (312,648,438 bytes, SHA-256 `735bb828…`). It was taken quiesced on 18.6
   with v3.3.6. `pg_restore --list` reads it, and a full restore into a
   scratch container reproduced every table count.
-- **Rollback:** migrations are forward-only. First hold GitOps by removing
-  `automated` from the live Application, or revert in Git and push.
-  Otherwise selfHeal re-applies the 18.7 image and v3.4.2. Then stop server
-  and ML, restore that dump into a fresh PGDATA, and point the image back to
-  `18.6-vchord1.1.1-pgvector0.8.7` and the tags back to v3.3.6. Account for
+- **Rollback:** migrations are forward-only. First hold GitOps: remove
+  `automated` from the live Application (`kubectl -n cicd patch`), and keep
+  it removed until the restore is done. A Git revert alone does not hold
+  it: the server and ML tags live in the Application, which only
+  `kubectl apply` changes, and selfHeal would restart what you stop. Then,
+  in this order: stop server and ML; point the database at
+  `18.6-vchord1.1.1-pgvector0.8.7` with a fresh, empty PGDATA path and
+  start it; restore that dump into it; set the server and ML tags back to
+  v3.3.6 (revert in Git, push, `kubectl apply` the Application); start
+  server and ML; only then turn `automated` back on. Account for
   writes made since 2026-12-03 20:44 UTC. A PostgreSQL-only rollback to
   18.6 needs no restore, since it is the same major version and the same
   extension versions. Never roll back the shared NFS dataset.
