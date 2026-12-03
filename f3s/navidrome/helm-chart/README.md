@@ -165,6 +165,34 @@ Upstream's breaking changes, as they apply here:
   is FLAC except for 20 M4A and 1 MP3 files.
 - `setRating` rejects values outside 0-5; no stored rating was out of range.
 
+Rolled out on 2026-12-03 (conf push `2ea9a0e`, auto-sync re-enabled 21:08
+UTC). Verified:
+- Argo Synced/Healthy; pod Ready on digest `9e53a54a`, 0 restarts.
+- Migration to 20261127164354 (the scan-time migration took 0.5 s),
+  startup 3.05 s, no error lines.
+- `/ping` 200; `/rest/ping` reports `serverVersion` 0.65.0 and rejects
+  wrong credentials (code 40); a wrong web login gets 401; both ingress
+  hosts answer with the UI.
+- On r0, one exclusive POSIX lock on `navidrome.db` and no `-shm`: the
+  unix-excl DSN still works with go-sqlite3 v1.14.53.
+- DB counts after the migration and after the full scan equal the backup:
+  tracks, albums, user, playlists, annotations, stars, plays, play queue;
+  all 901 album IDs unchanged. The 631 tracks flagged missing (old `Tidal/`
+  and `FLACs/` paths, 10 under `Metal/MASTER_BOOT_RECORD`) were already
+  missing before; `Scanner.PurgeMissing` is `never`.
+
+Full scan: done once with the server stopped (auto-sync paused, Deployment
+at 0), as a one-off pod running `navidrome scan --full` with this chart's
+image, config, PVCs and env (no node pinning). It took 31 s, refreshed 69
+albums and filled `folder.lyrics_files` for all 360 folders, so lyrics
+requests no longer probe every suffix. No file in the library has
+movement tags. The scan split the participant credit "Atia Boggs p/k/a
+Ink" at the slashes into three artists (1,879 to 1,881 artists); cosmetic.
+Startup logs "Artwork: Config changed since the last full reprocess"
+because `Agents` is one of its inputs; `navidrome artwork reprocess --all`
+(with the server stopped) clears it, but nothing needs it. Receipts:
+`~/.local/state/conf/cs4-20261203/`.
+
 Rollback to 0.64.2: as below, with `navidrome-before-0.65.0.db` and the
 0.64.2 image (`sha256:38dc2727...`). Writes made under 0.65.0 are lost.
 
