@@ -43,7 +43,9 @@ spec:
         # Self-built from a pinned upstream commit (f3s/keybr/docker-image):
         # upstream has no tags or image, and ryanrhymes/keybr stopped at a
         # 2023 :latest. Tag = commit date, short commit, build revision.
-        image: registry.lan.buetow.org:30001/keybr:20260928-05a37bc-1
+        # The image runs the DB schema init before the server and has tini
+        # as PID 1 (prompt SIGTERM); rollback refs in ../../README.md.
+        image: registry.lan.buetow.org:30001/keybr:20260928-05a37bc-2
         # Memory from the 14-day peak working set (504Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:

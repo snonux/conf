@@ -1,15 +1,16 @@
 # keybr image, built from a pinned upstream commit (upstream has no tags).
 # Bump: COMMIT, SHORT (its first 7 chars) and DATE (its commit date,
-# git log -1 --format=%cs); REVISION for a base-image-only rebuild. Never
-# reuse a tag that is running.
+# git log -1 --format=%cs); REVISION for a rebuild of the same commit (base
+# refresh or a change to this recipe). Never reuse a tag that is running.
 COMMIT := "05a37bc5265f65ff538c59c613db29442f345d51"
 SHORT := "05a37bc"
 DATE := "20260928"
-REVISION := "1"
+REVISION := "2"
 TAG := DATE + "-" + SHORT + "-" + REVISION
 # The registry NodePort refuses the laptop: push through a port-forward
 # (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
-PORT := "35000"
+# Any free local port works; override with `just PORT=35000 f3s`.
+PORT := "35001"
 LOCAL := "localhost:" + PORT + "/keybr:" + TAG
 
 build:

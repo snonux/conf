@@ -15,11 +15,15 @@ regexes = [
 
 # keybr image references (registry .../keybr:<commit date>-<short commit>-<rev>):
 # "keybr" trips generic-api-key; the tag holds a public upstream commit id.
+# Scoped to that one rule and anchored to the whole match (the tag plus at
+# most one closing quote or backtick, as in Markdown), so it cannot hide a
+# real secret that merely sits on the same line.
 [[allowlists]]
 description = "keybr image tag"
+targetRules = ["generic-api-key"]
 regexTarget = "match"
 regexes = [
-  '''keybr:[0-9]{8}-[0-9a-f]{7}-[0-9]+''',
+  '''^keybr:[0-9]{8}-[0-9a-f]{7}-[0-9]+[`"']?$''',
 ]
 
 [[rules]]
