@@ -109,6 +109,13 @@ func PiAuxSecret(host, name string) string {
 	return PiSecret(path.Join(host, "aux", name))
 }
 
+// TriggerfishSecret returns the logical path of a router controller secret,
+// such as TriggerfishSecret("aux/forward") -> triggerfish/aux/forward (the
+// aux forward of the lab-final profile, triggerfish.AuxForward).
+func TriggerfishSecret(relativePath string) string {
+	return path.Join("triggerfish", relativePath)
+}
+
 // GarageSecret returns the logical path passed to api.MustSecret or
 // api.OptionalSecret for Garage controller secrets.
 func GarageSecret(relativePath string) string {

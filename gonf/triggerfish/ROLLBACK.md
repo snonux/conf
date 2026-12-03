@@ -952,3 +952,57 @@ laptop), and `triggerfish.lan.buetow.org` still answering its public
 192.168.1.2. Confirmed at 07:20:01Z. No boot-time input changed besides
 `unbound.conf`, which boot starts with the same `rc_pre` check, so there was
 no reboot test. Receipts: `~/.local/state/conf/rs4-20261203/`.
+
+## ss4: aux forward in lab-final (2026-12-03)
+
+`lab-final` can carry an aux forward (`aux.go`): one lab address that the
+other networks reach on a fixed set of TCP and UDP ports. Its addresses and
+ports are the git-ignored gonf secret `triggerfish/aux/forward`
+(`paths.TriggerfishSecret`, line format in `ParseAuxForward`), which
+`triggerfish_profiles_candidates` reads with `MustSecret`: a controller
+without it fails the recording instead of staging a lab-final that drops the
+forward. No value is in this repository; `etchosts/check-offline.py` fails if
+one reaches a tracked file. The other three profiles render byte-identical.
+
+- **Routed:** Wi-Fi (`<wifi>` on `$wifi_if`) and the wg2 laptop `10.99.0.2`
+  reach the lab address on the listed ports.
+- **Local:** an optional host address per segment (`uplink` igc0 in
+  `192.168.1.0/24`, `wifi`, `camera`), a `/32` alias in that port's
+  `hostname.if` after its `/24` line, forwards the listed ports with
+  `rdr-to` to the lab address, only for sources of that segment. Every other
+  port of such an address hits `block return log all`; no router service
+  answers on it. The parser refuses an address outside its segment, a
+  gateway, the CPE, the AP, the Shellys, `<outdoor>` and the Wi-Fi and CPE
+  DHCP pools.
+- Every rule is `pass in log quick ... tag gonf_transit` (if-bound, as all of
+  lab-final), after anti-spoofing and before the camera deny. `quick` keeps
+  the later wg2 lab permits from taking the match and its log. The existing
+  tagged egress permit forwards the packets; there is no source translation:
+  replies return through the lab host's default route, the router, which
+  reverses the `rdr-to` on the arriving segment's state.
+
+router-rollback:
+
+- `validate_hostnames` admits `inet alias A 255.255.255.255` only for a host
+  (`.1`–`.254`) of a `/24` the same file carries, never one of that file's
+  `/24` addresses (`host_aliases_inside`). Such an alias adds no connected
+  route and follows the gateway, so the gateway stays the port's first IPv4
+  address (dhcpd's binding, c24 B1); `validate_dhcp_networks` skips it.
+- `validate_camera` admits exactly one permit shape into the camera port:
+  the text `pass in log quick on $cam_if inet proto tcp|udp from
+  10.40.0.0/24 to A port P|{ P ... } rdr-to T tag gonf_transit keep state
+  (if-bound)` (`AUX_TEXT`), and in pfctl's expansion (`aux()` in
+  `CAMERA_AWK`) the same rule per port, with `A` a `/32` alias of the camera
+  port's hostname file and `T` a lab host. `camera_rules` and
+  `camera_deny_first` exempt only that shape; any other source, destination,
+  target, a rule without `log` or `quick`, outbound, floating, or naming the
+  zone from another port still refuses. Replies leave the camera port through
+  the inbound state; the quick denies stay.
+
+Fixtures (`checks/rollback.ksh`, example addresses and ports only): the
+accepted shape on all three segments, refusals for a host alias outside its
+port's `/24`, on a broadcast address or with another netmask, eight camera
+variants and a forward to a camera alias from Wi-Fi, and an activation that
+adds the aliases after each gateway, then a timed restore that removes them.
+The HEAD helper fails the accepted case (`camera zone must stay
+default-deny`).

@@ -33,6 +33,29 @@ with tempfile.TemporaryDirectory(prefix='etchosts-check-') as directory:
     assert hosts.read_bytes() == HOSTS.read_bytes(), 'hosts-fleet.inc stale: run go generate ./etchosts'
     assert nsd.read_bytes() == NSD.read_bytes(), 'fleet-lan.inc stale: run go generate ./etchosts'
 
+# The aux values (the names and addresses above, and the addresses of the
+# router's aux forward, triggerfish/aux/forward, rendered only into the
+# router's private profiles) must not reach any tracked file of this public
+# repository either: code, docs, fixtures and generated files alike.
+# Checked where the secrets exist; the message names the secret's path only.
+aux_values = []
+for secret in sorted((GONF / 'secrets/pis').glob('*/aux/name')) + sorted((GONF / 'secrets/pis').glob('*/aux/address')):
+    aux_values.append((secret, secret.read_text().strip()))
+forward = GONF / 'secrets/triggerfish/aux/forward'
+if forward.exists():
+    for line in forward.read_text().splitlines():
+        for word in line.split()[1:]:
+            if not line.startswith('#') and word.count('.') == 3:
+                aux_values.append((forward, word))
+tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True).stdout.split(b'\0')
+for path in filter(None, tracked):
+    file = ROOT / path.decode()
+    if not file.is_file():
+        continue
+    data = file.read_bytes()
+    for secret, value in aux_values:
+        assert value.encode() not in data, f'{secret.relative_to(GONF)} reached a tracked file'
+
 for args in ([], ['-hosts', 'x'], ['-nsd', 'x'], ['-hosts', 'x', '-nsd', 'y', 'extra']):
     p = subprocess.run(['go', 'run', './etchosts/gen', *args], cwd=GONF, capture_output=True)
     assert p.returncode != 0, args

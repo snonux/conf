@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	. "github.com/snonux/gonf/api"
+
+	"github.com/snonux/conf/gonf/paths"
 )
 
 // localOnlyIPv6Policy keeps router autoconfiguration and temporary addressing
@@ -35,6 +37,10 @@ type RouterProfiles struct {
 	RetainProvisioningAlias bool
 	// TemporaryFlows are reviewed routed dependencies during mixed-address stages.
 	TemporaryFlows []MigrationFlow
+	// Aux is the aux forward (aux.go). Candidates fills it from the gonf
+	// secret triggerfish/aux/forward, never the inventory, so its values stay
+	// out of this repository; the zero value renders nothing.
+	Aux AuxForward
 }
 
 // MigrationFlow permits one source, destination and transport port while staging.
@@ -53,9 +59,13 @@ type routerStage struct {
 func (Profiles) OptsCandidates() TaskOptions { return TaskOptions{Operational()} }
 
 // Candidates stages inactive network, firewall and service configuration bundles.
+//
+// The aux forward of lab-final comes from the gonf secret
+// triggerfish/aux/forward (MustSecret): a controller without it fails the
+// recording instead of staging a lab-final that drops the live forward.
 func (Profiles) Candidates() {
 	EachHost(func(data RouterProfiles) {
-		candidates, err := RenderProfiles(data)
+		candidates, err := renderWithAux(data)
 		if err != nil {
 			Refuse("File", "/etc/gonf/router-profiles", err)
 			return
@@ -69,6 +79,17 @@ func (Profiles) Candidates() {
 			}
 		}
 	})
+}
+
+// renderWithAux renders the profiles with the aux forward of the gonf secret
+// triggerfish/aux/forward (MustSecret, see Candidates).
+func renderWithAux(data RouterProfiles) (map[string]map[string]string, error) {
+	aux, err := ParseAuxForward(MustSecret(paths.TriggerfishSecret("aux/forward")))
+	if err != nil {
+		return nil, err
+	}
+	data.Aux = aux
+	return RenderProfiles(data)
 }
 
 // RenderProfiles returns inactive candidates for offline review and native validation.
@@ -130,6 +151,8 @@ func profileFiles(s routerStage, data RouterProfiles) map[string]string {
 	if s.recovery {
 		files["hostname.igc1"] += "inet alias 10.98.0.1 255.255.255.0\n"
 	}
+	// lab-final's aux host aliases follow each port's /24 line (aux.go).
+	appendAuxHostnames(files, s, data)
 	return files
 }
 
@@ -205,6 +228,8 @@ block return log all
 		}
 		rules += fmt.Sprintf("block drop in quick on ! %s inet from %s to any\n", zone.iface, zone.prefix)
 	}
+	// The aux forward (lab-final only) precedes the camera deny (aux.go).
+	rules += auxRules(s, data)
 	if cameraZoneStage(s.name) {
 		rules += cameraZoneRules()
 	}
@@ -260,7 +285,8 @@ pass in on wg2 inet proto icmp from 10.99.0.2 to { 10.99.0.1, 10.20.0.0/24 } tag
 
 // shellyControllerRules permits only the existing Shelly controllers: pi0/pi1
 // to both plugs, f0-f3 to the rack-fan plug, and the laptop over wg2 to both.
-// Replies use state; Wi-Fi never initiates towards the lab.
+// Replies use state; Wi-Fi never initiates towards the lab here (the one
+// exception is lab-final's aux forward, aux.go, to a single lab address).
 //
 // p34: the plugs serve native HTTPS with private-CA certificates and every
 // controller (f3sctl on pi0/pi1 and the laptop, the f0-f3 boot-fan helper)

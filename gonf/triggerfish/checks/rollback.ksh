@@ -1410,6 +1410,61 @@ print 'pass in on wg2 inet proto udp from 10.99.0.2 to 10.20.0.1 port 53 no stat
 print 'pass in on wg2 inet proto tcp from 10.99.0.2 to 10.20.0.1 port 22 keep state (max 100, if-bound)' >> "$fin/pf.conf"
 "$fixture/run" validate "$fin" lab-final
 rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
+# ss4 aux forward (aux.go): /32 host aliases inside a /24 of their own port,
+# and quick, logged, if-bound rdr-to permits to one lab host. On the camera
+# port only that exact shape is admitted, from the whole zone to a host
+# alias of the port, before the deny. Example addresses and ports only.
+aux_hosts() {
+ print 'inet alias 192.168.1.9 255.255.255.255' >> "$fin/hostname.igc0"
+ print 'inet alias 10.30.0.9 255.255.255.255' >> "$fin/hostname.igc2"
+ print 'inet alias 10.40.0.9 255.255.255.255' >> "$fin/hostname.igc3"
+}
+# Insert one PF line before the camera deny block.
+aux_pf() {
+ awk -v l="$1" '/^# g24 camera zone on/ {print l} {print}' "$fin/pf.conf" > "$fin/pf.conf.next"
+ mv "$fin/pf.conf.next" "$fin/pf.conf"
+}
+aux_cam='pass in log quick on $cam_if inet proto tcp from 10.40.0.0/24 to 10.40.0.9 port { 2001 2002 } rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+aux_forward() {
+ aux_hosts
+ aux_pf 'pass in log quick on igc0 inet proto tcp from 192.168.1.0/24 to 192.168.1.9 port { 2001 2002 } rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+ aux_pf 'pass in log quick on $wifi_if inet proto udp from <wifi> to 10.30.0.9 port 2003 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+ aux_pf 'pass in log quick on wg2 inet proto udp from 10.99.0.2 to 10.20.0.9 port 2003 tag gonf_transit keep state (if-bound)'
+ aux_pf "$aux_cam"
+ aux_pf 'pass in log quick on $cam_if inet proto udp from 10.40.0.0/24 to 10.40.0.9 port 2003 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+}
+aux_forward
+"$fixture/run" validate "$fin" lab-final
+rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
+# A host alias outside every /24 of its port, or on its network or
+# broadcast address, refuses; so does any other netmask.
+aux_forward
+print 'inet alias 172.16.0.9 255.255.255.255' >> "$fin/hostname.igc2"
+j24_refuses 'host alias outside the /24 of its port'
+aux_forward
+print 'inet alias 10.30.0.255 255.255.255.255' >> "$fin/hostname.igc2"
+j24_refuses 'host alias outside the /24 of its port'
+aux_forward
+print 'inet alias 10.30.0.9 255.255.255.128' >> "$fin/hostname.igc2"
+j24_refuses 'unsupported hostname directive'
+# Camera variants outside the reviewed shape: a wider source, a destination
+# that is no host alias of the port, a target outside the lab, without log or
+# quick, outbound, a floating state, and a translated source (the last two
+# variants pfctl itself already refuses: rdr-to only inbound, nat-to only
+# outbound).
+for variant in 's@from 10.40.0.0/24@from any@' 's@to 10.40.0.9@to 10.40.0.10@' \
+ 's@rdr-to 10.20.0.9@rdr-to 10.30.0.5@' 's@in log quick@in quick@' 's@in log quick@in log@' \
+ 's@pass in log@pass out log@' 's@ [(]if-bound[)]$@@' 's@rdr-to 10.20.0.9@nat-to 10.20.0.9@'; do
+ aux_hosts
+ aux_pf "$(print -r -- "$aux_cam" | sed "$variant")"
+ expect_fail stage j24bad01 lab-final 180
+ grep -qE 'camera zone must stay default-deny|no NAT for the camera zone|PF candidate does not parse' "$fixture/failure.log" || { print -u2 -- "wrong refusal: $variant"; cat "$fixture/failure.log" >&2; exit 1; }
+ rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
+done
+# A forward to a camera host alias from another port still refuses.
+aux_hosts
+aux_pf 'pass in log quick on $wifi_if inet proto tcp from <wifi> to 10.40.0.9 port 2001 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+j24_refuses 'camera zone must stay default-deny'
 # The older profiles keep their accepted floating states.
 if grep -q 'if-bound' "$base/router-profiles/lab-igc1/pf.conf" "$base/router-profiles/camera-igc3/pf.conf"; then exit 1; fi
 print 'inet alias 10.98.0.1 255.255.255.0' >> "$fin/hostname.igc1"
@@ -1485,6 +1540,27 @@ review lab-final isp-uplink-only
 "$fixture/run" boot_restore
 [[ $(cat "$base/router-state/status") == restored-at-boot && ! -f $base/router-state/pending ]]
 for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 pf.conf dhcpd.conf rad.conf; do cmp -s "$fixture/final.saved/$f" "$fixture/etc/$f"; done
+# ss4: lab-final with the aux forward activates its host aliases after each
+# port's /24 gateway (dhcpd binds a port by its first IPv4 address), and a
+# timed restore removes them again.
+aux_forward
+"$fixture/run" stage ss4aux01 lab-final 180
+review lab-final isp-uplink-only
+"$fixture/run" arm ss4aux01 lab-final 180
+: > "$base/operations"
+"$fixture/run" activate ss4aux01
+grep -qx 'ifconfig igc0 inet alias 192.168.1.9 netmask 255.255.255.255' "$base/operations"
+grep -qx 'ifconfig igc3 inet alias 10.40.0.9 netmask 255.255.255.255' "$base/operations"
+awk '$0 == "ifconfig igc2 inet alias 10.30.0.1 netmask 255.255.255.0" {g = NR}
+ $0 == "ifconfig igc2 inet alias 10.30.0.9 netmask 255.255.255.255" {a = NR}
+ END {exit !(g && a && g < a)}' "$base/operations"
+grep -q ' inet 10.30.0.9 ' "$base/interfaces/igc2"
+print 0 > "$base/router-state/deadline"
+"$fixture/run" tick
+[[ $(cat "$base/router-state/status") == restored && ! -f $base/router-state/pending ]]
+if grep -qE ' inet (10[.]30[.]0[.]9|10[.]40[.]0[.]9|192[.]168[.]1[.]9) ' "$base/interfaces/igc0" "$base/interfaces/igc2" "$base/interfaces/igc3"; then exit 1; fi
+for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 pf.conf dhcpd.conf rad.conf; do cmp -s "$fixture/final.saved/$f" "$fixture/etc/$f"; done
+rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
 rm -rf "$fixture/final.saved"
 rm -rf "$fixture/lab.saved" "$fixture/camera.c24"
 # NAT66 egress helper: exactly one address, only while the loaded rules use

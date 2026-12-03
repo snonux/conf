@@ -174,6 +174,9 @@ validate_dhcp_networks() {
   [[ $i == disabled ]] && continue
   nets=$(awk '$1 == "inet" {
    if ($2 == "alias") { a = $3; m = $4 } else { a = $2; m = $3 }
+   # A /32 host alias (ss4) lies inside a /24 of the same port
+   # (host_aliases_inside), so that /24 subnet serves it.
+   if (m == "255.255.255.255") next
    if (m != "255.255.255.0") { bad = 1; exit }
    split(a, o, "."); print o[1] "." o[2] "." o[3] ".0"
   } END { exit bad }' "$d/hostname.$i") || fail "DHCP port $i has a non-/24 IPv4 address"
@@ -215,7 +218,9 @@ dhcpd_listening() {
 }
 
 # hostname.if(5) inputs: the renderer vocabulary only, one lab ULA with its
-# IPv6 policy beside it, and each zone gateway exactly once across the ports.
+# IPv6 policy beside it, each zone gateway exactly once across the ports, and
+# /32 host aliases (lab-final's aux forward, ss4) only inside a /24 of their
+# own port.
 validate_hostnames() {
  typeset d=$1 f
  # Restrict hostname inputs to the renderer vocabulary: no !commands, DHCP,
@@ -224,6 +229,7 @@ validate_hostnames() {
  awk '
   /^up$/ {next}
   /^inet( alias)? [0-9.]+ 255\.255\.255\.0$/ {next}
+  /^inet alias [0-9.]+ 255\.255\.255\.255$/ {next}
   /^inet6 alias fd02:ca0b:f1cb:20::1 64$/ {next}
   /^inet6 -autoconf$/ {next}
   /^inet6 -temporary$/ {next}
@@ -242,6 +248,24 @@ validate_hostnames() {
  for f in 10.20.0.1 10.30.0.1 10.40.0.1; do
   [[ $(awk -v a="$f" '$1=="inet" && $3==a {n++} END {print n+0}' "$d"/hostname.igc[0-3]) == 1 ]] || fail 'duplicate or missing zone prefix'
  done
+ for f in "$d"/hostname.igc[0-3]; do
+  host_aliases_inside "$f" || fail 'host alias outside the /24 of its port'
+ done
+}
+# Exit 1 when a /32 host alias of the file is not a host (.1-.254) of a /24
+# that the same file carries. Such an alias adds no connected route and
+# follows its /24 line, so the port's first IPv4 address (dhcpd's binding,
+# see validate_dhcp_networks) stays the gateway.
+host_aliases_inside() {
+ awk '
+  $1 == "inet" && $NF == "255.255.255.0" { a = ($2 == "alias") ? $3 : $2; own[a] = 1; split(a, o, "."); net[o[1] "." o[2] "." o[3]] = 1 }
+  $1 == "inet" && $NF == "255.255.255.255" { hosts[$3] = 1 }
+  END {
+   for (h in hosts) {
+    split(h, o, ".")
+    if (!((o[1] "." o[2] "." o[3]) in net) || o[4] < 1 || o[4] > 254 || h in own) exit 1
+   }
+  }' "$1"
 }
 
 # Each zone gateway sits on exactly the port of the profile's wiring, and the
@@ -299,8 +323,11 @@ prefix_only_on() {
 # permit the port, and this helper does not own their loaders), and the
 # if-bound profiles must give every stateful pass an interface-bound state.
 validate_camera() {
- typeset d=$1 p=$2 port rule x=$BASE/router-pf-expanded
+ typeset d=$1 p=$2 port rule hosts x=$BASE/router-pf-expanded
  port=$(camera_port "$p") || fail 'profile has no reviewed camera port'
+ # ss4: the /32 host aliases of the camera port, the only destinations the
+ # aux forward (aux() below) may name there.
+ hosts=$(awk '$1 == "inet" && $2 == "alias" && $4 == "255.255.255.255" {printf "%s ", $3}' "$d/hostname.$port")
  pfctl -o none -nvf "$d/pf.conf" > "$x" || fail 'PF candidate does not parse'
  awk '/^[ \t]*(anchor|load[ \t]+anchor)([ \t]|$)/ {bad=1} END {exit bad}' "$d/pf.conf" "$x" || fail 'PF anchors are not supported in candidates'
  # The expansion prints tag names bare: "tag \"x no state\"" would read as
@@ -310,12 +337,14 @@ validate_camera() {
  awk '/(^|[^A-Za-z0-9_])tag(ged)?[ \t]+("[^"]*[^A-Za-z0-9_"][^"]*"|\047[^\047]*[^A-Za-z0-9_\047][^\047]*\047)/ {bad=1} END {exit bad}' "$d/pf.conf" || fail 'PF tag names must be single words'
  # One awk pass each: a grep pipeline under pipefail could lose a match to
  # SIGPIPE. Recorder and update permits are later, separately measured gates.
- awk '/^pass / && /[$]cam_if/ {bad=1} END {exit bad}' "$d/pf.conf" || fail 'camera zone must stay default-deny'
+ # The only $cam_if permit in the file text is the aux forward's (ss4,
+ # AUX_TEXT); its expansion is checked exactly by aux() in camera_rules.
+ awk -v re="$AUX_TEXT" '/^pass / && /[$]cam_if/ && $0 !~ re {bad=1} END {exit bad}' "$d/pf.conf" || fail 'camera zone must stay default-deny'
  # An awk pattern, not shell text.
  # shellcheck disable=SC2016
- camera_rules "$port" '$1=="pass"' "$x" || fail 'camera zone must stay default-deny'
- awk '/(nat|rdr|binat|af)-to/ && /[$]cam_if/ {bad=1} END {exit bad}' "$d/pf.conf" || fail 'no NAT for the camera zone'
- camera_rules "$port" '/(nat|rdr|binat|af)-to/' "$x" || fail 'no NAT for the camera zone'
+ camera_rules "$port" '$1=="pass"' "$x" "$hosts" || fail 'camera zone must stay default-deny'
+ awk -v re="$AUX_TEXT" '/(nat|rdr|binat|af)-to/ && /[$]cam_if/ && $0 !~ re {bad=1} END {exit bad}' "$d/pf.conf" || fail 'no NAT for the camera zone'
+ camera_rules "$port" '/(nat|rdr|binat|af)-to/' "$x" "$hosts" || fail 'no NAT for the camera zone'
  if [[ $port != igc0 ]]; then
   ! grep -q '^inet6' "$d/hostname.$port" || fail 'camera port must carry no IPv6'
  fi
@@ -325,7 +354,7 @@ validate_camera() {
   for rule in 'block drop in log quick on $cam_if' 'block drop out log quick on $cam_if'; do
    grep -qxF -- "$rule" "$d/pf.conf" || fail 'camera zone default deny missing'
   done
-  camera_deny_first "$port" "$x" || fail 'camera zone deny must precede every permit that can match the camera port'
+  camera_deny_first "$port" "$x" "$hosts" || fail 'camera zone deny must precede every permit that can match the camera port'
  fi
  if ifbound_profile "$p"; then
   if_bound_states "$x" || fail 'every stateful pass of this profile must keep if-bound states'
@@ -396,7 +425,25 @@ function zone(r, port,  t, n, f, i, neg, name, x) {
  }
  return 0
 }
+# ss4: the one reviewed permit into the camera port, the lab-final aux forward
+# (aux.go): inbound, logged, quick, TCP or UDP from the whole zone to a /32
+# host alias of the port (hosts, from hostname.PORT), one port, an if-bound
+# state, the transit tag and rdr-to one lab host (10.20.0.2-254). Replies
+# leave through that state; the quick denies still stop everything else.
+function aux(r, port,  f, n, t) {
+ if (r !~ /^pass in log quick on [a-z]+[0-9]+ inet proto (tcp|udp) from 10[.]40[.]0[.]0[/]24 to [0-9.]+ port = [0-9]+ (flags S[/]SA )?keep state [(]if-bound[)] tag gonf_transit rdr-to 10[.]20[.]0[.][0-9]+$/) return 0
+ n = split(r, f, " ")
+ if (f[6] != port || index(" " hosts " ", " " f[13] " ") == 0) return 0
+ split(f[n], t, ".")
+ return t[4] >= 2 && t[4] <= 254
+}
 '
+# ss4: the aux forward's camera permit in the file text (auxRules in aux.go):
+# inbound, logged, quick, TCP or UDP from the whole zone to one address, one
+# port or a list, rdr-to one address, the transit tag and an if-bound state.
+# validate_camera exempts only this text from its $cam_if checks; aux()
+# checks the expansion exactly.
+AUX_TEXT='^pass in log quick on [$]cam_if inet proto (tcp|udp) from 10[.]40[.]0[.]0[/]24 to [0-9.]+ port ([0-9]+|[{]( [0-9]+)+ [}]) rdr-to [0-9.]+ tag gonf_transit keep state [(]if-bound[)]$'
 # Exit 1 when an expanded rule selected by the awk pattern $2 names the zone:
 # its addresses, a supernet or range overlapping 10.40.0.0/24 (10.0.0.0/8),
 # a negation that admits it ("! 10.20.0.0/24"), a table that names it (by
@@ -406,9 +453,9 @@ function zone(r, port,  t, n, f, i, neg, name, x) {
 # cannot carry the IPv4 zone; only the port check applies to them. The file
 # is read twice: tables first, then the rules.
 camera_rules() {
- awk -v port="$1" "$CAMERA_AWK"'
+ awk -v port="$1" -v hosts="${4:-}" "$CAMERA_AWK"'
   NR == FNR { if ($1 == "table") table_line(); next }
-  '"$2"' && zone($0, port) {bad=1}
+  '"$2"' && zone($0, port) && !aux($0, port) {bad=1}
   END {exit bad}' "$3" "$3"
 }
 # A quick deny ends evaluation, so a permit can reach the camera port only
@@ -419,7 +466,7 @@ camera_rules() {
 # with quoted strings removed, so a label such as "x on igc0" cannot stand in
 # for the interface of an interface-less rule.
 camera_deny_first() {
- awk -v port="$1" "$CAMERA_AWK"'
+ awk -v port="$1" -v hosts="${3:-}" "$CAMERA_AWK"'
   function concrete(r,  f, n, i, iface) {
    n = split(unquote(r), f, " "); i = 2
    if (f[i] == "in" || f[i] == "out") i++
@@ -431,7 +478,7 @@ camera_deny_first() {
   }
   $0 == "block drop in log quick on " port " all" && !in_ {in_ = NR}
   $0 == "block drop out log quick on " port " all" && !out {out = NR}
-  $1 == "pass" && !(in_ && out) && !concrete($0) {bad = 1}
+  $1 == "pass" && !(in_ && out) && !concrete($0) && !aux($0, port) {bad = 1}
   END {exit bad || !in_ || !out}' "$2"
 }
 # l24: with floating states, PF looks a packet up in the state table before
