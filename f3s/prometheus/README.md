@@ -1,30 +1,44 @@
 # Prometheus stack
 
-kube-prometheus-stack 93.1.0, release `prometheus`, namespace `monitoring`,
+kube-prometheus-stack 94.4.0, release `prometheus`, namespace `monitoring`,
 deployed by ArgoCD from `argocd-apps/monitoring/prometheus.yaml`. That
 Application has two sources: the upstream chart with inline
 `valuesObject`, and `f3s/prometheus/manifests/` (rules, dashboards,
 scrape-config secret, Prometheus PV, NodePort). ArgoCD applies only
 `manifests/`; the YAML files at this directory's top level aren't synced.
 
-Verified 2026-11-08: Prometheus 3.16.0, Alertmanager 0.34.2 and operator /
-config-reloader 0.95.1. All 43 scrape targets remain UP with the same job
-coverage. The 92 → 93 upgrade applied the ten monitoring CRDs first;
-ArgoCD then reconciled the chart and admission hooks. Existing network
-policies, Service specs, storage and disabled components were preserved.
-The old Helm release record is stale; manage this stack through its ArgoCD
-Application.
+Verified 2026-12-03 (task as4, 93.1.0 → 94.4.0): Prometheus 3.16.0,
+Alertmanager 0.35.1, node-exporter 1.13.1 and operator / config-reloader
+0.95.2. All 43 scrape targets stayed UP with the same targets, the
+Prometheus PVC stayed bound, and Gogios still read the alerts through the
+read proxy. The chart's CRDs only changed their version annotation, so
+ArgoCD's sync applied them; no server-side CRD apply was needed. Chart 94
+stops automounting the service account token into the Alertmanager pods
+(one restart). With node-exporter chart 6 the chart's own flags moved to
+`defaultArgs`, so our `extraArgs` (textfile collector) no longer replaces
+them. The chart's filesystem excludes now apply instead of node-exporter's
+built-in ones, which adds the three small `/run/credentials/*` ramfs mounts
+per r-node to `node_filesystem_*`. The stale Helm release record
+(`kube-prometheus-stack-80.8.2`, last touched 2025-12-31) was deleted
+(only its `sh.helm.release.v1.prometheus.*` Secrets, never
+`helm uninstall`, which would delete the live objects). Manage this stack
+only through its ArgoCD Application: the chart values are inline, so
+`kubectl apply -f argocd-apps/monitoring/prometheus.yaml` after pushing.
 
 The chart source uses ArgoCD's native OCI support at
 `oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack`, with
-`path: .` and tag `93.1.0`. The publisher's OCI archive was verified
-byte-for-byte against the HTTP chart (SHA-256
-`9d727ffda3995720dd66a46c94ee6f18eecf1c8fe560ec47824f9335b05145d2`).
-This replaced intermittent HTTP 504s from GitHub's chart release-asset URL.
-ArgoCD compared the OCI manifest digest successfully, without restarting
-monitoring pods; no repository credential is needed for this public source.
+`path: .` and tag `94.4.0` (OCI digest
+`sha256:e7ca07e11caf1ff7db5196ca3b2472e87554eb3439721160716b34e66dc3a9d9`,
+archive SHA-256
+`f8f4ee31db0aa4501dee9464fcf945aadd3ce2f7b8b2cedbf07cfa36eff5f764`).
+This replaced intermittent HTTP 504s from GitHub's chart release-asset URL;
+no repository credential is needed for this public source. Before a chart
+bump, render both versions with the inline values (`helm template
+prometheus <chart.tgz> -n monitoring -f <values>`) and diff them, and run
+`tests/` with `HELM_CHART` set to the new archive and `PROMTOOL` to a
+promtool binary.
 
-Before the upgrade, private resource/CRD backups and an r0 etcd snapshot
+Before the 92 → 93 upgrade, private resource/CRD backups and an r0 etcd snapshot
 were saved, and f0's atomic filesystem snapshot
 `zdata/enc/nfsdata@j34-before-prometheus-93-20261108` was held with tag
 `j34-prometheus-upgrade`. It is crash-consistent, not a quiesced TSDB
