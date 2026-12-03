@@ -16,6 +16,9 @@ services:
       FTLCONF_dns_listeningMode: 'SINGLE'
       FTLCONF_dns_interface: 'eth0'
       FTLCONF_dns_localTTL: '60'
+      # No synthetic "pi.hole" PTR for this host's own addresses: reverse
+      # lookups get the fleet name from 99-f3s-lan-hosts.conf instead.
+      FTLCONF_dns_piholePTR: 'NONE'
       FTLCONF_misc_etc_dnsmasq_d: 'true'
 {{- if .Extra}}
       # Host-local settings from gonf secrets (pis/<host>/aux/pihole.env).

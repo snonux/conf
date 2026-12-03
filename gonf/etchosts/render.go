@@ -43,9 +43,12 @@ var lanDevices = []lanHost{
 var nativeULA = netip.MustParsePrefix("fd02:ca0b:f1cb:20::/64")
 
 // hostRows renders the hosts rows of every inventory entry (lanHosts,
-// earthLAN, lanDevices, in that order) for one router view. The inventory is
+// earthLAN, lanDevices, in that order) for one router view; in the lab view
+// an aux host's extra name follows its own rows (aux.go). The inventory is
 // compiled source, never remote or user input: an invalid or duplicate row
-// panics, so the recording fails before any file is published.
+// panics, so the recording fails before any file is published. The extra
+// names come from gonf secrets instead: a bad one refuses the recording
+// (auxEntry) and only a name clash with the inventory panics here.
 func hostRows(view routerView) []string {
 	var rows []string
 	for _, host := range append(append(append([]lanHost{}, lanHosts...), earthLAN...), lanDevices...) {
@@ -53,7 +56,7 @@ func hostRows(view routerView) []string {
 		if err != nil {
 			panic(err)
 		}
-		rows = append(rows, entry...)
+		rows = append(append(rows, entry...), auxRows(host, view)...)
 	}
 	if err := validateRows(rows); err != nil {
 		panic(err)
@@ -175,7 +178,8 @@ func validateRows(rows []string) error {
 
 // PiHoleHostRecords returns the dnsmasq lines of pi2/pi3's
 // 99-f3s-lan-hosts.conf: a 60-second local TTL and one host-record per
-// .buetow.org name in the lab view. The *.f3s.lan wildcard is not here; it
+// .buetow.org name in the lab view, the aux hosts' extra names included
+// (their PTR answers come from here too). The *.f3s.lan wildcard is not here; it
 // has its own file and cache gate (pihole.Deployment.Compose).
 func PiHoleHostRecords() []string {
 	records := []string{"local-ttl=60"}
@@ -187,17 +191,58 @@ func PiHoleHostRecords() []string {
 
 // NSDRecords returns the authoritative buetow.org LAN records in the
 // upstream view, generated into the frontends' zone fragment. No SOA, NS or
-// wildcard: the publisher merges them into the complete zone.
+// wildcard: the publisher merges them into the complete zone. The upstream
+// view has no aux rows, so the extra names stay out of the public zone.
 func NSDRecords() []string {
 	var records []string
 	eachFQDN(upstreamView, func(name string, ip netip.Addr) {
-		rrType := "A"
-		if ip.Is6() {
-			rrType = "AAAA"
-		}
-		records = append(records, name+". 60 IN "+rrType+" "+ip.String())
+		records = append(records, name+". 60 IN "+rrType(ip)+" "+ip.String())
 	})
 	return records
+}
+
+// rrType is the address record type of ip: AAAA for IPv6, A otherwise.
+func rrType(ip netip.Addr) string {
+	if ip.Is6() {
+		return "AAAA"
+	}
+	return "A"
+}
+
+// UnboundLocalData returns the router's unbound fragment
+// (triggerfish.Base.LocalNames): one server clause with a local-data record
+// for every .buetow.org name of the lab view and a local-data-ptr record for
+// the first such name of every address, so a reverse lookup through the
+// router answers for the whole fleet as the Pi-holes do, and an aux host's
+// extra name (aux.go) is one row among them. Names whose lab address differs
+// from the public zone (the router's canonical names, 10.20.0.1 here and
+// 192.168.1.2 in NSD) are left out: Wi-Fi clients ask this resolver too,
+// and for them those names keep resolving as before. Without a local-zone
+// line unbound makes each name a transparent zone: it answers other types
+// of the name with NODATA and forwards nothing about it.
+func UnboundLocalData() string {
+	public := fqdnAddresses(upstreamView)
+	named := make(map[netip.Addr]bool)
+	var b strings.Builder
+	b.WriteString("# gonf (triggerfish_local_names): the lab view's names, from etchosts.\nserver:\n")
+	eachFQDN(labView, func(name string, ip netip.Addr) {
+		if addr, ok := public[name]; ok && addr != ip {
+			return
+		}
+		fmt.Fprintf(&b, " local-data: \"%s. 60 IN %s %s\"\n", name, rrType(ip), ip)
+		if !named[ip] {
+			named[ip] = true
+			fmt.Fprintf(&b, " local-data-ptr: \"%s 60 %s.\"\n", ip, name)
+		}
+	})
+	return b.String()
+}
+
+// fqdnAddresses maps every .buetow.org name of the view to its address.
+func fqdnAddresses(view routerView) map[string]netip.Addr {
+	addrs := make(map[string]netip.Addr)
+	eachFQDN(view, func(name string, ip netip.Addr) { addrs[name] = ip })
+	return addrs
 }
 
 // eachFQDN calls fn for every .buetow.org name of the view's hosts rows, in

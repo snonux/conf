@@ -41,7 +41,7 @@ func AuxSecret(host string, h StatusHost, name string) (string, bool) {
 	if !h.Aux {
 		return "", false
 	}
-	return MustSecret(paths.PiSecret(host + "/aux/" + name)), true
+	return MustSecret(paths.PiAuxSecret(host, name)), true
 }
 
 // AuxAddress returns the host's extra address. A value that is not a single

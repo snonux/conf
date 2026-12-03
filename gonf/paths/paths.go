@@ -100,6 +100,15 @@ func PiSecret(relativePath string) string {
 	return path.Join("pis", relativePath)
 }
 
+// PiAuxSecret returns the logical path of a host-local value of a Pi marked
+// for extra settings (rocky.StatusHost.Aux, etchosts' aux rows), such as
+// PiAuxSecret("pi3", "address") -> pis/pi3/aux/address. The values stay out
+// of this public repository; rocky.AuxSecret and etchosts both read them
+// through this one path-join.
+func PiAuxSecret(host, name string) string {
+	return PiSecret(path.Join(host, "aux", name))
+}
+
 // GarageSecret returns the logical path passed to api.MustSecret or
 // api.OptionalSecret for Garage controller secrets.
 func GarageSecret(relativePath string) string {

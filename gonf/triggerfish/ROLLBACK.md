@@ -921,3 +921,26 @@ host SSH) and was confirmed at 14:16:31Z. A router ping to 10.40.0.11 still
 hits the camera deny. No reboot test: only `pf.conf` changed, which boot
 loads with the same `pfctl -f` the activation used. Receipts:
 `~/.local/state/conf/l24-20261111/`.
+
+## rs4: unbound includes local names (rendered 2026-12-03, not live yet)
+
+Every profile's `unbound.conf` now ends with
+`include: "/var/unbound/etc/local.d/*.conf"` (`profileDNS`). The directory
+belongs to the normal task `triggerfish_local_names` (`localnames.go`),
+not to this helper: it holds A/AAAA and PTR records for the lab view's
+names (`etchosts.UnboundLocalData`; the names whose lab address differs from
+the public zone, the router's own, are left out), the extra names whose
+values are gonf secrets (etchosts `aux.go`) among them, validated against
+the live `unbound.conf` before they are installed. The helper neither snapshots nor restores it, and a glob
+that matches nothing is valid, so restoring an older profile keeps unbound
+working. The task restarts unbound on a change only while the live profile
+carries the include line.
+
+State on 2026-12-03: the fragment is installed on the router (inert), and
+`unbound-checkconf` accepts the live file plus the include line with it.
+The live `unbound.conf` is still the previous render, so the next
+`lab-final` reapply differs from the live files in `unbound.conf` (and in
+whatever that trial changes). It was not applied: the cluster was powered
+off, and the j24 gate needs r0 (k3s nodes, `dns_r0`, the igc1 DHCP probe).
+Apply it with the next guarded reapply while the cluster is up, with
+`unbound.conf` in the expected candidate-vs-live diff.

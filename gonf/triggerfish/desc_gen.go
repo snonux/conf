@@ -10,6 +10,10 @@ func (Base) DescHosts() string {
 	return "Merges the fleet while retaining the router's upstream canonical address"
 }
 
+func (Base) DescLocalNames() string {
+	return "Installs unbound's fragment of the lab view's names, forward and reverse"
+}
+
 func (Base) DescUpload() string {
 	return "Installs the API token, upload client and hourly root cron job"
 }

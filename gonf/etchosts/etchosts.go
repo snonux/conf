@@ -1,8 +1,10 @@
 // Package etchosts is the one inventory of the homelab LAN names the f3s
 // hosts share, and the one renderer of what is published from it: the fleet
 // /etc/hosts rows (f-, r- and rocky hosts, Pis, router, frontends, earth),
-// the Pi-hole dnsmasq host records (pi2/pi3) and the authoritative NSD
-// records of the frontends (generated into frontends/, see generate.go).
+// the Pi-hole dnsmasq host records (pi2/pi3), the router's unbound fragment
+// and the authoritative NSD records of the frontends (generated into
+// frontends/, see generate.go). Extra host-local names whose values are gonf
+// secrets reach only the lab-side files (aux.go), never the generated ones.
 //
 // Each LAN row renders its canonical lab name, a <host>.new alias, an
 // explicit <host>.lan6 name for its native ULA and, while the endpoint still
@@ -65,6 +67,11 @@ type lanHost struct {
 	// Shelly and JetKVM moved off the ISP LAN; i74, 2026-11-13: the AP
 	// dropped 192.168.1.101), so it gets no .old alias.
 	oldRetired bool
+	// aux marks a host with an extra lab address whose extra name and
+	// address are gonf secrets (aux.go); the lab view adds its row. It
+	// mirrors rocky.StatusHost.Aux in the cluster inventory, which this
+	// package cannot import (cycle).
+	aux bool
 }
 
 // Data is the root of the hosts templates (JSON-compatible for
@@ -91,7 +98,7 @@ var lanHosts = []lanHost{
 	{name: "pi0", ip: "192.168.1.125", zone: labZone, ula: "fd02:ca0b:f1cb:20::125", oldRetired: true},
 	{name: "pi1", ip: "192.168.1.126", zone: labZone, ula: "fd02:ca0b:f1cb:20::126", oldRetired: true},
 	{name: "pi2", ip: "192.168.1.127", zone: labZone, ula: "fd02:ca0b:f1cb:20::127", oldRetired: true},
-	{name: "pi3", ip: "192.168.1.128", zone: labZone, ula: "fd02:ca0b:f1cb:20::128", oldRetired: true},
+	{name: "pi3", ip: "192.168.1.128", zone: labZone, ula: "fd02:ca0b:f1cb:20::128", oldRetired: true, aux: true},
 }
 
 // TemplateData returns fresh LAN and wg0 rows for a hosts template.
@@ -100,7 +107,7 @@ func TemplateData() Data {
 }
 
 // LANLines returns the fleet rows as lab clients see them (the router under
-// its lab address 10.20.0.1).
+// its lab address 10.20.0.1), with the aux hosts' extra names (aux.go).
 func LANLines() []string {
 	return hostRows(labView)
 }

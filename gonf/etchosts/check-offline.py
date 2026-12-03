@@ -7,7 +7,8 @@ go generate fails), then asserts the fleet facts the old view checks covered:
 no retired .recovery/10.98 names, .old only where the old address is still
 held, the upstream router view, the AP on its Wi-Fi address only (i74),
 the JetKVM leases and ULA only under explicit .lan6 names. Also checks that
-gen refuses missing arguments.
+gen refuses missing arguments and, where the gonf secrets exist, that the
+lab-only extra names (aux.go) stay out of the generated files.
 """
 from pathlib import Path
 import subprocess
@@ -21,6 +22,14 @@ NSD = ROOT / 'frontends/var/nsd/zones/master/fleet-lan.inc'
 with tempfile.TemporaryDirectory(prefix='etchosts-check-') as directory:
     hosts, nsd = Path(directory) / 'hosts', Path(directory) / 'nsd'
     subprocess.run(['go', 'run', './etchosts/gen', '-hosts', str(hosts), '-nsd', str(nsd)], cwd=GONF, check=True)
+    # The aux hosts' extra names and addresses (etchosts/aux.go) are gonf
+    # secrets for the lab view only: a fresh render of the public files must
+    # not carry them. Checked where the git-ignored secrets exist; the
+    # message names the secret's path, never its value.
+    rendered = hosts.read_text() + nsd.read_text()
+    for secret in sorted((GONF / 'secrets/pis').glob('*/aux/name')) + sorted((GONF / 'secrets/pis').glob('*/aux/address')):
+        value = secret.read_text().strip()
+        assert value and value not in rendered, f'{secret.relative_to(GONF)} reached a generated public file'
     assert hosts.read_bytes() == HOSTS.read_bytes(), 'hosts-fleet.inc stale: run go generate ./etchosts'
     assert nsd.read_bytes() == NSD.read_bytes(), 'fleet-lan.inc stale: run go generate ./etchosts'
 
