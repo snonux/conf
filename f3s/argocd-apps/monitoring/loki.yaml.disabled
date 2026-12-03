@@ -1,3 +1,7 @@
+# Disabled and stale (task fs4, 2026-12-03): the Helm release was uninstalled
+# and no data exists. Do not just rename back: chart 6.6.3 is old and newer
+# grafana/loki (>= 7) is the Enterprise chart. Re-enable with the OSS chart
+# from grafana-community (21.x, Loki 3.7); see f3s/loki/README.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

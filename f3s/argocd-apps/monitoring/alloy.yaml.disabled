@@ -1,3 +1,6 @@
+# Disabled and stale (task fs4, 2026-12-03): the Helm release was uninstalled.
+# Chart 0.3.2 is old; re-enable with chart 1.16 (Alloy 1.22) together with
+# Loki/Tempo; see f3s/loki/README.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

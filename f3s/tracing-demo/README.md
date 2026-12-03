@@ -3,7 +3,10 @@
 Three Flask services instrumented with OpenTelemetry, for Tempo and Argo
 Rollouts demos. `tracing-demo.f3s.buetow.org` (LAN:
 `tracing-demo.f3s.lan.buetow.org`), namespace `services`. The ArgoCD app is
-disabled (`argocd-apps/services/tracing-demo.yaml.disabled`), as is Tempo.
+disabled (`argocd-apps/services/tracing-demo.yaml.disabled`), as is Tempo;
+the leftover Helm release `tracing-demo` (no live resources) was uninstalled
+on 2026-12-03 (task fs4). It needs Alloy and Tempo back first, see
+[`../tempo/README.md`](../tempo/README.md).
 
 ```
 client -> frontend :5000 -> middleware :5001 -> backend :5002

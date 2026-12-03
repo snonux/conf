@@ -1,3 +1,7 @@
+# Disabled and stale (task fs4, 2026-12-03): the Helm release was uninstalled
+# and no data exists. grafana/tempo is deprecated; re-enable with
+# grafana-community/tempo 3.2.x (Tempo 3, no ingester/compactor, keep 168h
+# retention); see f3s/tempo/README.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

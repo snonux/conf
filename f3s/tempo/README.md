@@ -6,7 +6,17 @@ so are Grafana and Alloy, so nothing is collecting or showing traces right now.
 The PV/PVC and the old local-path `storage-tempo-0` were deleted from the
 cluster (audit 2026-09-25 #16); `/data/nfs/k3svolumes/tempo/data` does not
 exist either, so create it and `kubectl apply -f persistent-volumes.yaml`
-before re-enabling.
+before re-enabling. The leftover Helm release `tempo` (chart 1.24.1, Tempo
+2.9.0) owned no live resource any more and was uninstalled on 2026-12-03
+(task fs4), together with `tracing-demo`.
+
+Re-enabling means upgrading: `tempo.yaml.disabled` pins the deprecated
+`grafana/tempo` chart 1.24.1. Use `grafana-community/tempo` 3.2.x (Tempo 3):
+`tempo.ingester` and the compactor are gone (`liveStore`, `backendWorker`),
+`memBallastSizeMbs` and `local-blocks` are removed, `tempo-cli migrate
+config` converts the config, and retention is `tempo.retention` (keep
+168h). Tempo 3 cannot read v2 blocks; with no data left that does not
+matter. The table below describes the old Tempo 2 setup.
 
 | | |
 |---|---|
