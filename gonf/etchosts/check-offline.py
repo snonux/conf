@@ -44,37 +44,96 @@ with tempfile.TemporaryDirectory(prefix='etchosts-check-') as directory:
 # "=" (token.env). Not single lines of longer files: their unit and config
 # lines are common. Then the addresses of the router's aux forward
 # (triggerfish/aux/forward, rendered only into the router's private
-# profiles). An optional pis/<host>/aux/leak-words lists words, one per line,
-# that no tracked file may contain as a whole word in any case; the words
-# themselves would give the service away, so they stay in that secret.
-# Checked where the secrets exist; the message names the secret's path only.
-aux_values, leak_words = [], []
-for secret in sorted(p for p in (GONF / 'secrets/pis').glob('*/aux/**/*') if p.is_file()):
-    text = secret.read_text().strip()
-    if secret.name == 'leak-words':
-        leak_words += [(secret, word.strip().lower()) for word in text.splitlines() if word.strip()]
-        continue
-    values = {text}
-    if '\n' not in text:
-        values.add(text.partition('=')[2] if '=' in text else text)
-    aux_values += [(secret, value) for value in sorted(values) if len(value) >= 6]
-forward = GONF / 'secrets/triggerfish/aux/forward'
-if forward.exists():
-    for line in forward.read_text().splitlines():
-        for word in line.split()[1:]:
-            if not line.startswith('#') and word.count('.') == 3:
-                aux_values.append((forward, word))
-tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True).stdout.split(b'\0')
-for path in filter(None, tracked):
-    file = ROOT / path.decode()
-    if not file.is_file():
-        continue
-    data = file.read_bytes()
-    for secret, value in aux_values:
-        assert value.encode() not in data, f'{secret.relative_to(GONF)} reached a tracked file'
-    lower = data.lower()
-    for secret, word in leak_words:
-        assert not re.search(rb'\b' + re.escape(word.encode()) + rb'\b', lower), f'a word of {secret.relative_to(GONF)} is in {path.decode()}'
+# profiles). Checked where the secrets exist; the message names the secret's
+# path only.
+#
+# An optional pis/<host>/aux/leak-words lists words no tracked file's content
+# or path may contain, one per line, in any case; the words stay in that
+# secret. A line's prefix picks how its word is matched (task vs4):
+#   word        matched as a substring anywhere (\b does not split at "_",
+#               so aux_word, xWord and word2 are caught).
+#   ~word       matched only where it starts a word: after a non-letter, or
+#               as a camelCase hump (auxWord); inside a longer word it is no
+#               hit.
+#   ?word [n..] matched only in context: in a file whose path has a component
+#               starting with "aux", on a line that also has a word starting
+#               with "aux", or directly followed by one of the optional next
+#               words n (separated by space, "_", "." or "-"). For a word
+#               that is common in unrelated text; why each word has its mode
+#               is in the private notes.
+# Each line is one word with its prefix; only "?" lines take next words.
+def leak_matcher(entry):
+    """Returns a function (path, data) -> bool for one leak-words line."""
+    first, *nexts = entry.split()
+    kind, word = (first[0], first[1:].lower()) if first[0] in '~?' else ('', first.lower())
+    assert word, 'a leak-words line has a prefix but no word'
+    assert not nexts or kind == '?', 'only "?" leak-words lines take next words'
+    raw, w = word.encode(), re.escape(word.encode())
+    if kind == '':
+        return lambda path, data: raw in data.lower()
+    if kind == '~':
+        # Bytes patterns: (?i:...) scopes the case-folding to the word, so
+        # the camelCase branch can still tell a lowercase letter before an
+        # uppercase first letter.
+        hump = re.escape(word[:1].upper().encode()) + rb'(?i:' + re.escape(word[1:].encode()) + rb')'
+        start = re.compile(rb'(?<![A-Za-z])(?i:' + w + rb')|(?<=[a-z])' + hump)
+        return lambda path, data: bool(start.search(data))
+    return scoped_matcher(raw, w, [n.lower().encode() for n in nexts])
+
+
+def scoped_matcher(raw, w, nexts):
+    """Returns the "?" matcher: raw (lowercase word bytes) in an aux context
+    or directly before one of nexts."""
+    aux_path, aux_word = re.compile(rb'(^|/)aux'), re.compile(rb'(?<![a-z])aux')
+    follow = re.compile(w + rb'[\s_.-]*(' + b'|'.join(map(re.escape, nexts)) + rb')') if nexts else None
+
+    def scoped(path, data):
+        lower = data.lower()
+        if raw not in lower:
+            return False
+        if aux_path.search(path.lower()) or (follow and follow.search(lower)):
+            return True
+        return any(raw in line and aux_word.search(line) for line in lower.splitlines())
+    return scoped
+
+
+def aux_secrets():
+    """Returns the aux values and the leak-word matchers, each with its secret."""
+    values, matchers = [], []
+    for secret in sorted(p for p in (GONF / 'secrets/pis').glob('*/aux/**/*') if p.is_file()):
+        text = secret.read_text().strip()
+        if secret.name == 'leak-words':
+            matchers += [(secret, leak_matcher(word.strip())) for word in text.splitlines() if word.strip()]
+            continue
+        found = {text}
+        if '\n' not in text:
+            found.add(text.partition('=')[2] if '=' in text else text)
+        values += [(secret, value.encode()) for value in sorted(found) if len(value) >= 6]
+    forward = GONF / 'secrets/triggerfish/aux/forward'
+    if forward.exists():
+        for line in forward.read_text().splitlines():
+            for word in line.split()[1:]:
+                if not line.startswith('#') and word.count('.') == 3:
+                    values.append((forward, word.encode()))
+    return values, matchers
+
+
+def check_tracked(values, matchers):
+    """Asserts that no tracked file's content or path holds an aux value or leak word."""
+    tracked = subprocess.run(['git', 'ls-files', '-z'], cwd=ROOT, check=True, capture_output=True).stdout.split(b'\0')
+    for path in filter(None, tracked):
+        file = ROOT / path.decode()
+        data = file.read_bytes() if file.is_file() else b''
+        for secret, value in values:
+            assert value not in data, f'{secret.relative_to(GONF)} reached a tracked file'
+        for secret, matches in matchers:
+            # The path alone first (a file name), then the content.
+            assert not matches(path, path) and not matches(path, data), \
+                f'a word of {secret.relative_to(GONF)} is in {path.decode()}'
+
+
+check_tracked(*aux_secrets())
+
 
 for args in ([], ['-hosts', 'x'], ['-nsd', 'x'], ['-hosts', 'x', '-nsd', 'y', 'extra']):
     p = subprocess.run(['go', 'run', './etchosts/gen', *args], cwd=GONF, capture_output=True)

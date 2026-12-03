@@ -8,7 +8,8 @@ This moves only the events listed in the current status file's
 alerts.recent into the archive directory, so an event that arrived after
 that file was written stays in the spool and keeps the alert active. With
 more events than the file lists, run it again after the next status run.
-Run it as root after reading the events.
+Run it as root after reading the events: "sudo pi-status-clear" (gonf links
+/usr/sbin/pi-status-clear here, as sudo's secure_path lacks /usr/local/sbin).
 """
 import argparse
 import json

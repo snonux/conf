@@ -30,9 +30,12 @@ type StatusHost struct {
 const (
 	statusWriter = "/usr/local/sbin/pi-status"
 	statusClear  = "/usr/local/sbin/pi-status-clear"
-	statusDir    = "/var/www/status"
-	statusUnits  = "/etc/systemd/system/"
-	statusConf   = "/etc/httpd/conf/pi-status.conf"
+	// statusClearLink makes "sudo pi-status-clear" work: sudo's secure_path
+	// on the Rocky Pis (/sbin:/bin:/usr/sbin:/usr/bin) lacks /usr/local/sbin.
+	statusClearLink = "/usr/sbin/pi-status-clear"
+	statusDir       = "/var/www/status"
+	statusUnits     = "/etc/systemd/system/"
+	statusConf      = "/etc/httpd/conf/pi-status.conf"
 )
 
 // statusTemplate is the data of the per-host templates.
@@ -48,6 +51,8 @@ type statusTemplate struct {
 // which the reader then reports as too old. pi-status-clear archives the
 // alerts a status file has shown; it only matters on a host with
 // host-local checks (an optional /etc/pi-status/local.json, see pi-status).
+// It stays in /usr/local/sbin with the writer, and a symlink in /usr/sbin
+// lets "sudo pi-status-clear" find it through sudo's secure_path (vs4).
 //
 // httpd may only read httpd_sys_content_t. A new directory gets the label of
 // its parent, not the one the policy names: on pi2 /var/www/status was
@@ -58,7 +63,8 @@ func (Status) Writer() {
 	pkgs := Packages("python3", "bind-utils")
 	EnsureDir("/usr/local/sbin", RootOwned)
 	script := InstallFile(statusWriter, paths.GonfAsset("rocky", "pi-status"), RootExec, DependsOn(pkgs))
-	InstallFile(statusClear, paths.GonfAsset("rocky", "pi-status-clear"), RootExec, DependsOn(pkgs))
+	clearScript := InstallFile(statusClear, paths.GonfAsset("rocky", "pi-status-clear"), RootExec, DependsOn(pkgs))
+	Symlink(statusClearLink, statusClear, DependsOn(clearScript))
 	EnsureDir("/var/www", RootOwned)
 	dir := EnsureDir(statusDir, RootOwned)
 	Command("restorecon", List("-R", statusDir),
