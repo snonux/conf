@@ -10,9 +10,13 @@ spec:
 
   sources:
     # Source 1: Official OCI chart; avoids GitHub release-asset HTTP 504s.
+    # 94.4.0 (task as4): Alertmanager 0.35.1, node-exporter 1.13.1,
+    # operator 0.95.2. Chart 94 stops automounting the SA token into the
+    # Alertmanager pods (they never call the API), so Alertmanager restarts
+    # once; the CRDs only changed their version annotation.
     - repoURL: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
       path: .
-      targetRevision: 93.1.0
+      targetRevision: 94.4.0
       helm:
         releaseName: prometheus
         valuesObject:
@@ -126,6 +130,10 @@ spec:
           # extraHostVolumeMounts is the prometheus-node-exporter sub-chart key
           # for mounting host paths into the container; extraArgs adds the
           # --collector.textfile.directory flag to enable the textfile scraper.
+          # Since node-exporter chart 6 (kube-prometheus-stack 94) the chart's
+          # own flags (filesystem mount-point/fs-type excludes) live in
+          # defaultArgs, so extraArgs is appended to them instead of
+          # replacing them: keep only our additions here.
           prometheus-node-exporter:
             extraArgs:
               - --collector.textfile.directory=/host/textfile_collector

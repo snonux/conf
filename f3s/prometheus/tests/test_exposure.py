@@ -1,7 +1,8 @@
 """Offline render checks and real local nginx negative-route checks.
 
 Requires PyYAML, Helm, Podman and the pinned nginx image already pulled.
-HELM_CHART must point to the kube-prometheus-stack 93.1.0 chart archive.
+HELM_CHART must point to the kube-prometheus-stack chart archive pinned in
+argocd-apps/monitoring/prometheus.yaml (94.4.0).
 Never contacts Kubernetes or the production Prometheus API.
 """
 
