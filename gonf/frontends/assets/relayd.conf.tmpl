@@ -1,4 +1,17 @@
 log connection
+# Log host up/down transitions (not every check) so a table outage shows up
+# in /var/log/daemon next to the 502s it causes.
+log state changes
+# Health check budget per host and round (default 200 ms). On fishfinger (one
+# vCPU) a round sometimes missed 200 ms under the cron load at a minute start
+# (Gogios every 5 min, dns-failover): every host of every table, httpd on
+# loopback and the LAN TCP checks alike, went down together while httpd
+# answered loopback probes in under 70 ms. <localhost> then stayed down until
+# the next round 10 s later, every request routed there ended as a 502 with
+# no backend ("-> :0"), and dns-failover moved DNS to the peer (task 8s4).
+# 1000 ms is the relayd.conf(5) value for hosts beyond the local segment and
+# stays well below the 10 s interval.
+timeout 1000
 
 table <f3s> {
   192.168.2.120
@@ -9,9 +22,13 @@ table <f3s_static> {
   192.168.2.203
   192.168.2.204
 }
+# Loopback tables are the last fallback of their relays: marking them down
+# never routes a request anywhere better, it only turns it into a 502. retry 2
+# keeps a host up through two failed check rounds (20 s), so one slow round
+# no longer causes an outage; httpd that is really gone still goes down.
 table <f3s_static_proxy> {
-  127.0.0.1
-  ::1
+  127.0.0.1 retry 2
+  ::1 retry 2
 }
 table <f3s_registry> {
   192.168.2.120
@@ -34,8 +51,8 @@ table <forgejo_ssh> {
   192.168.2.122
 }
 table <localhost> {
-  127.0.0.1
-  ::1
+  127.0.0.1 retry 2
+  ::1 retry 2
 }
 http protocol "https" {
     return error

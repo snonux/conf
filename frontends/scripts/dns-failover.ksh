@@ -31,7 +31,14 @@ readonly STATE=/var/nsd/gonf-publisher/state
 readonly DOMAIN=buetow.org
 readonly LOOKUP_TIMEOUT=10
 readonly HEALTH_TRIES=3
-readonly HEALTH_RETRY_SLEEP=2
+# The tries must span more than relayd's 10 s health check interval: one
+# failed relayd check of <localhost> takes the table down until the next
+# check, and every request in between ends as a 502 (task 8s4: fishfinger's
+# 1-CPU host missed the 200 ms check timeout under the cron load at a minute
+# start, and DNS flipped to the peer and back a minute later). Tries at 0, 6
+# and 12 s cannot all land in one such interval. Worst case per family is
+# 3 x LOOKUP_TIMEOUT + 2 x 6 s; cron's -s keeps a slow run from overlapping.
+readonly HEALTH_RETRY_SLEEP=6
 
 # preferred_role prints the role both frontends serve while both are healthy:
 # the Standby host in odd UTC weeks, the Master host in even ones. UTC keeps

@@ -80,8 +80,9 @@ every zone, with no NOTIFY or zone transfer. Each runs `dns-publish.ksh`
 preferred role alternates weekly by UTC week number (odd: blowfish, even:
 fishfinger), so each frontend serves the apex/www names every other week and
 its daily `acme.sh` renews their certificates. If the preferred host fails
-its `https://<host>.buetow.org/index.txt` check over IPv4 or IPv6 (3 tries)
-and the other is healthy, both frontends publish the other role; failover
+its `https://<host>.buetow.org/index.txt` check over IPv4 or IPv6 (3 tries, 6 s
+apart, so one failed 10 s relayd check round cannot fail all three) and the
+other is healthy, both frontends publish the other role; failover
 and failback each took about 1 minute in the 2026-11-13 test, plus up to 300
 s record TTL. A partition can make both promote themselves; that is
 accepted. SOA serials and MNAMEs differ between the two masters by design
@@ -254,3 +255,18 @@ as "session failed" (znc.buetow.org HTTPS IPv4/IPv6 "No data received").
 After blowfish's reboot the 10:26 run had every HTTPS IPv6 check critical
 (the AAAA records point at blowfish). The HTTPS checks rerun every 300 s and
 cleared on their own; the hourly TLS checks keep a failure up to an hour.
+
+The same happened in normal operation on fishfinger (one vCPU) until task
+8s4 (2026-12-03): about 16 times a day, mostly in the first seconds of a
+Gogios minute (every 5 min), one relayd check round missed its 200 ms budget
+and every host of every table went down at once (loopback httpd and the LAN
+TCP checks alike, while httpd answered loopback probes in under 70 ms).
+`<localhost>` stayed down until the next round 10 s later, so every request
+routed there was a 502 with no backend (`-> :0`), and dns-failover moved DNS
+to blowfish and back a minute later. relayd.conf now has a global
+`timeout 1000`, `retry 2` on the loopback tables (`<localhost>`,
+`<f3s_static_proxy>`: they are the last fallback, so marking them down only
+turns requests into 502s) and `log state changes`, which puts host up/down
+transitions in `/var/log/daemon`. A 502 burst with `-> :0` for a route whose
+table is down for a known reason (f3s off) is expected and not this problem;
+check whether same-second requests to `<localhost>` still succeeded.

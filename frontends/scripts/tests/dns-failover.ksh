@@ -4,6 +4,9 @@
 # tree; date (for `+%U`), timeout, ftp, sleep, logger and the publisher are
 # faked. FAKE_WEEK sets the UTC week, DOWN lists "<fqdn>:<4|6>" health checks
 # that fail, and the fake publisher only logs the role it was asked for.
+# The fake sleep advances a fake clock instead of waiting; BURST lists
+# "<fqdn>:<4|6>" checks that fail only while that clock is below BURST_S
+# seconds, a short outage such as one failed relayd health check interval.
 # Requires a ksh, OpenBSD's or ksh93; the harness avoids ksh93-only syntax.
 #
 # Covers: both healthy keeps the weekly preferred role (odd week Standby,
@@ -11,7 +14,8 @@
 # either address family fails over to the healthy peer; a recovered
 # preferred role takes its role back; both failing leaves DNS unchanged and
 # exits non-zero; a host without state starts on the preferred role without
-# publishing.
+# publishing; a burst as long as one relayd check interval (10 s) does not
+# fail over, but one that outlasts the retries does.
 
 set -eu
 
@@ -22,11 +26,16 @@ trap 'rm -rf "$work"' EXIT
 fake=$work/bin
 root=$work/root
 log=$work/actions.log
+FAKE_CLOCK=$work/clock
+export FAKE_CLOCK
 mkdir -p "$fake" "$root/etc/gonf-publisher" "$root/gonf-publisher"
 
+# ksh93 has a builtin sleep that PATH cannot override, so the retry sleep is
+# rewritten to call the fake by path (OpenBSD's ksh would find it on PATH).
 sed \
     -e "s|/usr/local/bin/dns-publish.ksh|$fake/dns-publish|" \
     -e "s|/var/nsd|$root|g" \
+    -e "s|sleep \"\$HEALTH_RETRY_SLEEP\"|$fake/sleep \"\$HEALTH_RETRY_SLEEP\"|" \
     "$script_dir/dns-failover.ksh" >"$work/dns-failover.ksh"
 
 cat >"$root/etc/gonf-publisher/publisher.conf" <<'EOF'
@@ -59,10 +68,17 @@ fqdn=${fqdn%%/*}
 case " ${DOWN:-} " in
 *" $fqdn:$proto "*) exit 1 ;;
 esac
+case " ${BURST:-} " in
+*" $fqdn:$proto "*) [ "$(cat "$FAKE_CLOCK")" -ge "${BURST_S:?}" ] || exit 1 ;;
+esac
 echo "Welcome to $fqdn!"
 EOF
 
-printf '#!/bin/sh\nexit 0\n' >"$fake/sleep"
+# sleep <seconds>: advance the fake clock (FAKE_CLOCK) the BURST checks read.
+cat >"$fake/sleep" <<'EOF'
+#!/bin/sh
+echo $(($(cat "$FAKE_CLOCK") + $1)) >"$FAKE_CLOCK"
+EOF
 printf '#!/bin/sh\nexit 0\n' >"$fake/logger"
 cat >"$fake/dns-publish" <<EOF
 #!/bin/sh
@@ -79,6 +95,7 @@ run_case() {
     name=$1 want_status=$2 expected=$3 committed=$4
     shift 4
     : >"$log"
+    echo 0 >"$FAKE_CLOCK"
     if [ "$committed" = - ]; then
         rm -f "$root/gonf-publisher/state"
     else
@@ -121,6 +138,10 @@ run_case "both down leaves DNS unchanged" 1 "" blowfish \
 run_case "no state starts on the preferred role without publishing" 0 "" - FAKE_WEEK=45
 run_case "no state fails over like a committed preferred role" 0 "publish -r fishfinger" - \
     FAKE_WEEK=45 "DOWN=blowfish.buetow.org:4"
+run_case "a burst of one relayd check interval does not fail over" 0 "" blowfish \
+    FAKE_WEEK=45 "BURST=blowfish.buetow.org:4" BURST_S=10
+run_case "a burst outlasting the retries fails over" 0 "publish -r fishfinger" blowfish \
+    FAKE_WEEK=45 "BURST=blowfish.buetow.org:4" BURST_S=60
 
 # The script's own messages are shown only on failure.
 if [ "$failures" -ne 0 ]; then
