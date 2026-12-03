@@ -33,3 +33,29 @@ certificate lives in the vault and must not change.
 
 The Bridge still self-updates into `dot-local`; the launcher runs such an
 update only when it is strictly newer than the image's own version.
+
+## Rollback
+
+The Argo CD Application (`f3s/argocd-apps/services/protonbridge.yaml`) is
+applied with `kubectl apply` and only points at `helm-chart/` on master, so a
+rollback is a git change; re-apply the Application only if that file changes
+too. Back to the old `shenxn/protonmail-bridge:3.19.0-1` image:
+
+```sh
+git revert c23f65e                 # restores the 3.19 image + apt-get libfido2
+python3 gonf/etchosts/check-offline.py && git push github HEAD:master
+kubectl -n cicd annotate application protonbridge argocd.argoproj.io/refresh=normal --overwrite
+```
+
+This is safe only while the PV still holds the self-update
+`dot-local/share/protonmail/bridge-v3/updates/3.27.2`: the 3.19 launcher runs that
+newer binary, so the vault keeps being opened by 3.27.2. A bare 3.19 binary
+must never open the vault last written by 3.27.2 (no downgrade path), so do
+not delete that directory or pin the launcher to its bundled binary while on
+the old image. If it is gone, roll forward instead. The pre-switch state is
+on the PV in `backup-gs4-20261203/` (`state.tar`: vault, keychain, config;
+`gluon.tar`: IMAP cache); a lost or unreadable vault means a fresh `login`.
+
+After any Bridge pod change, restart the laptop tunnel
+(`protonbridge-k3s-tunnel`, see the `protonbridge` skill): its port-forward
+dies with the old pod. Then re-run the skill's TLS + IMAP/SMTP checks.
