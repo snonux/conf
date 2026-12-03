@@ -1,21 +1,20 @@
-# Upstream extension bundle still contains PostgreSQL 18.4 and pgvector 0.8.5:
-# its Renovate rule watches GitHub releases, which pgvector does not publish
-# (immich-app/base-images#405). Apply the latest stable PostgreSQL patch and
-# pgvector release while keeping the bundle's VectorChord 1.1.1 binary.
+# Upstream Immich extension bundle, unmodified. Since 2026-12-01 it ships
+# PostgreSQL 18.7, VectorChord 1.1.1 and pgvector 0.8.7 (upstream fixed the
+# pgvector Renovate rule, immich-app/base-images#405), so the PGDG package
+# pins this file carried for 18.6 and pgvector 0.8.7 are no longer needed.
 #
-# pgvector 0.8.7 is within Immich v3.3.6's accepted range (>=0.5 <1) and the
-# documented VectorChord range (>=0.7 <0.9). The base image installed pgvector
-# from source without a package; the pinned PGDG package overwrites those
-# files with the same paths. The database's SQL extension version is raised
-# separately with ALTER EXTENSION vector UPDATE (see ../../README.md).
-FROM ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.5@sha256:a20e21841b21b9c009daf572c844ffedfaef75fce51287bbf080edf171ef0834
-ARG POSTGRES_DEB_VERSION=18.6-1.pgdg12+2
-ARG PGVECTOR_DEB_VERSION=0.8.7-1.pgdg12+1
-ENV PG_VERSION=${POSTGRES_DEB_VERSION}
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        postgresql-18=${POSTGRES_DEB_VERSION} \
-        postgresql-client-18=${POSTGRES_DEB_VERSION} \
-        libpq5=${POSTGRES_DEB_VERSION} \
-        postgresql-18-pgvector=${PGVECTOR_DEB_VERSION} \
-    && rm -rf /var/lib/apt/lists/*
+# Kept as a self-built image in the cluster registry so the tag the Deployment
+# uses stays under our control (never overwrite a tag: nodes cache it with
+# IfNotPresent) and a future patch can be layered here again.
+#
+# Stay on PostgreSQL 18: VectorChord publishes no build for 19. Immich v3.4.2
+# accepts VectorChord >=0.3 <2, pgvector >=0.5 <1 and PostgreSQL >=14.
+# vchord.so is byte-identical to the 18.6 image; the data directory is reused
+# as is (same major, same Debian bookworm glibc 2.36, so no collation change).
+FROM ghcr.io/immich-app/postgres:18-vectorchord1.1.1-pgvector0.8.7@sha256:4925961ecf803aac98291f48ce127bbfd9710fbaaedf8520be8edbc14cdefc1d
+# History: the PG16 database was dumped and restored into 18/f3s on
+# 2026-10-17; its original files remain at the PVC root. The pgvector 0.8.7
+# image (2026-11-09) raised the SQL extension with ALTER EXTENSION vector
+# UPDATE. Never return to a pgvector 0.8.5 image after that: there is no
+# downgrade path, so rollback is a restore of a pre-change dump (see
+# ../../README.md).

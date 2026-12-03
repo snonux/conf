@@ -12,10 +12,13 @@ spec:
     - repoURL: http://forgejo.services.svc.cluster.local/snonux/conf.git
       targetRevision: master
       path: f3s/immich/helm-chart
-    # Deploy Immich Helm chart with custom values
-    - repoURL: https://immich-app.github.io/immich-charts/
-      chart: immich
-      targetRevision: 0.12.0
+    # Deploy Immich Helm chart with custom values. Since 0.13.0 the chart is
+    # published only to OCI (the HTTP repo stops at 0.12.0); same source shape
+    # as kube-prometheus-stack. 0.13 validates values against a strict schema
+    # and uses bjw-s common v5: diff the render before bumping it.
+    - repoURL: oci://ghcr.io/immich-app/immich-charts/immich
+      path: .
+      targetRevision: 0.13.4
       helm:
         releaseName: immich
         values: |
@@ -62,9 +65,8 @@ spec:
             persistence:
               data:
                 enabled: true
+                # 0.13's schema forbids size/storageClass next to existingClaim.
                 type: persistentVolumeClaim
-                size: 1Gi
-                storageClass: ""
                 existingClaim: "immich-valkey-pvc"
           immich:
             persistence:
@@ -92,7 +94,7 @@ spec:
                       # v3.x drops the pgvecto.rs extension; the Postgres bundle
                       # was migrated to VectorChord first (Stage A), so the DB is
                       # 3.x-ready and preloads vchord.so + vectors.so as 3.0.1+ needs.
-                      tag: v3.3.6
+                      tag: v3.4.2
             resources:
               requests:
                 cpu: 500m
@@ -161,7 +163,7 @@ spec:
                       # v3.x drops the pgvecto.rs extension; the Postgres bundle
                       # was migrated to VectorChord first (Stage A), so the DB is
                       # 3.x-ready and preloads vchord.so + vectors.so as 3.0.1+ needs.
-                      tag: v3.3.6
+                      tag: v3.4.2
                     env:
                       MACHINE_LEARNING_MODEL_INTRA_OP_THREADS: "4"
                       MACHINE_LEARNING_MODEL_INTER_OP_THREADS: "1"
@@ -198,8 +200,6 @@ spec:
               cache:
                 enabled: true
                 type: persistentVolumeClaim
-                size: 10Gi
-                storageClass: ""
                 existingClaim: "immich-ml-cache-pvc"
           controllers:
             main:
