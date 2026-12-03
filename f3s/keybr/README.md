@@ -51,7 +51,8 @@ push, then `just sync` (the Deployment is `Recreate`, so the old pod stops
 first). Keep `appVersion` in `Chart.yaml` in step. Previous references:
 
 - `registry.lan.buetow.org:30001/keybr:20260928-05a37bc-1`: same commit
-  without the schema init and tini (DB endpoints 500, slow pod stop).
+  without the schema init and tini (slow pod stop; on a fresh PV its DB
+  endpoints return 500, here the tables already exist).
 - `ryanrhymes/keybr:latest@sha256:e3dc485a623cb04097ed5bf1ea3b7718a8b79459c6b8bcb159abbd70a4362298`:
   the 2023 community image before the self-build (entrypoint `node
   root/index.js`: no demo login, but also no schema init and no tini).

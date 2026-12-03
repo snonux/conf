@@ -42,7 +42,10 @@ rollback is a git change; re-apply the Application only if that file changes
 too. Back to the old `shenxn/protonmail-bridge:3.19.0-1` image:
 
 ```sh
-git revert c23f65e                 # restores the 3.19 image + apt-get libfido2
+# Only the chart: a plain git revert of c23f65e conflicts with later edits
+# of this README and would also delete the build files.
+git checkout c23f65e~1 -- f3s/protonbridge/helm-chart   # 3.19 image + apt-get libfido2
+git commit -m 'protonbridge: back to shenxn 3.19.0-1'
 python3 gonf/etchosts/check-offline.py && git push github HEAD:master
 kubectl -n cicd annotate application protonbridge argocd.argoproj.io/refresh=normal --overwrite
 ```
