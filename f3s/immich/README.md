@@ -108,17 +108,30 @@ kubectl rollout restart deployment/immich-postgres -n services
   (312,648,438 bytes, SHA-256 `735bb828…`). It was taken quiesced on 18.6
   with v3.3.6. `pg_restore --list` reads it, and a full restore into a
   scratch container reproduced every table count.
-- **Rollback:** migrations are forward-only. First hold GitOps: remove
-  `automated` from the live Application (`kubectl -n cicd patch`), and keep
-  it removed until the restore is done. A Git revert alone does not hold
-  it: the server and ML tags live in the Application, which only
-  `kubectl apply` changes, and selfHeal would restart what you stop. Then,
-  in this order: stop server and ML; point the database at
-  `18.6-vchord1.1.1-pgvector0.8.7` with a fresh, empty PGDATA path and
-  start it; restore that dump into it; set the server and ML tags back to
-  v3.3.6 (revert in Git, push, `kubectl apply` the Application); start
-  server and ML; only then turn `automated` back on. Account for
-  writes made since 2026-12-03 20:44 UTC. A PostgreSQL-only rollback to
+- **Rollback:** migrations are forward-only, so a rollback restores that
+  dump into PostgreSQL 18.6 and runs v3.3.6 on it. Applying the Application
+  turns `automated` (selfHeal) back on, because the file in Git carries it,
+  so that apply is the last step:
+  1. Hold GitOps: `kubectl -n cicd patch application immich --type json
+     -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'`. A Git
+     revert alone does not hold it: the server and ML tags live in the
+     Application, which only `kubectl apply` changes.
+  2. Stop server and ML: `kubectl -n services scale deploy immich-server
+     immich-machine-learning --replicas=0`.
+  3. In Git, without applying: the database image back to
+     `18.6-vchord1.1.1-pgvector0.8.7` (`helm-chart/templates/postgres.yaml`),
+     the server and ML tags back to v3.3.6 (`../argocd-apps/services/immich.yaml`);
+     commit and push. The PV `hostPath` is immutable: keep the path and
+     move the current PGDATA contents aside into a dated sibling directory
+     on the NFS server, so the database starts empty.
+  4. Database only: set the live immich-postgres Deployment to the 18.6
+     image (`kubectl set image`, the same value now in Git), let it
+     initialise the empty PGDATA, and restore the dump into it.
+  5. `kubectl apply -f ../argocd-apps/services/immich.yaml`: this turns
+     `automated` back on; selfHeal syncs Git (18.6, v3.3.6) and scales
+     server and ML up again. Verify ping, version and counts.
+
+  Account for writes made since 2026-12-03 20:44 UTC. A PostgreSQL-only rollback to
   18.6 needs no restore, since it is the same major version and the same
   extension versions. Never roll back the shared NFS dataset.
 
