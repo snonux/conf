@@ -14,7 +14,7 @@ available by starting a separate server with `BGTUTOR_MODE=podcast`.
 ## Runtime
 
 - Namespace `services`, Deployment `bgtutor`, Service `bgtutor-service`.
-- Image `registry.lan.buetow.org:30001/bgtutor:0.30.0-runtime20261108-sdk141` (app0.30.0, Go1.27.3, pinned Debian13 distroless CA/runtime).
+- Image `registry.lan.buetow.org:30001/bgtutor:0.30.0-runtime20261203-sdk141` (app0.30.0, Go1.27.4, pinned Debian13 distroless CA/runtime).
 - Secret `bgtutor-secret`, key `BGTUTOR_TOKEN`; retain it when updating.
 - NFS volume `/data/nfs/k3svolumes/bgtutor/data`, mounted at `/data`.
 - Prepared content is in `citizenship-test/`; personal files are
@@ -102,6 +102,15 @@ vocabulary item. It does not record fake mastery or mock scores. The older
 Refresh the connector's discovered tools after updating from podcast mode.
 Keep the existing token; ask the connected AI to start Bulgarian citizenship
 preparation. The server's initialization instructions direct its live teaching.
+
+## Go 1.27.4 rebuild — 2026-12-03 (task ds4)
+
+Image0.30.0-runtime20261203-sdk141 (manifest sha256:553b6470...) rebuilds
+release0.30.0 with MCP SDK1.4.1 on golang:1.27.4-alpine (security release)
+and the refreshed Debian13 distroless nonroot base, both pinned by digest in
+bgtutor-mcp. No code or schema change; the race-test target passed. Rollback
+is 0.30.0-runtime20261108-sdk141 (Go1.27.3). Recovery snapshot:
+zdata/enc/nfsdata@ds4-before-bgtutor-20261203, hold ds4-bgtutor.
 
 ## Runtime refresh acceptance — 2026-11-08 (task944)
 
