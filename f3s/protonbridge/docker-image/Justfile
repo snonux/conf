@@ -1,0 +1,21 @@
+# Proton Bridge image, built from the pinned upstream tag (see Dockerfile).
+# Bump: VERSION + COMMIT (git ls-remote https://github.com/ProtonMail/proton-bridge.git refs/tags/vX.Y.Z)
+# and a new REVISION suffix for a rebuild of the same version; never reuse a
+# tag that is running.
+VERSION := "3.27.2"
+COMMIT := "3e9f85aa3c676a573b64b1d90829970ded26dbfa"
+REVISION := "1"
+TAG := VERSION + "-" + REVISION
+# The registry NodePort refuses the laptop: push through a port-forward
+# (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
+PORT := "35000"
+LOCAL := "localhost:" + PORT + "/protonbridge:" + TAG
+
+build:
+    podman build --format docker --platform linux/amd64 -t {{LOCAL}} \
+        --build-arg BRIDGE_VERSION={{VERSION}} --build-arg BRIDGE_COMMIT={{COMMIT}} .
+
+push:
+    podman push --tls-verify=false {{LOCAL}}
+
+f3s: build push

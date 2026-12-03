@@ -38,7 +38,8 @@ spec:
         # Initializes GPG + pass on first run so Bridge v3 has a working keychain.
         # All state is written to /bridge-data (the PVC) so it persists across restarts.
         # No-op on subsequent starts (idempotency checks on pubring.kbx + password-store).
-        image: shenxn/protonmail-bridge:3.19.0-1
+        # Same self-built image as the main container (gpg + pass).
+        image: registry.lan.buetow.org:30001/protonbridge:3.27.2-1
         command:
         - /bin/sh
         - -c
@@ -89,7 +90,12 @@ spec:
         #   task o74; clients use a kubectl port-forward)
         #   Username: your ProtonMail address
         #   Password: bridge-generated password (from 'info' in the CLI above)
-        image: shenxn/protonmail-bridge:3.19.0-1
+        #
+        # Self-built from the pinned upstream tag (f3s/protonbridge/docker-image):
+        # shenxn/protonmail-bridge stopped publishing at 3.19.0-1. Same install
+        # layout and HOME as the old image, so the vault, the pass keychain and
+        # the self-update dir on the PV carry over unchanged.
+        image: registry.lan.buetow.org:30001/protonbridge:3.27.2-1
         # Memory from the 14-day peak working set (347Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
@@ -105,8 +111,8 @@ spec:
         - |
           export GNUPGHOME=/bridge-data/.gnupg
           export PASSWORD_STORE_DIR=/bridge-data/.password-store
-          apt-get update -qq
-          apt-get install -y -qq --no-install-recommends libfido2-1
+          # libfido2 (needed since Bridge 3.2x) is baked into the image now;
+          # no apt-get at start.
           socat TCP-LISTEN:25,fork TCP:127.0.0.1:1025 &
           socat TCP-LISTEN:143,fork TCP:127.0.0.1:1143 &
           exec protonmail-bridge --cli
@@ -131,7 +137,9 @@ spec:
           mountPath: /root/.config
           subPath: dot-config
         - name: protonbridge-data
-          # Persist Bridge's self-updated binary across pod restarts.
+          # Persist Bridge's self-updated binary and the gluon IMAP cache
+          # across pod restarts. The launcher runs a self-update only when it
+          # is strictly newer than the image's own version.
           mountPath: /root/.local
           subPath: dot-local
         readinessProbe:
