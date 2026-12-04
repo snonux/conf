@@ -52,7 +52,8 @@ func (Web) ACMEInvoke() {
 // DescHTTPD returns the description for the OpenBSD httpd recipe.
 func (Web) DescHTTPD() string { return "Render, validate, and converge frontend httpd" }
 
-// HTTPD renders each host's configuration on the controller. The core File
+// HTTPD renders each host's configuration on the controller and declares its
+// static pages (htdocs, and the Go import pages of govanity.go). The core File
 // validation (WithValidation) checks a private candidate with `httpd -n`
 // before every non-dry-run live reconciliation. A successful-activation
 // fingerprint retries failed restarts even after the file has converged.
@@ -74,6 +75,7 @@ func (Web) HTTPD() {
 			RootOwned,
 			WithValidation("httpd", List("-n", "-f", CandidatePath)))
 		fallbackIndex := htdocs(server)
+		goVanityPages()
 		service := Service("httpd", WithFlags(""), DependsOn(fallbackIndex, config))
 		activateFrontend("httpd", service)
 	})
@@ -313,8 +315,11 @@ type httpdTemplateData struct {
 	Gemtexter   []httpdGemtexterEntry
 	Redirects   []httpdRedirectEntry
 	DtailHosts  []string
-	RootHosts   []httpdRootEntry
-	F3SBlocks   []string
+	// GoVanityHosts are git.buetow.org and its prefixed names, which serve
+	// the Go import pages (govanity.go).
+	GoVanityHosts []string
+	RootHosts     []httpdRootEntry
+	F3SBlocks     []string
 }
 
 // httpdGogiosWG0Entry is the wg0-only server that publishes the Gogios
@@ -368,11 +373,12 @@ func httpdTemplateDataFor(data webConfigData) httpdTemplateData {
 			IPv4: data.WireGuard.IPv4, IPv6: data.WireGuard.IPv6,
 			Port: gogiosWG0Port, Root: httpdRoot(gogiosReportDir),
 		},
-		Gemtexter:  httpdGemtexterEntries(data.Prefixes),
-		Redirects:  httpdRedirectEntries(data.Prefixes),
-		DtailHosts: prefixed(data.Prefixes, "dtail.dev"),
-		RootHosts:  httpdRootEntries(data.Prefixes),
-		F3SBlocks:  httpdF3SBlocks(data),
+		Gemtexter:     httpdGemtexterEntries(data.Prefixes),
+		Redirects:     httpdRedirectEntries(data.Prefixes),
+		DtailHosts:    prefixed(data.Prefixes, "dtail.dev"),
+		GoVanityHosts: prefixed(data.Prefixes, goVanityHost),
+		RootHosts:     httpdRootEntries(data.Prefixes),
+		F3SBlocks:     httpdF3SBlocks(data),
 	}
 }
 

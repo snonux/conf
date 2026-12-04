@@ -138,6 +138,21 @@ server "{{.PaulBuetowOrg}}" {
   }
 }
 {{end -}}
+{{range .GoVanityHosts}}server "{{.}}" {
+  listen on 127.0.0.1 port 8080
+  listen on ::1 port 8080
+  log style forwarded
+  # Go vanity import paths (govanity.go): /<name>/<any/sub/path> serves
+  # <name>/index.html with the go-import meta tag; unknown names are 404.
+  location "/" {
+    block return 302 "https://github.com/snonux"
+  }
+  location match "^/([%w%._-]+)" {
+    request rewrite "/%1/index.html"
+    root "/htdocs/git.buetow.org"
+  }
+}
+{{end -}}
 {{range .RootHosts}}server "{{.Name}}" {
   listen on 127.0.0.1 port 8080
   listen on ::1 port 8080
