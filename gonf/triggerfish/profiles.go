@@ -198,8 +198,27 @@ pass in quick on $lab_if inet6 proto icmp6 from fd02:ca0b:f1cb:20::/64 to fd02:c
 // it is unreachable, so all IPv6 permits live inside the block. The header
 // names the profile without claiming it is inactive: the same bytes are the
 // staged candidate and, once a trial is confirmed, the live /etc/pf.conf.
+// The parts keep the file order every accepted profile was reviewed in:
+// header with translation and default block, IPv6, anti-spoofing, the
+// lab-final aux forward and camera deny, the shared permits, the per-stage
+// permits.
 func profilePFWithIPv6(s routerStage, data RouterProfiles, ipv6 string) string {
-	rules := fmt.Sprintf(`# gonf router profile %s, applied only by router-rollback. No blanket pass; wg0/wg1 are not configured here.
+	rules := pfHeader(s) + ipv6 + pfAntiSpoofing(s)
+	// The aux forward (lab-final only) precedes the camera deny (aux.go).
+	rules += auxRules(s, data)
+	if cameraZoneStage(s.name) {
+		rules += cameraZoneRules()
+	}
+	return rules + oldManagementRules(s) + pfSharedPermits() +
+		wg2WebRules(s) + shellyControllerRules() + pfStagePermits(s, data)
+}
+
+// pfHeader renders the macros, tables, IPv4 translation and the default
+// block. The IPv4 match rules stay ahead of every quick rule (a quick rule
+// ends evaluation, so a later match would never translate). lab-final adds
+// the wg2 web egress translation (wg2web.go) right after the lab/Wi-Fi one.
+func pfHeader(s routerStage) string {
+	return fmt.Sprintf(`# gonf router profile %s, applied only by router-rollback. No blanket pass; wg0/wg1 are not configured here.
 lab_if = "%s"
 wifi_if = "%s"
 cam_if = "%s"
@@ -215,10 +234,15 @@ table <recorders> persist
 # Empty and no permit/NAT rule: firmware updates remain closed.
 table <camera_updates> persist
 match out on igc0 inet from { 10.20.0.0/24, 10.30.0.0/24 } to ! <nonpublic> nat-to 192.168.1.2
-block return log all
-`, s.name, s.lab, s.wifi, s.camera) + ipv6
-	// Each zone can arrive only on its current physical interface. In shared
-	// stages this is source filtering, not isolation from same-wire attackers.
+%sblock return log all
+`, s.name, s.lab, s.wifi, s.camera, wg2WebNAT(s))
+}
+
+// pfAntiSpoofing lets each zone arrive only on its current physical
+// interface. In shared stages this is source filtering, not isolation from
+// same-wire attackers.
+func pfAntiSpoofing(s routerStage) string {
+	rules := ""
 	for _, zone := range []struct{ iface, prefix string }{
 		{s.lab, "10.20.0.0/24"}, {s.wifi, "10.30.0.0/24"}, {s.camera, "10.40.0.0/24"},
 		{"igc1", "10.98.0.0/24"}, {"wg2", "10.99.0.0/24"},
@@ -228,12 +252,14 @@ block return log all
 		}
 		rules += fmt.Sprintf("block drop in quick on ! %s inet from %s to any\n", zone.iface, zone.prefix)
 	}
-	// The aux forward (lab-final only) precedes the camera deny (aux.go).
-	rules += auxRules(s, data)
-	if cameraZoneStage(s.name) {
-		rules += cameraZoneRules()
-	}
-	rules += oldManagementRules(s) + `pass in on { igc0 $wifi_if } inet proto udp to { 192.168.1.2, 10.30.0.1 } port 51822 keep state
+	return rules
+}
+
+// pfSharedPermits is the permit block every profile shares: the wg2
+// endpoint, router-originated traffic, the tagged transit egress, the zones'
+// internet, router services and the wg2 laptop's lab permits.
+func pfSharedPermits() string {
+	return `pass in on { igc0 $wifi_if } inet proto udp to { 192.168.1.2, 10.30.0.1 } port 51822 keep state
 # Router-originated public IPv4 services, including DNS and clock sync.
 pass out on igc0 inet from 192.168.1.2 to ! <nonpublic> keep state
 # A forwarded packet is filtered again on egress. Only ingress-authorized
@@ -260,7 +286,14 @@ pass in on wg2 inet proto tcp from 10.99.0.2 to <lab> port 2222 tag gonf_transit
 pass in on wg2 inet proto tcp from 10.99.0.3 to <lab> port 443 tag gonf_transit keep state
 pass in on wg2 inet proto tcp from 10.99.0.2 to 10.99.0.1 port 22 keep state
 pass in on wg2 inet proto icmp from 10.99.0.2 to { 10.99.0.1, 10.20.0.0/24 } tag gonf_transit keep state
-` + shellyControllerRules()
+`
+}
+
+// pfStagePermits renders the permits that depend on the stage: the old
+// recovery subnet, lab-igc1's recovery receipt, DHCP on the served ports and
+// reviewed migration flows.
+func pfStagePermits(s routerStage, data RouterProfiles) string {
+	rules := ""
 	if s.recovery {
 		rules += "pass in on wg2 inet proto tcp from 10.99.0.2 to 10.98.0.0/24 port { 22, 443 } tag gonf_transit keep state\n"
 		rules += "pass in on wg2 inet proto icmp from 10.99.0.2 to 10.98.0.0/24 tag gonf_transit keep state\n"
