@@ -1061,9 +1061,19 @@ its own. The fixture suite ran on the router (disposable root, mocked mutations)
 with the render with and without the secret; the unmodified secret render of
 `lab-final` passes the new `validate`, and its files equal the live ones.
 
-## 4t4: wg2 laptop to the frontends' web ports through home (2026-12-04)
+## 4t4: wg2 laptop to the frontends' web ports through home (2026-12-04, reverted)
 
-`lab-final` (only; `wg2web.go`) lets the wg2 laptop reach the two public
+**Reverted the same day (user decision).** wg2's endpoint `192.168.1.2` is
+reachable only at home, and at home the laptop's Wi-Fi traffic already
+leaves from the home address the Gogios page admits, so the wg2 path added
+nothing. Away from home (no wg2 handshake, wg0 down) it dropped TCP 80/443
+to the frontends. Gogios access stays: home over Wi-Fi, away over wg0. The
+two rules and `wg2web.go` are gone; every profile renders byte-identical to
+the render before 20a4cbd (sha256 of all files compared). The behaviour-neutral split of
+`profilePFWithIPv6` stays. The revert trial is recorded below. What follows
+is the original record.
+
+`lab-final` (only; `wg2web.go`) let the wg2 laptop reach the two public
 frontends on TCP 80 and 443, so the requests arrive from the home's public
 IPv4 (the Gogios page admits wg0 and that address, task or4):
 

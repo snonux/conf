@@ -210,13 +210,12 @@ func profilePFWithIPv6(s routerStage, data RouterProfiles, ipv6 string) string {
 		rules += cameraZoneRules()
 	}
 	return rules + oldManagementRules(s) + pfSharedPermits() +
-		wg2WebRules(s) + shellyControllerRules() + pfStagePermits(s, data)
+		shellyControllerRules() + pfStagePermits(s, data)
 }
 
 // pfHeader renders the macros, tables, IPv4 translation and the default
 // block. The IPv4 match rules stay ahead of every quick rule (a quick rule
-// ends evaluation, so a later match would never translate). lab-final adds
-// the wg2 web egress translation (wg2web.go) right after the lab/Wi-Fi one.
+// ends evaluation, so a later match would never translate).
 func pfHeader(s routerStage) string {
 	return fmt.Sprintf(`# gonf router profile %s, applied only by router-rollback. No blanket pass; wg0/wg1 are not configured here.
 lab_if = "%s"
@@ -234,8 +233,8 @@ table <recorders> persist
 # Empty and no permit/NAT rule: firmware updates remain closed.
 table <camera_updates> persist
 match out on igc0 inet from { 10.20.0.0/24, 10.30.0.0/24 } to ! <nonpublic> nat-to 192.168.1.2
-%sblock return log all
-`, s.name, s.lab, s.wifi, s.camera, wg2WebNAT(s))
+block return log all
+`, s.name, s.lab, s.wifi, s.camera)
 }
 
 // pfAntiSpoofing lets each zone arrive only on its current physical

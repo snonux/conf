@@ -168,8 +168,6 @@ through its 10.20.0.1 default (retire-recovery).
 %s with the JetKVM MAC reservations.
 l24: every PF pass rule keeps if-bound states (global policy still floating),
 so a device on %s cannot match states of other ports.
-4t4: the wg2 laptop reaches the public frontends on TCP 80/443 only, through
-the igc0 NAT (IPv4; wg2 has no IPv6).
 Confirmation needs a fresh new receipt from a lab host and the VPN receipt. A timed or boot restore returns the snapshot: the running profile before the
 trial (lab-igc1 with recovery the first time, floating lab-final for l24). Activate only through router-rollback.
 `, s.name, s.lab, s.wifi, s.camera, "DHCP: "+dhcpState(s), s.camera)
