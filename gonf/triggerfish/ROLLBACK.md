@@ -1029,3 +1029,34 @@ uplink and camera aliases (no client on igc0 besides the CPE, igc3 has no
 carrier). No reboot test: the boot-time change is three standard
 `inet alias A 255.255.255.255` lines, which netstart applies after each
 gateway line. Receipts: `~/.local/state/conf/ss4-20261203/`.
+
+## us4: tighter aux checks (2026-12-04)
+
+`validate` now refuses aux shapes that `aux.go` never renders but the ss4
+checks admitted:
+
+- `validate_host_aliases`: no `/32` host alias on the lab port (the lab has
+  no local aux address; lab hosts reach the target directly), and none on an
+  address of pf.conf's `<outdoor>` table (`outdoor_aliases`), which is a
+  camera's.
+- `aux_one_target` (in `validate_camera`, over pfctl's expansion): every
+  `rdr-to` names one single address, a lab host (`10.20.0.2`–`.254`). The
+  only `rdr-to` rules of the profiles are the aux forward's, and every
+  segment's local address forwards to the same target. `aux()` checks each
+  camera rule on its own; this ties them to the other segments' rules and
+  checks those rules' target too. A pool, list or table refuses.
+
+Fixtures (`checks/rollback.ksh`, example addresses and ports only): the aux
+cases now start from a lab-final without the rendered forward (`aux_strip`),
+so the suite also runs on a render with the gonf secret; the accepted shape
+gained the routed Wi-Fi rule. New refusals, through `validate` alone: two
+segments forwarding to different lab hosts, a camera rule with another
+target than the rest, a target outside the lab on igc0, a `/32` on the lab
+port, and an `<outdoor>` address as an alias with and without a camera
+forward to it. The HEAD helper accepted all six.
+
+The helper reaches the router with the next guarded trial's
+`triggerfish_rollback_setup` (Operational); this change was not deployed on
+its own. The fixture suite ran on the router (disposable root, mocked mutations)
+with the render with and without the secret; the unmodified secret render of
+`lab-final` passes the new `validate`, and its files equal the live ones.

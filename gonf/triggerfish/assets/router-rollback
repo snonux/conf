@@ -146,6 +146,7 @@ net.inet6.ip6.forwarding=$forward6" ]] || fail 'unexpected sysctl fragment'
   ! grep -q '10[.]98[.]' "$d"/hostname.igc[0-3] "$d/pf.conf" "$d/dhcpd.conf" || fail 'final profile keeps a recovery leftover'
  fi
  validate_hostnames "$d"
+ validate_host_aliases "$d" "$p"
  validate_prefixes "$d" "$p"
  case $p in
  wifi-ipv6-nat66|camera-igc3) grep -qx 'dhcpd_interfaces=igc2' "$d/services.conf" || fail 'wrong Wi-Fi DHCP binding';;
@@ -220,7 +221,8 @@ dhcpd_listening() {
 # hostname.if(5) inputs: the renderer vocabulary only, one lab ULA with its
 # IPv6 policy beside it, each zone gateway exactly once across the ports, and
 # /32 host aliases (lab-final's aux forward, ss4) only inside a /24 of their
-# own port.
+# own port (validate_host_aliases also keeps them off the lab port and the
+# <outdoor> camera addresses).
 validate_hostnames() {
  typeset d=$1 f
  # Restrict hostname inputs to the renderer vocabulary: no !commands, DHCP,
@@ -266,6 +268,37 @@ host_aliases_inside() {
     if (!((o[1] "." o[2] "." o[3]) in net) || o[4] < 1 || o[4] > 254 || h in own) exit 1
    }
   }' "$1"
+}
+
+# us4: the /32 host aliases (ss4) sit only where aux.go may render them:
+# never on the lab port (the lab has no local aux address: lab hosts reach
+# the target directly) and never on a static <outdoor> camera address of
+# pf.conf's table, which is a camera's. host_aliases_inside already keeps
+# each alias inside its own port's /24 and off that port's /24 addresses.
+validate_host_aliases() {
+ typeset d=$1 w lab wifi camera
+ w=$(wiring "$2") || fail 'profile has no reviewed port wiring'
+ read -r lab wifi camera <<END
+$w
+END
+ ! grep -q ' 255[.]255[.]255[.]255$' "$d/hostname.$lab" || fail 'host alias on the lab port'
+ outdoor_aliases "$d/pf.conf" "$d"/hostname.igc[0-3] || fail 'host alias on an outdoor camera address'
+}
+# Exit 1 when a /32 host alias of the hostname files ($2...) lies inside an
+# entry (address or prefix) of the <outdoor> table in pf.conf ($1).
+outdoor_aliases() {
+ awk "$CAMERA_AWK"'
+  FNR == NR {
+   if ($1 == "table" && $2 == "<outdoor>") {
+    t = $0; gsub(/[{},]/, " ", t); n = split(t, f, " ")
+    for (i = 3; i <= n; i++) if (ipv4(f[i])) { span(f[i]); olo[++k] = lo; ohi[k] = hi }
+   }
+   next
+  }
+  $1 == "inet" && $NF == "255.255.255.255" {
+   span($3); for (i = 1; i <= k; i++) if (lo >= olo[i] && lo <= ohi[i]) bad = 1
+  }
+  END {exit bad}' "$@"
 }
 
 # Each zone gateway sits on exactly the port of the profile's wiring, and the
@@ -359,6 +392,7 @@ validate_camera() {
  if ifbound_profile "$p"; then
   if_bound_states "$x" || fail 'every stateful pass of this profile must keep if-bound states'
  fi
+ aux_one_target "$x" || fail 'aux forward needs one rdr-to target, a lab host'
  rm -f "$x"
 }
 # Shared awk functions of the camera checks over pfctl's expansion (l24).
@@ -428,8 +462,9 @@ function zone(r, port,  t, n, f, i, neg, name, x) {
 # ss4: the one reviewed permit into the camera port, the lab-final aux forward
 # (aux.go): inbound, logged, quick, TCP or UDP from the whole zone to a /32
 # host alias of the port (hosts, from hostname.PORT), one port, an if-bound
-# state, the transit tag and rdr-to one lab host (10.20.0.2-254). Replies
-# leave through that state; the quick denies still stop everything else.
+# state, the transit tag and rdr-to one lab host (10.20.0.2-254), the same
+# one as every other rdr-to rule (aux_one_target, us4). Replies leave
+# through that state; the quick denies still stop everything else.
 function aux(r, port,  f, n, t) {
  if (r !~ /^pass in log quick on [a-z]+[0-9]+ inet proto (tcp|udp) from 10[.]40[.]0[.]0[/]24 to [0-9.]+ port = [0-9]+ (flags S[/]SA )?keep state [(]if-bound[)] tag gonf_transit rdr-to 10[.]20[.]0[.][0-9]+$/) return 0
  n = split(r, f, " ")
@@ -438,6 +473,24 @@ function aux(r, port,  f, n, t) {
  return t[4] >= 2 && t[4] <= 254
 }
 '
+# us4: one shared target. The only rdr-to rules of the profiles are the aux
+# forward's (aux.go: every segment's local address forwards to the same lab
+# host), so every rdr-to of the expansion, on any port and in any rule, names
+# one single address, a lab host (10.20.0.2-254). aux() checks only the
+# camera port's rules, each on its own; this ties them to the other
+# segments' rules and checks the target of those too. A pool, list or
+# table as the rdr-to address refuses.
+aux_one_target() {
+ awk "$CAMERA_AWK"'
+  {
+   n = split(unquote($0), f, " ")
+   for (i = 1; i < n; i++) if (f[i] == "rdr-to") {
+    if (f[i + 1] !~ /^10[.]20[.]0[.][0-9]+$/ || (t != "" && f[i + 1] != t)) bad = 1
+    t = f[i + 1]; split(t, o, "."); if (o[4] < 2 || o[4] > 254) bad = 1
+   }
+  }
+  END {exit bad}' "$1"
+}
 # ss4: the aux forward's camera permit in the file text (auxRules in aux.go):
 # inbound, logged, quick, TCP or UDP from the whole zone to one address, one
 # port or a list, rdr-to one address, the transit tag and an if-bound state.

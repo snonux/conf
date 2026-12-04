@@ -1414,7 +1414,22 @@ rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
 # and quick, logged, if-bound rdr-to permits to one lab host. On the camera
 # port only that exact shape is admitted, from the whole zone to a host
 # alias of the port, before the deny. Example addresses and ports only.
+# us4: the forward has one shared target, so the examples start from a
+# lab-final without the rendered forward (the profile directory may be a
+# render with the gonf secret; the unmodified render was validated above):
+# aux_strip drops its /32 host aliases and its PF block, which auxRules
+# writes between its "# Aux forward" comment and the camera deny.
+aux_strip() {
+ typeset f
+ for f in "$fin"/hostname.igc[0-3]; do
+  sed '/ 255[.]255[.]255[.]255$/d' "$f" > "$f.next"; mv "$f.next" "$f"
+ done
+ awk '/^# Aux forward/ {skip = 1} /^# g24 camera zone on/ {skip = 0} !skip' "$fin/pf.conf" > "$fin/pf.conf.next"
+ mv "$fin/pf.conf.next" "$fin/pf.conf"
+ ! grep -q 'rdr-to' "$fin/pf.conf"
+}
 aux_hosts() {
+ aux_strip
  print 'inet alias 192.168.1.9 255.255.255.255' >> "$fin/hostname.igc0"
  print 'inet alias 10.30.0.9 255.255.255.255' >> "$fin/hostname.igc2"
  print 'inet alias 10.40.0.9 255.255.255.255' >> "$fin/hostname.igc3"
@@ -1429,6 +1444,7 @@ aux_forward() {
  aux_hosts
  aux_pf 'pass in log quick on igc0 inet proto tcp from 192.168.1.0/24 to 192.168.1.9 port { 2001 2002 } rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
  aux_pf 'pass in log quick on $wifi_if inet proto udp from <wifi> to 10.30.0.9 port 2003 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+ aux_pf 'pass in log quick on $wifi_if inet proto tcp from <wifi> to 10.20.0.9 port { 2001 2002 } tag gonf_transit keep state (if-bound)'
  aux_pf 'pass in log quick on wg2 inet proto udp from 10.99.0.2 to 10.20.0.9 port 2003 tag gonf_transit keep state (if-bound)'
  aux_pf "$aux_cam"
  aux_pf 'pass in log quick on $cam_if inet proto udp from 10.40.0.0/24 to 10.40.0.9 port 2003 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
@@ -1465,6 +1481,39 @@ done
 aux_hosts
 aux_pf 'pass in log quick on $wifi_if inet proto tcp from <wifi> to 10.40.0.9 port 2001 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
 j24_refuses 'camera zone must stay default-deny'
+# us4: shapes the renderer never writes (aux.go), refused by validate alone
+# (no trial state), each with its own reason.
+aux_refuses() {
+ expect_fail validate "$fin" lab-final
+ grep -qF -- "$1" "$fixture/failure.log" || { print -u2 -- "wrong refusal: $1"; cat "$fixture/failure.log" >&2; exit 1; }
+ rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
+}
+# One shared target: two segments forwarding to different lab hosts, a
+# camera rule naming another lab host than the rest, and a target outside
+# the lab on a port the camera checks do not read.
+aux_hosts
+aux_pf 'pass in log quick on igc0 inet proto tcp from 192.168.1.0/24 to 192.168.1.9 port 2001 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+aux_pf 'pass in log quick on $wifi_if inet proto tcp from <wifi> to 10.30.0.9 port 2001 rdr-to 10.20.0.10 tag gonf_transit keep state (if-bound)'
+aux_refuses 'aux forward needs one rdr-to target, a lab host'
+aux_forward
+aux_pf 'pass in log quick on $cam_if inet proto udp from 10.40.0.0/24 to 10.40.0.9 port 2004 rdr-to 10.20.0.10 tag gonf_transit keep state (if-bound)'
+aux_refuses 'aux forward needs one rdr-to target, a lab host'
+aux_hosts
+aux_pf 'pass in log quick on igc0 inet proto tcp from 192.168.1.0/24 to 192.168.1.9 port 2001 rdr-to 10.30.0.5 tag gonf_transit keep state (if-bound)'
+aux_refuses 'aux forward needs one rdr-to target, a lab host'
+# No /32 host alias on the lab port: the lab has no local aux address.
+aux_forward
+print 'inet alias 10.20.0.8 255.255.255.255' >> "$fin/hostname.igc1"
+aux_refuses 'host alias on the lab port'
+# No /32 host alias on a static <outdoor> camera address (camera.go), with
+# or without a camera forward to it.
+aux_forward
+print 'inet alias 10.40.0.11 255.255.255.255' >> "$fin/hostname.igc3"
+aux_refuses 'host alias on an outdoor camera address'
+aux_hosts
+print 'inet alias 10.40.0.12 255.255.255.255' >> "$fin/hostname.igc3"
+aux_pf 'pass in log quick on $cam_if inet proto tcp from 10.40.0.0/24 to 10.40.0.12 port 2001 rdr-to 10.20.0.9 tag gonf_transit keep state (if-bound)'
+aux_refuses 'host alias on an outdoor camera address'
 # The older profiles keep their accepted floating states.
 if grep -q 'if-bound' "$base/router-profiles/lab-igc1/pf.conf" "$base/router-profiles/camera-igc3/pf.conf"; then exit 1; fi
 print 'inet alias 10.98.0.1 255.255.255.0' >> "$fin/hostname.igc1"
