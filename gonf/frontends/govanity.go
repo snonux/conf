@@ -4,13 +4,15 @@ import (
 	. "github.com/snonux/gonf/api"
 )
 
-// goVanityHost serves the host-neutral Go import paths git.buetow.org/<name>,
-// so a module path no longer names the forge that happens to host it.
+// goVanityHost serves forge-neutral project URLs: Go import paths
+// git.buetow.org/<name>, and browser and git clone links that redirect to the
+// forge with their sub-path kept, so neither module paths nor blog links name
+// the forge that happens to host a repository.
 const goVanityHost = "git.buetow.org"
 
 // goVanityCGI answers every git.buetow.org/<name>[/...] request (see the
 // script's header): the go-import page for ?go-get=1, else a 302 to
-// github.com/snonux/<name>. It is dynamic on purpose, so a new project needs
+// github.com/snonux/<name>[/<rest>][?<query>]. It is dynamic on purpose, so a new project needs
 // no change here. A plain httpd redirect cannot do the go-get half: the go
 // command needs a 200 page whose go-import prefix matches the requested
 // path, and httpd can neither branch on the query string nor template a body.
