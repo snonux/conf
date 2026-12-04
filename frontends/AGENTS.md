@@ -111,6 +111,11 @@ plain line too (`rcConfLocalLine`).
 ./gonf.sh cluster frontends frontends_httpd frontends_relayd
 ```
 
+Certificates are requested only by the Operational `frontends_acme_invoke`
+(and the daily cron). A full run walks about 70 certificates and can outlast
+gonf's default 5-minute command timeout, so pass a longer one before the
+subcommand: `./gonf.sh -cmd-timeout 30m cluster frontends frontends_acme_invoke`.
+
 Plans are rendered per host, pushed to both in parallel, validate
 `/etc/httpd.conf` and `/etc/relayd.conf` before a live write, and restart
 only after a changed, validated config.

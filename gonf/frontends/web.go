@@ -41,6 +41,10 @@ func (Web) OptsACMEInvoke() TaskOptions { return TaskOptions{Operational()} }
 // ACMEInvoke runs the already-installed renewal script on explicit request,
 // matching Rex's separate acme_invoke task. It is not part of the aggregate
 // setup path, so adding configuration never unexpectedly contacts an ACME CA.
+// A full run walks about 70 certificates and can outlast gonf's default
+// 5-minute command timeout (task ht4), so run it with a longer global one:
+// ./gonf.sh -cmd-timeout 30m cluster frontends frontends_acme_invoke
+// (the flag goes before the subcommand). The daily cron run has no limit.
 func (Web) ACMEInvoke() {
 	Sh("/usr/local/bin/acme.sh")
 }
