@@ -2,4 +2,4 @@ apiVersion: v2
 name: anki-sync-server
 description: A Helm chart for deploying the Anki Sync Server.
 version: 0.1.1
-appVersion: "26.09.4"
+appVersion: "26.09.4-runtime20261203"
