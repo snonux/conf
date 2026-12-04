@@ -14,10 +14,10 @@ and labels as before; latest was not touched.
 The Go suite passed except `internal/mediatype` TestMIMETypeForExt (mkv,
 webm), which fails identically on Go 1.26.10 and 1.27.3: a stale test at
 021e6fe, not a toolchain regression. It pinned the author host's
-shared-mime-info answers; the runtime image has no OS MIME database, so only
-Go's built-in table answers (jpg, png, gif, webp, avif, svg with the same
-values) and every video and audio extension comes from the code's fallback
-table. Fixed in player 5977f16e and 2516b8a2 (task 1t4): the system lookup
+shared-mime-info answers; the runtime image has no OS MIME database, so
+Go's built-in table answers the common types (mp4, webm, mp3, flac, wav, m4a,
+ogg, opus and the images, with the same values) and the code's fallback table
+serves the rest (mpg/mpeg, mkv, avi, mov, wmv, asf, flv, aac, m4b, wma). Fixed in player 5977f16e and 2516b8a2 (task 1t4): the system lookup
 is now an injectable variable and the tests stub it, once empty (every case
 must hit the fallback) and once with a sentinel (the system answer wins);
 behaviour is unchanged, so no rebuild. A disposable nonroot instance on a
