@@ -11,6 +11,13 @@ supported `kube-cloud-controller-manager-arg` selects this separate config.
 K3s continues to own and reconcile the ServiceLB DaemonSet; do not edit that
 DaemonSet or the generated `server/etc/cloud-config.yaml` manually.
 
+Rechecked on k3s 1.37.3 (task es4, 2026-12-04): the generated defaults are
+unchanged and the bundle itself now ships klipper-lb v0.4.18, CoreDNS 1.15.0
+and metrics-server v0.9.1, the versions the three overrides pin. The bundled
+`coredns.yaml` and `metrics-server-deployment.yaml` differ from 1.37.2 only in
+their image, so the managed copies below need no change; the skip markers
+held (no bundled apply, no ApplyManifestFailed after the restarts).
+
 Recheck these defaults and the bundled image on future k3s upgrades. Remove
 or update the override deliberately when the bundle supplies a newer release.
 Rollback both managed files through gonf and restart nodes serially to use

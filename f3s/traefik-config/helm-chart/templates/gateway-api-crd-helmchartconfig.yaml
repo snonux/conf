@@ -1,0 +1,22 @@
+# Workaround (task es4, k3s v1.37.3+k3s1) for the bundled gateway-api-crd
+# HelmChart, which sets takeOwnership and forceConflicts. takeOwnership makes
+# helm-controller run client-side apply (SERVER_SIDE=false); klipper-helm
+# v0.14.0's get_ssa_args fails to drop --force-conflicts in that case, and
+# Helm 4.3.1 rejects the pair ("forceConflicts enabled when serverSideApply
+# disabled"), so every upgrade fails and the CRDs stay on the old version.
+# Upstream: k3s-io/helm-controller#367, fix k3s-io/klipper-helm#151.
+#
+# forceConflicts=false only matters for server-side apply, which this chart
+# never uses. failurePolicy must be explicit: the HelmChartConfig CRD defaults
+# it to "reinstall", which would override the HelmChart's "retry", and a
+# reinstall of a CRD chart deletes the CRDs (and every Gateway API object).
+#
+# Remove this file once a k3s release ships the fixed klipper-helm.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: gateway-api-crd
+  namespace: kube-system
+spec:
+  failurePolicy: retry
+  forceConflicts: false
