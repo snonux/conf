@@ -376,9 +376,12 @@ class LocalChecksTest(StatusTest):
     def test_reader_fails_without_a_recent_self_test(self):
         (self.spool / "selftest.json").unlink()
         self.assertFalse(self.local_status()["health"]["aux_reader"])
-        self.event("selftest", age=3601, selftest=True)
+        # A minute either side of selftest_max_age (3600 s): the reader runs
+        # after the event is written, so an age of 3599 s could pass the limit
+        # on a loaded machine and flake (task 9t4).
+        self.event("selftest", age=3660, selftest=True)
         self.assertFalse(self.local_status()["health"]["aux_reader"])
-        self.event("selftest", age=3599, selftest=True)
+        self.event("selftest", age=3540, selftest=True)
         self.assertTrue(self.local_status()["health"]["aux_reader"])
 
     def test_events_raise_alerts_newest_first(self):
