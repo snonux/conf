@@ -2,7 +2,8 @@
 """Offline tests for gonf/rocky/assets/pi-status, the Pi status file writer.
 
 Run: python3 frontends/scripts/tests/test_pi_status.py
-dig and chronyc are replaced by stubs; no host or network is used.
+dig is replaced by a stub and chronyd by a stand-in on a loopback UDP port;
+no other host or network is used.
 """
 import http.server
 import json
@@ -12,6 +13,8 @@ import stat
 import subprocess
 import sys
 import shutil
+import socket
+import struct
 import tempfile
 import threading
 import time
@@ -31,16 +34,83 @@ hang) exec sleep 30 ;;
 *) echo ';; connection timed out'; exit 9 ;;
 esac
 """
+# The writer must not run chronyc (8t4): this one logs the call and fails.
 CHRONYC = """#!/bin/sh
-case $CLOCK in
-ok) echo 'Leap status     : Normal' ;;
-unsynced) echo 'Leap status     : Not synchronised' ;;
-*) echo '506 Cannot talk to daemon'; exit 1 ;;
-esac
+echo "chronyc $*" >> "$STUB_LOG"
+exit 1
 """
+
+# Leap status per mode of the chronyd stand-in; other modes answer wrongly.
+LEAP = {"ok": 0, "insert": 1, "delete": 2, "unsynced": 3}
+TRACKING_LENGTH = 104  # chronyd's tracking reply, and so the request too
+
+
+class Chronyd:
+    """A stand-in for chronyd's command port. It answers a valid tracking
+    request (protocol 6) by mode, ignores anything else as chronyd does,
+    and keeps the requests it got."""
+
+    def __init__(self):
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(("127.0.0.1", 0))
+        self.port = self.sock.getsockname()[1]
+        self.mode, self.requests = "ok", []
+        threading.Thread(target=self.serve, daemon=True).start()
+
+    def serve(self):
+        while True:
+            try:
+                request, peer = self.sock.recvfrom(1024)
+            except OSError:
+                return
+            self.requests.append(request)
+            reply = self.reply(request)
+            if reply is not None:
+                self.sock.sendto(reply, peer)
+
+    def reply(self, request):
+        if len(request) != TRACKING_LENGTH or any(request[20:]):
+            return None
+        version, kind, command, attempt, sequence, pad1, pad2 = struct.unpack_from(
+            "!BBxxHHIII", request)
+        if (version, kind, command, attempt, pad1, pad2) != (6, 1, 33, 0, 0, 0) \
+                or self.mode == "silent":
+            return None
+        status = 1 if self.mode == "error" else 0
+        if self.mode == "foreign":
+            sequence ^= 1
+        # The 28-byte reply header: tracking reply, status, the request's sequence.
+        header = struct.pack("!BBxxHHH6xI8x", 6, 2, 33, 5, status, sequence)
+        # Reference id, address, stratum 3, leap status, then the rest zero.
+        body = struct.pack("!I20xHH", 0x0A000001, 3, LEAP.get(self.mode, 0))
+        reply = header + body + bytes(TRACKING_LENGTH - len(header) - len(body))
+        return reply[:60] if self.mode == "short" else reply
+
+    def close(self):
+        self.sock.close()
+
+
+def closed_port():
+    """Returns a loopback UDP port that nothing listens on."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
 
 
 class StatusTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.chronyd = Chronyd()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.chronyd.close()
+
+    def chronyd_port(self, clock):
+        """Sets the stand-in's mode; "down" means nothing answers on the port."""
+        self.chronyd.mode = clock
+        return closed_port() if clock == "down" else self.chronyd.port
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -54,12 +124,13 @@ class StatusTest(unittest.TestCase):
             path.chmod(0o755)
 
     def run_writer(self, udp="ok", tcp="ok", clock="ok", host="pi2"):
-        env = dict(os.environ, DIG_UDP=udp, DIG_TCP=tcp, CLOCK=clock,
+        env = dict(os.environ, DIG_UDP=udp, DIG_TCP=tcp,
                    STUB_LOG=str(self.dir / "log"),
                    PATH=f"{self.dir}:{os.environ['PATH']}")
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--out", str(self.file),
-             "--host", host, "--server", "192.0.2.10", "--timeout", "1"],
+             "--host", host, "--server", "192.0.2.10", "--timeout", "1",
+             "--chronyd-port", str(self.chronyd_port(clock))],
             env=env, capture_output=True, text=True, timeout=20)
 
     def status(self):
@@ -90,7 +161,7 @@ class StatusTest(unittest.TestCase):
     def test_queries_the_given_server_over_both_protocols(self):
         self.run_writer()
         calls = (self.dir / "log").read_text().splitlines()
-        self.assertEqual(len(calls), 2)
+        self.assertEqual(len(calls), 2)  # dig twice, and no chronyc
         self.assertTrue(all("@192.0.2.10" in call for call in calls), calls)
         self.assertEqual(sum("+tcp" in call.split() for call in calls), 1)
         self.assertEqual(sum("+notcp" in call.split() for call in calls), 1)
@@ -104,8 +175,21 @@ class StatusTest(unittest.TestCase):
                     self.assertEqual(self.status()["health"],
                                      {"dns_udp": udp == "ok", "dns_tcp": tcp == "ok"})
 
+    def test_asks_chronyd_once_for_tracking(self):
+        self.chronyd.requests.clear()
+        self.assertEqual(self.run_writer().returncode, 0)
+        self.assertEqual(len(self.chronyd.requests), 1)
+        self.assertEqual(len(self.chronyd.requests[0]), TRACKING_LENGTH)
+
+    def test_pending_leap_second_is_synchronised(self):
+        for clock in ("insert", "delete"):
+            with self.subTest(clock=clock):
+                self.assertEqual(self.run_writer(clock=clock).returncode, 0)
+
     def test_unsynchronised_clock_keeps_the_old_file(self):
-        for clock in ("unsynced", "fail"):
+        # Not synchronised, no answer, a refused port, an error status, a
+        # truncated reply, and a reply to another request.
+        for clock in ("unsynced", "silent", "down", "error", "short", "foreign"):
             with self.subTest(clock=clock):
                 self.file.write_text("old")
                 self.assert_fails("clock is not synchronised", clock=clock)
@@ -181,12 +265,14 @@ class LocalChecksTest(StatusTest):
 
     @classmethod
     def setUpClass(cls):
+        super().setUpClass()
         cls.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Receiver)
         threading.Thread(target=cls.server.serve_forever, daemon=True).start()
 
     @classmethod
     def tearDownClass(cls):
         cls.server.shutdown()
+        super().tearDownClass()
 
     def setUp(self):
         super().setUp()
@@ -219,12 +305,13 @@ class LocalChecksTest(StatusTest):
 
     def run_local(self, unit="active", tcp="192.0.2.5:7001 192.0.2.5:7002",
                   udp="192.0.2.5:7003", ss="ok", local=None):
-        env = dict(os.environ, DIG_UDP="ok", DIG_TCP="ok", CLOCK="ok",
+        env = dict(os.environ, DIG_UDP="ok", DIG_TCP="ok",
                    STUB_LOG=str(self.dir / "log"), UNIT_STATE=unit, SS_TCP=tcp,
                    SS_UDP=udp, SS_MODE=ss, PATH=f"{self.dir}:{os.environ['PATH']}")
         return subprocess.run(
             [sys.executable, str(SCRIPT), "--out", str(self.file), "--host", "pi3",
              "--server", "192.0.2.10", "--timeout", "1",
+             "--chronyd-port", str(self.chronyd_port("ok")),
              "--local", str(local or self.local)],
             env=env, capture_output=True, text=True, timeout=30)
 

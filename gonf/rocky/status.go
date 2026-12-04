@@ -47,7 +47,9 @@ type statusTemplate struct {
 // Writer writes the status file every minute through a systemd timer.
 //
 // Writer installs pi-status and its timer. The script refuses to write
-// before the clock is synchronised; a run that fails leaves the old file,
+// before the clock is synchronised, which it asks chronyd over its command
+// port rather than with chronyc: the unit's NoNewPrivileges=yes denies the
+// SELinux transition to chronyc_t (8t4). A run that fails leaves the old file,
 // which the reader then reports as too old. pi-status-clear archives the
 // alerts a status file has shown; it only matters on a host with
 // host-local checks (an optional /etc/pi-status/local.json, see pi-status).

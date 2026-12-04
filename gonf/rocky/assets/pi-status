@@ -7,7 +7,11 @@ The file is replaced by an atomic rename, so a reader never sees half of one.
 A run that fails leaves the old file, whose generated_at then becomes too old;
 the reader must treat that as a failure. Nothing is written before the clock
 is synchronised: the Pis have no RTC, and a wrong generated_at could make an
-old file look fresh or a fresh one look old.
+old file look fresh or a fresh one look old. The clock check asks chronyd
+itself over its command port (UDP, loopback) for the leap status that
+"chronyc tracking" prints; running chronyc would need an SELinux transition
+to chronyc_t, which the unit's NoNewPrivileges=yes denies and audits on
+every run (8t4).
 
 A failed DNS check is not a failed run: it is reported in "health".
 
@@ -31,6 +35,8 @@ frontends see that.
 import argparse
 import json
 import os
+import socket
+import struct
 import subprocess
 import sys
 import time
@@ -42,6 +48,18 @@ SCHEMA = 1
 NAME, WANT = "foo.f3s.lan.buetow.org", "10.20.0.138"
 LOCAL = "/etc/pi-status/local.json"
 RECENT = 20  # alerts listed in the file; pi-status-clear archives these
+# chronyd's command protocol (version 6, chrony >= 2.2). The tracking report
+# needs no privileges, and chronyd listens on 127.0.0.1 by default.
+CHRONYD, CHRONYD_PORT = "127.0.0.1", 323
+PROTOCOL, REQUEST, REPLY = 6, 1, 2
+REQ_TRACKING, RPY_TRACKING = 33, 5
+# The tracking reply's size. chronyd refuses a request shorter than the
+# reply it would send, so the request is padded with zeros to this length.
+TRACKING_LENGTH = 104
+LEAP_OFFSET = 54  # after the 28-byte header, ref id (4), address (20), stratum (2)
+# Leap statuses of a synchronised chronyd: normal, insert or delete a second
+# (3 is "not synchronised").
+SYNCHRONISED = (0, 1, 2)
 
 
 def run(args, timeout):
@@ -54,12 +72,35 @@ def run(args, timeout):
     return result.stdout.decode("utf-8", "replace")
 
 
-def clock_synchronised(timeout):
-    output = run(["chronyc", "-n", "tracking"], timeout) or ""
-    fields = dict(line.split(":", 1) for line in output.splitlines() if ":" in line)
-    leap = {key.strip(): value.strip() for key, value in fields.items()}.get("Leap status")
+def chronyd_leap(port, timeout):
+    """Returns chronyd's leap status from its tracking report, or None if
+    chronyd does not answer, or answers with an error or a foreign reply."""
+    sequence = int.from_bytes(os.urandom(4), "big")
+    # Header: version, packet type, 2 reserved bytes, command, attempt,
+    # sequence and 2 pad words; then zeros up to the reply's size.
+    request = struct.pack("!BBxxHHIII", PROTOCOL, REQUEST, REQ_TRACKING, 0, sequence, 0, 0)
+    request += bytes(TRACKING_LENGTH - len(request))
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            sock.settimeout(timeout)
+            sock.connect((CHRONYD, port))
+            sock.send(request)
+            reply = sock.recv(1024)
+    except OSError:  # includes the timeout and a refused port
+        return None
+    if len(reply) < TRACKING_LENGTH:
+        return None
+    # Header (28 bytes): version, packet type, 2 reserved bytes, command,
+    # reply, status, 3 pad words, sequence, 2 pad words; then the report.
+    header = struct.unpack_from("!BBxxHHH6xI", reply)
+    if header != (PROTOCOL, REPLY, REQ_TRACKING, RPY_TRACKING, 0, sequence):
+        return None
+    return struct.unpack_from("!H", reply, LEAP_OFFSET)[0]
+
+
+def clock_synchronised(port, timeout):
     # chronyd also reports a pending leap second while it is synchronised.
-    return leap in ("Normal", "Insert second", "Delete second")
+    return chronyd_leap(port, timeout) in SYNCHRONISED
 
 
 def dns_ok(server, protocol, timeout):
@@ -200,9 +241,11 @@ def main():
     parser.add_argument("--server", required=True, help="DNS server address to check")
     parser.add_argument("--timeout", type=int, default=5)
     parser.add_argument("--local", default=LOCAL, help="host-local checks (optional file)")
+    parser.add_argument("--chronyd-port", type=int, default=CHRONYD_PORT,
+                        help="chronyd's command port on 127.0.0.1")
     args = parser.parse_args()
 
-    if not clock_synchronised(args.timeout):
+    if not clock_synchronised(args.chronyd_port, args.timeout):
         sys.exit("pi-status: clock is not synchronised, file not written")
     try:
         local = load_local(args.local)

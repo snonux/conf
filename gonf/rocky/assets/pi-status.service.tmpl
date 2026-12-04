@@ -8,7 +8,9 @@ After=chronyd.service
 Type=oneshot
 ExecStart=/usr/local/sbin/pi-status --out /var/www/status/status.json --host {{.Host}} --server {{.LAN}}
 TimeoutStartSec=50
-# It only queries DNS and chronyd, and writes /var/www/status.
+# It only queries DNS and chronyd, and writes /var/www/status. chronyd is
+# asked over its command port, not with chronyc: NoNewPrivileges=yes denies
+# the SELinux transition to chronyc_t, an AVC on every run (8t4).
 ProtectSystem=strict
 ReadWritePaths=/var/www/status
 ProtectHome=yes
