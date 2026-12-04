@@ -128,6 +128,10 @@ ssh -p 2 rex@<server> "doas rcctl check httpd relayd smtpd nsd"
   `/var/www/htdocs/buetow.org/self/gogios/index.html`, state
   `/var/db/gogios/` (private; it must survive reboots, and `/etc/rc` empties
   `/var/run` at boot).
+- Each frontend's httpd also serves the report on its wg0 addresses only,
+  plain HTTP port 8080 (`http://<host>.wg0.wan.buetow.org:8080/`, task
+  or4). The peer's Gogios (`PeerURL`) and f3sctl on pi0/pi1 (`gogios_url`
+  in `../gonf/netbsd/assets/controller.json`) read `index.json` there.
 - Cron every 5 minutes, around the clock. `RunInterval` per check is independent:
   a 3600 s TLS check only reruns when its interval expired.
 

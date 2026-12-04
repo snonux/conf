@@ -34,6 +34,21 @@ server "{{.ServerFQDN}}" {
   }
 }
 
+# Gogios report for the WireGuard mesh only (task or4): the peer's Gogios
+# (PeerURL), f3sctl on pi0/pi1 (gogios_url) and wg0 clients. It binds this
+# frontend's wg0 addresses, which PF admits only in on wg0, never on vio0.
+# Plain HTTP on purpose: WireGuard already encrypts and authenticates the
+# peers, and no certificate covers the wg0 names. Port 8080, because httpd
+# holds the wildcard *:80; its other 8080 servers are loopback only.
+server "{{.GogiosWG0.Name}}" {
+  listen on {{.GogiosWG0.IPv4}} port {{.GogiosWG0.Port}}
+  listen on {{.GogiosWG0.IPv6}} port {{.GogiosWG0.Port}}
+  log style forwarded
+  location * {
+    root "{{.GogiosWG0.Root}}"
+  }
+}
+
 # f3s cluster fallback page on port 8080 when cluster is down
 server "f3s.buetow.org" {
   listen on 127.0.0.1 port 8080

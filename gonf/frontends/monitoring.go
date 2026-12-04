@@ -26,6 +26,15 @@ const (
 	// task vr4, but OpenBSD's /etc/rc empties /var/run at every boot. The run
 	// lock in it is a flock(2), which the kernel releases after a crash.
 	gogiosStateDir = "/var/db/gogios"
+	// gogiosReportDir holds Gogios' HTML report and its JSON twin
+	// (index.html, index.json). httpd serves it as gogios.buetow.org
+	// (httpdRootHosts) and on the wg0 listener (httpd.conf.tmpl,
+	// GogiosWG0), which the peer's Gogios and f3sctl read (task or4).
+	gogiosReportDir = "/var/www/htdocs/buetow.org/self/gogios"
+	// gogiosWG0Port is the port of httpd's wg0-only Gogios listener. It is
+	// 8080 because httpd already binds the wildcard *:80; on the wg0
+	// addresses 8080 is free (httpd's other 8080 servers are loopback only).
+	gogiosWG0Port = "8080"
 )
 
 // Monitoring owns frontend monitoring and custom-package configuration.
@@ -155,7 +164,7 @@ func (Monitoring) Gogios() {
 		cleanup := cleanupLegacyGogios()
 		gogios := Package("gogios", WithEnv(map[string]string{"PKG_PATH": customOpenBSDPackages}), IsLatest, DependsOn(cleanup))
 		account := frontendAccount(serviceAccount{Name: "_gogios", Home: gogiosStateDir})
-		statusDir := Dir("/var/www/htdocs/buetow.org/self/gogios", Perm(0o755, "_gogios:_gogios"), DependsOn(account))
+		statusDir := Dir(gogiosReportDir, Perm(0o755, "_gogios:_gogios"), DependsOn(account))
 		// Private: only Gogios needs its state; the reports are in statusDir.
 		stateDir := Dir(gogiosStateDir, Perm(0o700, "_gogios:_gogios"), DependsOn(account))
 		mute := installMuteControl(account)
@@ -326,8 +335,19 @@ type gogiosConfig struct {
 	StateDir                  string                 `json:"StateDir"`
 }
 
+// gogiosWG0URL is the URL of host's Gogios JSON report on its wg0-only httpd
+// listener (httpd.conf.tmpl, GogiosWG0). Plain HTTP on purpose: WireGuard
+// already encrypts and authenticates the mesh peers, and no certificate
+// covers the wg0 names. The frontends resolve <host>.wg0.wan.buetow.org
+// through /etc/hosts (Maintenance.WireGuardHosts), the Pis through theirs and
+// everyone else through public DNS (it answers the private wg0 addresses).
+func gogiosWG0URL(host string) string {
+	return "http://" + host + ".wg0.wan.buetow.org:" + gogiosWG0Port + "/index.json"
+}
+
 // renderGogios renders server's Gogios configuration. Each frontend polls the
-// other one as its peer; the primary/secondary names follow the roles. They
+// other one as its peer over wg0 (gogiosWG0URL: the public report pages are
+// restricted, task or4); the primary/secondary names follow the roles. They
 // only name the pair: the checker is the current DNS standby, which Gogios
 // (1.5.0+) finds by resolving DNSStandbyRecord. The passive frontend mirrors
 // the checker's report as of the checker's previous run (both run from the
@@ -358,8 +378,8 @@ func renderGogios(server Server) string {
 		CheckConcurrency:          3,
 		MinNotifyIntervalS:        3600,
 		StateDir:                  gogiosStateDir,
-		HTMLStatusFile:            "/var/www/htdocs/buetow.org/self/gogios/index.html",
-		PeerURL:                   "https://" + peer.FQDN + "/gogios/index.json",
+		HTMLStatusFile:            gogiosReportDir + "/index.html",
+		PeerURL:                   gogiosWG0URL(peer.Name),
 		PeerPrimaryName:           MustServer(Master).FQDN,
 		PeerSecondaryName:         MustServer(Standby).FQDN,
 		DNSStandbyRecord:          "standby." + Domain,

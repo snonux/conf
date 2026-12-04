@@ -12,6 +12,14 @@ import (
 // so a TLS or dial failure is an error, never a plain-HTTP retry) and this
 // owner installs the public f3s Shelly CA certificate at f3sctl's default CA
 // path. The CA's private key never leaves the controller host.
+//
+// The overlay's gogios_url reads blowfish's Gogios report over wg0 (task
+// or4): the public report pages admit only the home egress addresses, so
+// f3sctl's default https://gogios.buetow.org/index.json would depend on the
+// Pis' public route. It must match frontends.gogiosWG0URL (plain HTTP on the
+// wg0-only httpd listener, port 8080); each frontend's report mirrors the
+// checker's, so one frontend is enough, and while blowfish is down f3sctl
+// shows no Gogios status.
 type Controller struct{ RequiresRoot }
 
 const (

@@ -3,6 +3,7 @@ package frontends
 import (
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	. "github.com/snonux/gonf/api"
 )
@@ -16,6 +17,9 @@ type webConfigData struct {
 	Prefixes  []string
 	AcmeHosts []string
 	F3SHosts  []string
+	// WireGuard is Server's wg0 row, for httpd's wg0-only Gogios listener.
+	// Only HTTPD fills it (relayd listens on the public addresses alone).
+	WireGuard WireGuardAddress
 }
 
 // Web contains the web-facing part of the OpenBSD frontend recipe. It is kept
@@ -47,11 +51,19 @@ func (Web) DescHTTPD() string { return "Render, validate, and converge frontend 
 // fingerprint retries failed restarts even after the file has converged.
 // WithFlags("") keeps the httpd_flags= line rcctl writes. A render failure
 // refuses the File (WithContentFrom) instead of declaring it with empty
-// content, which fails the record.
+// content, which fails the record, and so does a host without a WireGuard
+// row: the Gogios report listener binds its wg0 addresses.
 func (Web) HTTPD() {
 	EachHost(func(server Server) {
+		data := webData(server)
+		wg0, err := wireGuardAddressFor(server.Name)
+		if err != nil {
+			Refuse("File", "/etc/httpd.conf", err)
+			return
+		}
+		data.WireGuard = wg0
 		NoFile(legacyCandidate("/etc/httpd.conf"))
-		config := File("/etc/httpd.conf", WithContentFrom(renderHTTPD(webData(server))),
+		config := File("/etc/httpd.conf", WithContentFrom(renderHTTPD(data)),
 			RootOwned,
 			WithValidation("httpd", List("-n", "-f", CandidatePath)))
 		fallbackIndex := htdocs(server)
@@ -279,11 +291,25 @@ func refuseRender(path string, err error) {
 type httpdTemplateData struct {
 	Port80Hosts []string
 	ServerFQDN  string
+	GogiosWG0   httpdGogiosWG0Entry
 	Gemtexter   []httpdGemtexterEntry
 	Redirects   []httpdRedirectEntry
 	DtailHosts  []string
 	RootHosts   []httpdRootEntry
 	F3SBlocks   []string
+}
+
+// httpdGogiosWG0Entry is the wg0-only server that publishes the Gogios
+// report to the mesh (task or4): the frontend's wg0 name and addresses, the
+// port and the chroot-relative report directory. PF never admits these
+// addresses on vio0, so only wg0 peers reach it (wg_mesh_in, minus the
+// pi2/pi3 status hosts).
+type httpdGogiosWG0Entry struct {
+	Name string
+	IPv4 string
+	IPv6 string
+	Port string
+	Root string
 }
 
 // httpdGemtexterEntry is one gemtexter server block: Name is the already
@@ -319,11 +345,16 @@ func httpdTemplateDataFor(data webConfigData) httpdTemplateData {
 	return httpdTemplateData{
 		Port80Hosts: httpdPort80Hosts(data),
 		ServerFQDN:  data.Server.FQDN,
-		Gemtexter:   httpdGemtexterEntries(data.Prefixes),
-		Redirects:   httpdRedirectEntries(data.Prefixes),
-		DtailHosts:  prefixed(data.Prefixes, "dtail.dev"),
-		RootHosts:   httpdRootEntries(data.Prefixes),
-		F3SBlocks:   httpdF3SBlocks(data),
+		GogiosWG0: httpdGogiosWG0Entry{
+			Name: data.WireGuard.Name + ".wg0.wan.buetow.org",
+			IPv4: data.WireGuard.IPv4, IPv6: data.WireGuard.IPv6,
+			Port: gogiosWG0Port, Root: httpdRoot(gogiosReportDir),
+		},
+		Gemtexter:  httpdGemtexterEntries(data.Prefixes),
+		Redirects:  httpdRedirectEntries(data.Prefixes),
+		DtailHosts: prefixed(data.Prefixes, "dtail.dev"),
+		RootHosts:  httpdRootEntries(data.Prefixes),
+		F3SBlocks:  httpdF3SBlocks(data),
 	}
 }
 
@@ -383,7 +414,12 @@ var httpdRootHosts = []httpdRootEntry{
 	{Name: "joern.buetow.org", Root: "/htdocs/joern/"},
 	{Name: "dory.buetow.org", Root: "/htdocs/joern/dory.buetow.org"},
 	{Name: "ecat.buetow.org", Root: "/htdocs/joern/ecat.buetow.org"},
-	{Name: "gogios.buetow.org", Root: "/htdocs/buetow.org/self/gogios"},
+	{Name: "gogios.buetow.org", Root: httpdRoot(gogiosReportDir)},
+}
+
+// httpdRoot returns path inside httpd's /var/www chroot, as a server root.
+func httpdRoot(path string) string {
+	return strings.TrimPrefix(path, "/var/www")
 }
 
 // httpdRootEntries expands httpdRootHosts across every prefix, host outer
