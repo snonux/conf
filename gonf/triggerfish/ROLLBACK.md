@@ -1060,3 +1060,44 @@ The helper reaches the router with the next guarded trial's
 its own. The fixture suite ran on the router (disposable root, mocked mutations)
 with the render with and without the secret; the unmodified secret render of
 `lab-final` passes the new `validate`, and its files equal the live ones.
+
+## 4t4: wg2 laptop to the frontends' web ports through home (2026-12-04)
+
+`lab-final` (only; `wg2web.go`) lets the wg2 laptop reach the two public
+frontends on TCP 80 and 443, so the requests arrive from the home's public
+IPv4 (the Gogios page admits wg0 and that address, task or4):
+
+```
+match out on igc0 inet proto tcp from 10.99.0.2 to { 23.88.35.144, 46.23.94.99 } port { 80, 443 } nat-to 192.168.1.2
+pass in log on wg2 inet proto tcp from 10.99.0.2 to { 23.88.35.144, 46.23.94.99 } port { 80, 443 } tag gonf_transit keep state (if-bound)
+```
+
+The addresses come from the frontends inventory (`frontends.MustServer`).
+The match rule follows the lab/Wi-Fi translation, which covers only their
+own prefixes; the permit follows the laptop's other wg2 permits and, like
+them, is not quick (nothing later matches a public destination from wg2).
+The shared tagged egress permit forwards it. IPv4 only: wg2 has no IPv6.
+Everything else from wg2 to a public address still hits `block return log
+all`. The laptop side, which flows enter wg2 at all, is wireguardmeshgenerator's
+`access_networks.wg2` (`policy_routes`: only TCP 80/443 to those two
+addresses use wg2; SSH on port 2 and wg0's UDP keep the normal uplink).
+`profilePFWithIPv6` was split into `pfHeader`, `pfAntiSpoofing`,
+`pfSharedPermits` and `pfStagePermits`; every other profile renders
+byte-identical.
+
+Live 2026-12-04, with the live lock held: the fixture suite passed on the
+router with the render with and without the aux secret, then trial
+`4t4-wg2web-20261204-a` re-applied `lab-final` (gonf built from conf 20a4cbd;
+every staged profile equal to the render, live files equal to the previous
+render, candidate vs live exactly `pf.conf`; window 900 s). GATE PASS on the
+first run, step checks passed (116 loaded pass rules all `(if-bound)`, no
+floating state, 12/12 fresh host SSH, unbound names, aux router state
+unchanged). With the laptop's generated `wg2.conf` installed: TCP 80/443 to
+both frontends routed via wg2 from `10.99.0.2`, their port 2, UDP 56709,
+TCP 2443, plain lookups and IPv6 via Wi-Fi; pflog logged `pass in on wg2` by
+the four new rules, and a port-2 dial forced into wg2 was refused by the
+default block; both frontends logged the requests from the same public
+address as a Wi-Fi control request. The first web check failed only in its
+own frontend-log parser and put the laptop back; the fixed rerun passed and
+the trial was confirmed at 09:46:10Z. No reboot test: only `pf.conf`
+changed. Receipts: `~/.local/state/conf/4t4-20261204/`.
