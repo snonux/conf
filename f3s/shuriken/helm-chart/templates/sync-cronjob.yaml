@@ -84,7 +84,7 @@ spec:
               # shuriken 0.14.1 on Alpine 3.24.4, apk packages refreshed by
               # task ds4. Both CronJobs share this immutable tag; bump it with
               # docker-image/Justfile TAG.
-              image: registry.lan.buetow.org:30001/shuriken:0.14.1-runtime20261203
+              image: registry.lan.buetow.org:30001/shuriken:0.14.2
               imagePullPolicy: Always
               command: ["/bin/bash", "-c"]
               args:
