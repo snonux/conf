@@ -238,11 +238,17 @@ run_case "published nsd.conf is now current" 0 ""
 check "a finished run releases its lock" test ! -e "$lock"
 
 # A lock owned by a live process (this test's shell) must stop a publication
-# that has work to do, and must survive it.
+# that has work to do, and must survive it. The owner's start time comes from
+# the publisher's own process_start, not from a copy of its normalization:
+# OpenBSD's ps pads `lstart` with trailing blanks, which process_start keeps
+# as one trailing space, so a harness that trimmed it (as gt4 found) recorded
+# a different start and the live lock looked stale under OpenBSD's ksh only.
+eval "$(sed -n '/^process_start() {$/,/^}$/p' "$script_dir/dns-publish.ksh")"
+owner_start=$(process_start $$) || { print -u2 "cannot load process_start from dns-publish.ksh"; exit 1; }
 mkdir -m 700 "$lock"
 {
     print "pid=$$"
-    print "start=$(ps -o lstart= -p $$ | awk '{ $1 = $1; print }')"
+    print "start=$owner_start"
     print "token=0123456789abcdef"
 } >"$lock/owner"
 printf 'serial @SERIAL@\nwww A @MASTER_IPV4@\n' >"$inputs/zones/example.org.zone.tpl"
