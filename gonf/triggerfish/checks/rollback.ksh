@@ -1426,7 +1426,11 @@ aux_strip() {
  done
  awk '/^# Aux forward/ {skip = 1} /^# g24 camera zone on/ {skip = 0} !skip' "$fin/pf.conf" > "$fin/pf.conf.next"
  mv "$fin/pf.conf.next" "$fin/pf.conf"
- ! grep -q 'rdr-to' "$fin/pf.conf"
+ # An "if", not a trailing "! grep": ksh's set -e ignores a "!" pipeline,
+ # so a renderer marker change would leave the forward in silently.
+ if grep -q 'rdr-to' "$fin/pf.conf"; then
+  echo 'aux_strip: rendered forward left in pf.conf' >&2; exit 1
+ fi
 }
 aux_hosts() {
  aux_strip

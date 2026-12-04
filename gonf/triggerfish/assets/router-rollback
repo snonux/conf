@@ -276,9 +276,9 @@ host_aliases_inside() {
 # pf.conf's table, which is a camera's. host_aliases_inside already keeps
 # each alias inside its own port's /24 and off that port's /24 addresses.
 validate_host_aliases() {
- typeset d=$1 w lab wifi camera
+ typeset d=$1 w lab rest
  w=$(wiring "$2") || fail 'profile has no reviewed port wiring'
- read -r lab wifi camera <<END
+ read -r lab rest <<END
 $w
 END
  ! grep -q ' 255[.]255[.]255[.]255$' "$d/hostname.$lab" || fail 'host alias on the lab port'
