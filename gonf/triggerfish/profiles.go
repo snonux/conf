@@ -289,9 +289,18 @@ pass in on wg2 inet proto icmp from 10.99.0.2 to { 10.99.0.1, 10.20.0.0/24 } tag
 }
 
 // pfStagePermits renders the permits that depend on the stage: the old
-// recovery subnet, lab-igc1's recovery receipt, DHCP on the served ports and
-// reviewed migration flows.
+// recovery subnet and lab-igc1's recovery receipt (pfRecoveryPermits), DHCP
+// on the served ports (pfDHCPPermits) and reviewed migration flows
+// (pfTemporaryFlows). Split so each part stays below the CRAP limit at zero
+// coverage (./gonf has no unit tests; the router fixture suite checks the
+// rendered result).
 func pfStagePermits(s routerStage, data RouterProfiles) string {
+	return pfRecoveryPermits(s) + pfDHCPPermits(s) + pfTemporaryFlows(s, data)
+}
+
+// pfRecoveryPermits lets the wg2 laptop reach the old recovery subnet while a
+// stage keeps it, and adds lab-igc1's recovery receipt rules.
+func pfRecoveryPermits(s routerStage) string {
 	rules := ""
 	if s.recovery {
 		rules += "pass in on wg2 inet proto tcp from 10.99.0.2 to 10.98.0.0/24 port { 22, 443 } tag gonf_transit keep state\n"
@@ -300,17 +309,31 @@ func pfStagePermits(s routerStage, data RouterProfiles) string {
 	if s.name == labProfileName {
 		rules += labRecoveryProofRules()
 	}
+	return rules
+}
+
+// pfDHCPPermits admits DHCP on the lab port once it is igc1 and on Wi-Fi on
+// igc2 (the ports dhcpInterfaces lists).
+func pfDHCPPermits(s routerStage) string {
+	rules := ""
 	if s.lab == "igc1" {
 		rules += "pass in on igc1 inet proto udp from any port 68 to { 255.255.255.255, 10.20.0.1 } port 67 keep state\npass out on igc1 inet proto udp from 10.20.0.1 port 67 to any port 68 keep state\n"
 	}
 	if s.wifi == "igc2" {
 		rules += "pass in on igc2 inet proto udp from any port 68 to { 255.255.255.255, 10.30.0.1 } port 67 keep state\npass out on igc2 inet proto udp from 10.30.0.1 port 67 to any port 68 keep state\n"
 	}
-	if s.temporary {
-		for _, flow := range data.TemporaryFlows {
-			// Explicit source and target only; no generic private-network pass.
-			rules += fmt.Sprintf("pass in on { igc0 $lab_if } inet proto %s from %s to %s port %d tag gonf_transit keep state\n", flow.Protocol, flow.Source, flow.Destination, flow.Port)
-		}
+	return rules
+}
+
+// pfTemporaryFlows renders the reviewed migration flows of a temporary stage:
+// explicit source and target only, no generic private-network pass.
+func pfTemporaryFlows(s routerStage, data RouterProfiles) string {
+	if !s.temporary {
+		return ""
+	}
+	rules := ""
+	for _, flow := range data.TemporaryFlows {
+		rules += fmt.Sprintf("pass in on { igc0 $lab_if } inet proto %s from %s to %s port %d tag gonf_transit keep state\n", flow.Protocol, flow.Source, flow.Destination, flow.Port)
 	}
 	return rules
 }
