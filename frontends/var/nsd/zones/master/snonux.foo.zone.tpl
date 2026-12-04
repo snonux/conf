@@ -19,5 +19,8 @@ www     300 IN AAAA @MASTER_IPV6@ ; Enable failover
 standby  300 IN A @STANDBY_IPV4@ ; Enable failover
 standby  300 IN AAAA @STANDBY_IPV6@ ; Enable failover
 
+; Former Bluesky handle @snonux.foo (now @buetow.org, 2026-12-04); remove once the switch is done.
+_atproto 300 IN TXT "did=did:plc:ldmzuwvswsezhwlhytmhtxf2"
+
 ; Gunrunners game page, served by GitHub Pages (snonux/gunrunners, main:/docs).
 gunrunners 3600 IN CNAME snonux.github.io.

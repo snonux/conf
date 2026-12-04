@@ -21,6 +21,9 @@ master   300 IN AAAA @MASTER_IPV6@ ; Enable failover
          IN MX 10 fishfinger.buetow.org.
          IN MX 20 blowfish.buetow.org.
 
+; Bluesky handle @buetow.org: proves this domain belongs to the account's DID.
+_atproto 300 IN TXT "did=did:plc:ldmzuwvswsezhwlhytmhtxf2"
+
 cool     IN NS ns-75.awsdns-09.com.
 cool     IN NS ns-707.awsdns-24.net.
 cool     IN NS ns-1081.awsdns-07.org.
