@@ -77,10 +77,11 @@ DNS HA (KISS design, restored 2026-11-13; foo.zone post "KISS high
 availability with OpenBSD"): both frontends are independent NSD masters for
 every zone, with no NOTIFY or zone transfer. Each runs `dns-publish.ksh`
 (gonf `frontends_nsd`) and the every-minute `dns-failover.ksh` cron. The
-preferred role alternates weekly by UTC week number (odd: blowfish, even:
-fishfinger), so each frontend serves the apex/www names every other week and
-its daily `acme.sh` renews their certificates. If the preferred host fails
-its `https://<host>.buetow.org/index.txt` check over IPv4 or IPv6 (3 tries, 6 s
+preferred role alternates weekly by UTC week number (`date -u +%U`, Sunday
+00:00 UTC; odd: fishfinger, even: blowfish, flipped 2026-12-04 in task 9s4 to
+swap roles early), so each frontend serves the apex/www names every other
+week and its daily `acme.sh` renews their certificates. If the preferred host
+fails its `https://<host>.buetow.org/index.txt` check over IPv4 or IPv6 (3 tries, 6 s
 apart, so one failed 10 s relayd check round cannot fail all three) and the
 other is healthy, both frontends publish the other role; failover
 and failback each took about 1 minute in the 2026-11-13 test, plus up to 300

@@ -9,8 +9,8 @@
 # seconds, a short outage such as one failed relayd health check interval.
 # Requires a ksh, OpenBSD's or ksh93; the harness avoids ksh93-only syntax.
 #
-# Covers: both healthy keeps the weekly preferred role (odd week Standby,
-# even week Master, a zero-padded week number); a preferred role failing over
+# Covers: both healthy keeps the weekly preferred role (even week Standby,
+# odd week Master, a zero-padded week number); a preferred role failing over
 # either address family fails over to the healthy peer; a recovered
 # preferred role takes its role back; both failing leaves DNS unchanged and
 # exits non-zero; a host without state starts on the preferred role without
@@ -120,28 +120,28 @@ run_case() {
     fi
 }
 
-run_case "odd week, both healthy, Standby kept" 0 "" blowfish FAKE_WEEK=45
-run_case "even week, both healthy, Master kept" 0 "" fishfinger FAKE_WEEK=46
-run_case "a new odd week rotates to Standby" 0 "publish -r blowfish" fishfinger FAKE_WEEK=45
-run_case "a new even week rotates to Master" 0 "publish -r fishfinger" blowfish FAKE_WEEK=46
-run_case "a zero-padded even week is Master" 0 "publish -r fishfinger" blowfish FAKE_WEEK=08
+run_case "even week, both healthy, Standby kept" 0 "" blowfish FAKE_WEEK=46
+run_case "odd week, both healthy, Master kept" 0 "" fishfinger FAKE_WEEK=45
+run_case "a new even week rotates to Standby" 0 "publish -r blowfish" fishfinger FAKE_WEEK=46
+run_case "a new odd week rotates to Master" 0 "publish -r fishfinger" blowfish FAKE_WEEK=45
+run_case "a zero-padded odd week is Master" 0 "publish -r fishfinger" blowfish FAKE_WEEK=09
 run_case "preferred down over IPv4 fails over" 0 "publish -r fishfinger" blowfish \
-    FAKE_WEEK=45 "DOWN=blowfish.buetow.org:4"
+    FAKE_WEEK=46 "DOWN=blowfish.buetow.org:4"
 run_case "preferred down over IPv6 fails over" 0 "publish -r fishfinger" blowfish \
-    FAKE_WEEK=45 "DOWN=blowfish.buetow.org:6"
+    FAKE_WEEK=46 "DOWN=blowfish.buetow.org:6"
 run_case "a failed-over role is kept while preferred is down" 0 "" fishfinger \
-    FAKE_WEEK=45 "DOWN=blowfish.buetow.org:4 blowfish.buetow.org:6"
+    FAKE_WEEK=46 "DOWN=blowfish.buetow.org:4 blowfish.buetow.org:6"
 run_case "a recovered preferred role takes over again" 0 "publish -r blowfish" fishfinger \
-    FAKE_WEEK=45
+    FAKE_WEEK=46
 run_case "both down leaves DNS unchanged" 1 "" blowfish \
-    FAKE_WEEK=45 "DOWN=blowfish.buetow.org:4 fishfinger.buetow.org:6"
-run_case "no state starts on the preferred role without publishing" 0 "" - FAKE_WEEK=45
+    FAKE_WEEK=46 "DOWN=blowfish.buetow.org:4 fishfinger.buetow.org:6"
+run_case "no state starts on the preferred role without publishing" 0 "" - FAKE_WEEK=46
 run_case "no state fails over like a committed preferred role" 0 "publish -r fishfinger" - \
-    FAKE_WEEK=45 "DOWN=blowfish.buetow.org:4"
+    FAKE_WEEK=46 "DOWN=blowfish.buetow.org:4"
 run_case "a burst of one relayd check interval does not fail over" 0 "" blowfish \
-    FAKE_WEEK=45 "BURST=blowfish.buetow.org:4" BURST_S=10
+    FAKE_WEEK=46 "BURST=blowfish.buetow.org:4" BURST_S=10
 run_case "a burst outlasting the retries fails over" 0 "publish -r fishfinger" blowfish \
-    FAKE_WEEK=45 "BURST=blowfish.buetow.org:4" BURST_S=60
+    FAKE_WEEK=46 "BURST=blowfish.buetow.org:4" BURST_S=60
 
 # The script's own messages are shown only on failure.
 if [ "$failures" -ne 0 ]; then

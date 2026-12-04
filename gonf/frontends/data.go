@@ -14,8 +14,9 @@ const (
 	// Master and Standby name the two frontend roles used by public service
 	// records. Which one is active is not fixed: both frontends are
 	// independent NSD masters, and dns-failover.ksh alternates the active
-	// role weekly (Standby in odd UTC weeks) and fails over to the healthy
-	// one (KISS HA). Master is also the publisher's DEFAULT_ROLE.
+	// role weekly (Master in odd UTC weeks, Standby in even ones) and fails
+	// over to the healthy one (KISS HA). Master is also the publisher's
+	// DEFAULT_ROLE.
 	Master  = "fishfinger"
 	Standby = "blowfish"
 

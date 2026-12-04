@@ -41,8 +41,10 @@ readonly HEALTH_TRIES=3
 readonly HEALTH_RETRY_SLEEP=6
 
 # preferred_role prints the role both frontends serve while both are healthy:
-# the Standby host in odd UTC weeks, the Master host in even ones. UTC keeps
+# the Master host in odd UTC weeks, the Standby host in even ones. UTC keeps
 # the two hosts (different local time zones) switching in the same minute.
+# The parity was flipped on 2026-12-04 (task 9s4, until then odd weeks were
+# the Standby's) to swap the roles in week 48 without waiting for Sunday.
 # dns-publish.ksh has the same function for its no-state default; keep both
 # in sync.
 preferred_role() {
@@ -50,9 +52,9 @@ preferred_role() {
     week=$(date -u +%U)
     week=${week#0}
     if [ $((week % 2)) -eq 1 ]; then
-        print -r -- "$STANDBY_NAME"
-    else
         print -r -- "$MASTER_NAME"
+    else
+        print -r -- "$STANDBY_NAME"
     fi
 }
 

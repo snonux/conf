@@ -281,7 +281,7 @@ acquire_lock() {
 }
 
 # preferred_role prints the role both frontends serve while both are healthy:
-# the Standby host in odd UTC weeks, the Master host in even ones. It must
+# the Master host in odd UTC weeks, the Standby host in even ones. It must
 # match dns-failover.ksh's preferred_role: a host publishing for the first
 # time (no state) then starts on the role its peer already serves instead of
 # DEFAULT_ROLE, which would split the two masters until the next failover run.
@@ -290,9 +290,9 @@ preferred_role() {
     week=$(date -u +%U)
     week=${week#0}
     if [ $((week % 2)) -eq 1 ]; then
-        print -r -- "$STANDBY_NAME"
-    else
         print -r -- "$MASTER_NAME"
+    else
+        print -r -- "$STANDBY_NAME"
     fi
 }
 
