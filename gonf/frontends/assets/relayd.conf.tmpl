@@ -100,6 +100,10 @@ http protocol "https" {
     # OpenBSD rejects duplicate Host fields before evaluating these rules.
     block request
 {{range .LocalhostHosts}}    pass request header "Host" value "{{.}}" forward to <localhost>
+{{end}}    # The Gogios report names pass only from the allowed sources (the home's
+    # public egress, a git-ignored gonf secret); everyone else hits the
+    # block above and gets a 403 (task or4).
+{{range .GogiosRoutes}}    pass request from {{.Source}} header "Host" value "{{.Host}}" forward to <localhost>
 {{end -}}
 {{range .F3SRoutes}}    pass request header "Host" value "{{.Host}}"{{if .Upstream}} forward to <{{.Upstream}}>{{end}}
 {{end}}    pass request header "Host" value "www.snonux.foo" forward to <localhost>

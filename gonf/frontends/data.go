@@ -18,6 +18,11 @@ const (
 	// one (KISS HA). Master is also the publisher's DEFAULT_ROLE.
 	Master  = "fishfinger"
 	Standby = "blowfish"
+
+	// gogiosHost publishes the Gogios report. Unlike every other site,
+	// relayd passes it (and its www./standby. names) only from the
+	// allowed sources (gogiosAllowedSources, task or4).
+	gogiosHost = "gogios.buetow.org"
 )
 
 // Server is the stable per-frontend data that Rex previously derived from its
@@ -119,6 +124,10 @@ var (
 		"pkgrepo.f3s.buetow.org":  "HTTP/1.1 404",
 		// bgtutor serves only /mcp (token required) and /healthz.
 		"bgtutor-mcp.f3s.buetow.org": "HTTP/1.1 404",
+		// relayd admits the Gogios report names only from the home egress
+		// addresses (task or4); the checking frontend is not one of them.
+		// relayd answers its own denial with HTTP/1.0.
+		gogiosHost: "HTTP/1.0 403",
 	}
 	// sitesWithoutHTTPSCheck are served but not HTTPS-checked (ychat speaks
 	// its own protocol behind the TLS relay).
@@ -148,7 +157,7 @@ var acmeHosts = []string{
 	"irregular.ninja",
 	"alt.irregular.ninja",
 	"snonux.foo",
-	"gogios.buetow.org",
+	gogiosHost,
 	"blowfish.buetow.org",
 	"fishfinger.buetow.org",
 }

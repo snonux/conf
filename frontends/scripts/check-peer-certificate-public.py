@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Read-only strict TLS/SNI, public HTTP and denied-Host acceptance for ro3.
 
+The Gogios names answer 200 only from an allowed source (or4), 403 elsewhere.
+
 Default records the present state; --expect-refreshed checks reviewed owner pins
 and >=30 days on the selected frontend. Re-review pins after any owner renewal.
 Only public certificate metadata, status and body hashes are printed.
@@ -54,7 +56,10 @@ def main():
                 if args.expect_refreshed:
                     assert pin == expected, (host, name, 'reviewed public leaf pin mismatch')
                     assert (expiry - datetime.now(timezone.utc)).total_seconds() >= 2592000
-                assert status == 200, (host, name, status)
+                # relayd passes the Gogios names only from the home egress
+                # addresses (conf task or4): 200 there, its own 403 elsewhere.
+                allowed = (200, 403) if name.endswith('gogios.buetow.org') else (200,)
+                assert status in allowed, (host, name, status)
                 assert hsts == 'max-age=31536000', (host, name, 'HSTS changed')
                 print(json.dumps({'host': host, 'address': address, 'name': name,
                                   'sha256': pin, 'expiry_utc': expiry.isoformat(),

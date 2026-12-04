@@ -125,13 +125,22 @@ ssh -p 2 rex@<server> "doas rcctl check httpd relayd smtpd nsd"
 
 - User `_gogios`, config `/etc/gogios.json` (`renderGogios` in
   `../gonf/frontends/monitoring.go`), output
-  `/var/www/htdocs/buetow.org/self/gogios/index.html`, state
+  `/var/www/htdocs/gogios/index.html` and `index.json` (until task or4 in
+  `self/gogios`, which every frontend FQDN listed publicly; httpd now answers
+  `/gogios*` there with 403), state
   `/var/db/gogios/` (private; it must survive reboots, and `/etc/rc` empties
   `/var/run` at boot).
-- Each frontend's httpd also serves the report on its wg0 addresses only,
-  plain HTTP port 8080 (`http://<host>.wg0.wan.buetow.org:8080/`, task
-  or4). The peer's Gogios (`PeerURL`) and f3sctl on pi0/pi1 (`gogios_url`
-  in `../gonf/netbsd/assets/controller.json`) read `index.json` there.
+- The report is not public (task or4). Two ways in:
+  - wg0: each frontend's httpd serves it on its wg0 addresses only, plain
+    HTTP port 8080 (`http://<host>.wg0.wan.buetow.org:8080/`). The peer's
+    Gogios (`PeerURL`) and f3sctl on pi0/pi1 (`gogios_url` in
+    `../gonf/netbsd/assets/controller.json`) read `index.json` there.
+  - `https://gogios.buetow.org/` (and www./standby.): relayd passes these
+    names only `from` the home's public egress addresses, kept in the
+    git-ignored gonf secret `frontends/gogios/allowed-sources`
+    (`../gonf/frontends/gogios_access.go`). Every other client gets relayd's
+    `HTTP/1.0 403`, which the site and peer-certificate checks expect. When
+    the home address changes, edit the secret and apply `frontends_relayd`.
 - Cron every 5 minutes, around the clock. `RunInterval` per check is independent:
   a 3600 s TLS check only reruns when its interval expired.
 

@@ -20,6 +20,9 @@ type webConfigData struct {
 	// WireGuard is Server's wg0 row, for httpd's wg0-only Gogios listener.
 	// Only HTTPD fills it (relayd listens on the public addresses alone).
 	WireGuard WireGuardAddress
+	// GogiosSources are the clients relayd passes the Gogios report names
+	// from (gogiosAllowedSources). Only Relayd fills it.
+	GogiosSources []string
 }
 
 // Web contains the web-facing part of the OpenBSD frontend recipe. It is kept
@@ -127,12 +130,22 @@ func (Web) OptsRelayd() TaskOptions { return TaskOptions{Needs(Maintenance.ACME)
 // removal does not touch /etc/login.conf or /etc/login.conf.db.
 //
 // As in HTTPD, WithFlags("") keeps the relayd_flags= line, and a render
-// failure refuses the File.
+// failure refuses the File, and so does a malformed or empty Gogios
+// allowed-sources secret (gogiosAllowedSources). The secret is required
+// (MustSecret): relayd.conf must name the sources that may read the Gogios
+// report, and the rendered file stays root-private.
 func (Web) Relayd() {
 	EachHost(func(server Server) {
+		data := webData(server)
+		sources, err := gogiosAllowedSources(MustSecret(gogiosAllowedSourcesSecret))
+		if err != nil {
+			Refuse("File", "/etc/relayd.conf", err)
+			return
+		}
+		data.GogiosSources = sources
 		class := NoLoginClass("daemon")
 		NoFile(legacyCandidate("/etc/relayd.conf"))
-		config := File("/etc/relayd.conf", WithContentFrom(renderRelayd(webData(server))),
+		config := File("/etc/relayd.conf", WithContentFrom(renderRelayd(data)),
 			RootPrivate,
 			WithValidation("relayd", List("-n", "-f", CandidatePath)))
 		Service("relayd", WithFlags(""), WithRestart, OnChange(class, config))
@@ -461,6 +474,7 @@ type relaydTemplateData struct {
 	KeypairNames   []string
 	ServerFQDN     string
 	LocalhostHosts []string
+	GogiosRoutes   []relaydGogiosRoute
 	F3SRoutes      []relaydF3SRoute
 	ServerIPv4     string
 	ServerIPv6     string
@@ -478,6 +492,7 @@ func relaydTemplateDataFor(data webConfigData) relaydTemplateData {
 		KeypairNames:   relaydKeypairNames(),
 		ServerFQDN:     data.Server.FQDN,
 		LocalhostHosts: relaydLocalhostHosts(data),
+		GogiosRoutes:   relaydGogiosRoutes(data),
 		F3SRoutes:      relaydF3SRoutes(data),
 		ServerIPv4:     data.Server.IPv4,
 		ServerIPv6:     data.Server.IPv6,
@@ -496,12 +511,14 @@ func relaydKeypairNames() []string {
 }
 
 // relaydLocalhostHosts are every ACME host routed to the generic <localhost>
-// upstream: neither an f3s-cluster host (which gets its own routing, see
-// relaydF3SRoutes) nor snonux.foo (which the template routes explicitly).
+// upstream for every client: neither an f3s-cluster host (which gets its
+// own routing, see relaydF3SRoutes), nor snonux.foo (which the template
+// routes explicitly), nor gogiosHost (passed only from the allowed sources,
+// relaydGogiosRoutes).
 func relaydLocalhostHosts(data webConfigData) []string {
 	var hosts []string
 	for _, host := range data.AcmeHosts {
-		if contains(data.F3SHosts, host) || host == "snonux.foo" {
+		if contains(data.F3SHosts, host) || host == "snonux.foo" || host == gogiosHost {
 			continue
 		}
 		if SiteFor(host).FrontendHost {

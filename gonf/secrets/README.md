@@ -24,6 +24,7 @@ from the vault; everything else comes from files below this directory.
 | `paths.FHostSecret("carp/vhid1.pass")` (`freebsd.CarpPassSecret`), f0/f1 | `Infra/carp-vhid1-pass` | none (imported from the hosts' `ifconfig_re0_alias0` in `/etc/rc.conf`, task gk2; rotated 2026-09-25, task 1l2) |
 | `paths.FrontendSecret("etc/rsync/shuriken.password")` | `Infra/rsync-shuriken` | none; task 9n3 preparation, provision only during an approved rollout |
 | `paths.FrontendSecret("etc/foostats/ip-hmac.key")` | `Infra/foostats-ip-hmac` | none; task an3 preparation, provision only during an approved rollout |
+| `paths.FrontendSecret("gogios/allowed-sources")` (`frontends.gogiosAllowedSourcesSecret`, read by `frontends_relayd`) | (none) | `gonf/secrets/frontends/gogios/allowed-sources`: the home's public egress addresses, one IPv4/IPv6 address or prefix per line, `#` comments (task or4). relayd passes the Gogios report names only from them. Required. When the home address changes, edit it and apply `frontends_relayd` |
 | `paths.FrontendSecret("etc/check_syncthing/api.key")` | `Infra/syncthing-api-key` | `gonf/secrets/frontends/etc/check_syncthing/api.key`, the `<apikey>` from Syncthing's `config.xml` (task 504); migrated to the vault the same day |
 
 A frontend added later has no vault row and reads the file. Migrating another

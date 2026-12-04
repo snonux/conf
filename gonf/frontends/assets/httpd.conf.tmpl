@@ -28,6 +28,12 @@ server "{{.ServerFQDN}}" {
   listen on 127.0.0.1 port 8080
   listen on ::1 port 8080
   log style forwarded
+  # The Gogios report lived here until task or4 and Gogios still defaults to
+  # it; it must never be public again (httpd matches the decoded, canonical
+  # path, so encoded or doubled slashes do not get around this).
+  location "/gogios*" {
+    block return 403
+  }
   location * {
     root "/htdocs/buetow.org/self"
     directory auto index

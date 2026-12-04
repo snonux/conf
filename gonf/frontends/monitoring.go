@@ -28,9 +28,17 @@ const (
 	gogiosStateDir = "/var/db/gogios"
 	// gogiosReportDir holds Gogios' HTML report and its JSON twin
 	// (index.html, index.json). httpd serves it as gogios.buetow.org
-	// (httpdRootHosts) and on the wg0 listener (httpd.conf.tmpl,
-	// GogiosWG0), which the peer's Gogios and f3sctl read (task or4).
-	gogiosReportDir = "/var/www/htdocs/buetow.org/self/gogios"
+	// (httpdRootHosts; relayd admits those names only from the home egress
+	// addresses) and on the wg0 listener (httpd.conf.tmpl, GogiosWG0), which
+	// the peer's Gogios and f3sctl read (task or4). It is outside
+	// legacyGogiosReportDir's self tree on purpose.
+	gogiosReportDir = "/var/www/htdocs/gogios"
+	// legacyGogiosReportDir is where the report lived until task or4 (and
+	// Gogios' compiled-in HTMLStatusFile default): inside the self tree,
+	// which every frontend FQDN, and every Host relayd routes to httpd
+	// without a server of its own, serves with a directory listing. The
+	// Gogios task removes it; httpd answers /gogios* there with 403.
+	legacyGogiosReportDir = "/var/www/htdocs/buetow.org/self/gogios"
 	// gogiosWG0Port is the port of httpd's wg0-only Gogios listener. It is
 	// 8080 because httpd already binds the wildcard *:80; on the wg0
 	// addresses 8080 is free (httpd's other 8080 servers are loopback only).
@@ -164,13 +172,15 @@ func (Monitoring) Gogios() {
 		cleanup := cleanupLegacyGogios()
 		gogios := Package("gogios", WithEnv(map[string]string{"PKG_PATH": customOpenBSDPackages}), IsLatest, DependsOn(cleanup))
 		account := frontendAccount(serviceAccount{Name: "_gogios", Home: gogiosStateDir})
-		statusDir := Dir(gogiosReportDir, Perm(0o755, "_gogios:_gogios"), DependsOn(account))
+		statusDir := gogiosReportDirectory(account)
 		// Private: only Gogios needs its state; the reports are in statusDir.
 		stateDir := Dir(gogiosStateDir, Perm(0o700, "_gogios:_gogios"), DependsOn(account))
 		mute := installMuteControl(account)
 		// The config names check_status_file, so the plugin comes first.
 		statusPlugin := installStatusFilePlugin()
 		config := File("/etc/gogios.json", WithContent(renderGogios(server)), Perm(0o640, "root:_gogios"), DependsOn(plugins, gogios, statusDir, stateDir, mute, statusPlugin))
+		// Only once Gogios writes to gogiosReportDir.
+		NoDir(legacyGogiosReportDir, WithPrune, DependsOn(config))
 		syncthing := installSyncthingPlugin(syncthingSource, account)
 		if syncthing == nil {
 			return
@@ -196,6 +206,23 @@ func (Monitoring) Gogios() {
 			WithoutLine("chown _gogios /var/run/gogios"),
 			RootOwned, WithName("gogios-rc-local"), DependsOn(config, mute))
 	})
+}
+
+// gogiosReportDirectory declares gogiosReportDir and returns the resource
+// the configuration waits for. On the move out of legacyGogiosReportDir
+// (task or4) it first copies the last report there, so the peer's next
+// PeerURL fetch over wg0 and f3sctl find a fresh one instead of a 404 before
+// this frontend's next */5 run writes its own. The copy keeps the _gogios
+// owner (cp -p as root) and runs only while the new directory has no report
+// and the legacy one still has one, so it is a no-op once the legacy
+// directory is gone; drop it then.
+func gogiosReportDirectory(account Resource) Resource {
+	dir := Dir(gogiosReportDir, Perm(0o755, "_gogios:_gogios"), DependsOn(account))
+	legacy := legacyGogiosReportDir + "/index"
+	return Command("cp", List("-p", legacy+".html", legacy+".json", gogiosReportDir+"/"),
+		OnlyIf("test", List("-f", legacy+".json")),
+		Unless("test", List("-f", gogiosReportDir+"/index.json")),
+		DependsOn(dir), WithName("gogios-seed-report-dir"))
 }
 
 // staleDNSRoleFiles are the role caches the retired dns-failover rotation kept
