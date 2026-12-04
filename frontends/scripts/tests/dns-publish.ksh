@@ -16,13 +16,18 @@
 # keeps the journal and refuses later publications until NSD starts; a
 # stopped NSD is left alone; a finished run releases the publication lock;
 # a live publisher's lock makes a Gonf (role-less) run wait and fail, a
-# failover (-r) run exit 0, and is never stolen; a zone that fails
+# failover (-r) run exit 0, and is never stolen; the Gonf run sleeps one
+# second LOCK_WAIT_SECONDS times (3 here) before it fails, while a failover
+# run and a run that finds the lock free never sleep; a zone that fails
 # nsd-checkzone refuses publication instead of installing the broken zone
 # (fb2), and the same change publishes once nsd-checkzone passes; without a
 # state file the role follows the weekly preferred role (Standby in even UTC
 # weeks), and a former NSD secondary's first serial continues from its
 # transferred zone. date(1) is faked for `+%U` so the role does not depend on
 # the real calendar week (FAKE_WEEK, default an odd week: the Master role).
+# The fake sleep returns at once and logs each call to $sleeps (reset by
+# every run_case), so the lock cases can count how long a run waited; the
+# copy calls it by path, as ksh93's builtin sleep ignores PATH.
 
 set -eu
 
@@ -33,14 +38,18 @@ trap 'rm -rf "$work"' EXIT
 fake=$work/bin
 root=$work/root
 log=$work/actions.log
+sleeps=$work/sleeps
 state=$work/nsd.state
 lock=$root/gonf-publisher/lock
 journal=$root/gonf-publisher/journal
 mkdir -p "$fake" "$root/etc/gonf-publisher/zones"
 print running >"$state"
 
+# ksh93 has a builtin sleep that PATH cannot override, so the copy calls the
+# fake by its path; OpenBSD's ksh would find it on PATH either way.
 sed \
     -e "s|/var/nsd|$root|g" \
+    -e "s|^\\([[:space:]]*\\)sleep |\\1$fake/sleep |" \
     -e "s|/usr/local/bin/gonf|$fake/gonf|" \
     -e "s|^readonly LOCK_WAIT_SECONDS=.*|readonly LOCK_WAIT_SECONDS=3|" \
     "$script_dir/dns-publish.ksh" >"$work/dns-publish.ksh"
@@ -58,9 +67,9 @@ case "$*" in
 esac
 EOF
 
-cat >"$fake/sleep" <<'EOF'
+cat >"$fake/sleep" <<EOF
 #!/bin/sh
-exit 0
+echo "sleep \$*" >>"$sleeps"
 EOF
 
 cat >"$fake/rcctl" <<EOF
@@ -171,6 +180,7 @@ run_case() {
     name=$1 want_status=$2 expected=$3
     shift 3
     : >"$log"
+    : >"$sleeps"
     if (
         while [ $# -gt 0 ] && [ "$1" != -- ]; do
             export "${1?}"
@@ -193,6 +203,12 @@ run_case() {
 }
 
 running() { [ "$(cat "$state")" = running ]; }
+# slept count: the last run_case called sleep 1 exactly count times and never
+# slept any other duration (awk, as OpenBSD's wc pads its count).
+slept() {
+    [ "$(awk '$0 == "sleep 1" { n++ } END { print n + 0 }' "$sleeps")" -eq "$1" ] &&
+        [ "$(awk 'END { print NR }' "$sleeps")" -eq "$1" ]
+}
 stopped() { ! running; }
 
 run_case "first publication restarts" 0 "rcctl restart nsd"
@@ -241,8 +257,10 @@ check "a finished run releases its lock" test ! -e "$lock"
 # that has work to do, and must survive it. The owner's start time comes from
 # the publisher's own process_start, not from a copy of its normalization:
 # OpenBSD's ps pads `lstart` with trailing blanks, which process_start keeps
-# as one trailing space, so a harness that trimmed it (as gt4 found) recorded
-# a different start and the live lock looked stale under OpenBSD's ksh only.
+# as one trailing space (part of the recorded start on OpenBSD; harmless, as
+# every owner comparison in the script goes through process_start). A harness
+# that trimmed it (as gt4 found) recorded a different start, and the live lock
+# looked stale under OpenBSD's ksh only.
 eval "$(sed -n '/^process_start() {$/,/^}$/p' "$script_dir/dns-publish.ksh")"
 owner_start=$(process_start $$) || { print -u2 "cannot load process_start from dns-publish.ksh"; exit 1; }
 mkdir -m 700 "$lock"
@@ -253,10 +271,13 @@ mkdir -m 700 "$lock"
 } >"$lock/owner"
 printf 'serial @SERIAL@\nwww A @MASTER_IPV4@\n' >"$inputs/zones/example.org.zone.tpl"
 run_case "a Gonf run waits for a live lock, then fails" 75 ""
+check "it waited LOCK_WAIT_SECONDS (3) one-second sleeps" slept 3
 run_case "a failover run skips a live lock" 0 "" -- -r fishfinger
+check "the failover run did not wait" slept 0
 check "the live publisher's lock is kept" test -f "$lock/owner"
 rm -rf "$lock"
 run_case "the change is published once the lock is gone" 0 "nsd-control reload"
+check "a free lock is taken without waiting" slept 0
 
 # validate_candidate is called as 'validate_candidate || ...', which disables
 # ksh's set -e inside the whole function; a nsd-checkzone that fails inside
