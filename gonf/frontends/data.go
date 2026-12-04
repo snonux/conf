@@ -146,6 +146,11 @@ var acmeHosts = []string{
 	"buetow.org",
 	"git.buetow.org",
 	"paul.buetow.org",
+	// blog.buetow.org only redirects to foo.zone (httpd.conf.tmpl); it
+	// needs its certificates and relayd routes like the other redirect
+	// names. A Rexfile cleanup (3c17bcf, 2026-01-21) dropped it from this
+	// list by accident, so its certificates expired in April 2026 (task ft4).
+	"blog.buetow.org",
 	// Joern preview DNS is intentionally fixed to blowfish (standby to
 	// fishfinger); the existing manual DNS entries keep that preview policy.
 	"joern.buetow.org",
