@@ -14,16 +14,18 @@ and labels as before; latest was not touched.
 The Go suite passed except `internal/mediatype` TestMIMETypeForExt (mkv,
 webm), which fails identically on Go 1.26.10 and 1.27.3: a stale test at
 021e6fe, not a toolchain regression. It pinned the author host's
-shared-mime-info answers; the runtime image has no OS MIME database and
-always serves the code's fallback table. Fixed in player 5977f16e (task
-1t4): the test now derives its expectation from the host database and pins
-the fallback table separately; no code change, so no rebuild. A disposable
-nonroot instance on a fresh DB answered healthz/readyz 200, logged
-version=0.20.0, ran as UID 65534 and the binary reports go1.27.4. No schema
-change. Held snapshot before the chart push:
-zdata/enc/nfsdata@ds4-before-player-xplayer-20261203, hold
-ds4-player-xplayer. Charts player 0.1.24, xplayer 0.1.22. Rollback is the
-021e6fe tag.
+shared-mime-info answers; the runtime image has no OS MIME database, so only
+Go's built-in table answers (jpg, png, gif, webp, avif, svg with the same
+values) and every video and audio extension comes from the code's fallback
+table. Fixed in player 5977f16e and 2516b8a2 (task 1t4): the system lookup
+is now an injectable variable and the tests stub it, once empty (every case
+must hit the fallback) and once with a sentinel (the system answer wins);
+behaviour is unchanged, so no rebuild. A disposable nonroot instance on a
+fresh DB answered healthz/readyz 200, logged version=0.20.0, ran as UID
+65534 and the binary reports go1.27.4. No schema change. Held snapshot
+before the chart push: zdata/enc/nfsdata@ds4-before-player-xplayer-20261203,
+hold ds4-player-xplayer. Charts player 0.1.24, xplayer 0.1.22. Rollback is
+the 021e6fe tag.
 
 On 2026-12-04 (task 1t4) the isolated player-trash-test instance moved to
 the same image, pinned by tag and digest in
