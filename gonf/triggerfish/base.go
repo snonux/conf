@@ -3,15 +3,15 @@ package triggerfish
 
 import (
 	"fmt"
-	"github.com/snonux/conf/gonf/etchosts"
-	"github.com/snonux/conf/gonf/fleetfiles"
+	"git.buetow.org/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/fleetfiles"
 
-	"github.com/snonux/conf/gonf/goprecords"
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/goprecords"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
-//go:generate go run github.com/snonux/gonf/cmd/gonf-desc
+//go:generate go run git.buetow.org/gonf/cmd/gonf-desc
 
 // Base manages privileges, uptime collection and uploads.
 type Base struct{ RequiresRoot }

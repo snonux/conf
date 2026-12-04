@@ -3,7 +3,7 @@ package rnodes
 import (
 	"fmt"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // NFS client side of the r-nodes: the k3s volumes are an NFSv4 mount of

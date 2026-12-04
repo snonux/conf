@@ -3,8 +3,8 @@ package freebsd
 import (
 	"fmt"
 
-	"github.com/snonux/conf/gonf/labdns"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/labdns"
+	. "git.buetow.org/gonf/api"
 )
 
 // Resolver owns a FreeBSD host's nameserver. Until 2026-11-09

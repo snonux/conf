@@ -3,9 +3,9 @@ package frontends
 import (
 	"fmt"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/wireguard"
+	"git.buetow.org/conf/gonf/wireguard"
 )
 
 // WireGuard owns the WireGuard bits of the OpenBSD frontends that

@@ -1,11 +1,11 @@
 package rnodes
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/etchosts"
-	"github.com/snonux/conf/gonf/fleetfiles"
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/fleetfiles"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Base manages the host baseline r0-r2 were installed with by hand (f3s blog

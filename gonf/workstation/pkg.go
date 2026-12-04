@@ -1,8 +1,8 @@
 package workstation
 
 import (
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // Pkg contains tasks that mutate the system package database.

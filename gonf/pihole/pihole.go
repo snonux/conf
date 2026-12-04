@@ -4,11 +4,11 @@ package pihole
 import (
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/etchosts"
-	"github.com/snonux/conf/gonf/paths"
-	"github.com/snonux/conf/gonf/rocky"
+	"git.buetow.org/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/rocky"
 )
 
 // Deployment owns the compose file and the LAN wildcard of the Pi-hole

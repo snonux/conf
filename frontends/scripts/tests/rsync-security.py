@@ -29,11 +29,11 @@ import (
     "context"
     "fmt"
     "os"
-    "github.com/snonux/conf/gonf/cluster"
-    "github.com/snonux/conf/gonf/tasks"
-    "github.com/snonux/gonf/api"
-    "github.com/snonux/gonf/cli"
-    "github.com/snonux/gonf/secret"
+    "git.buetow.org/conf/gonf/cluster"
+    "git.buetow.org/conf/gonf/tasks"
+    "git.buetow.org/gonf/api"
+    "git.buetow.org/gonf/cli"
+    "git.buetow.org/gonf/secret"
 )
 func main() {
     api.SetSecretProvider(secret.ProviderFunc(func(_ context.Context, ref secret.Ref) ([]byte, error) {

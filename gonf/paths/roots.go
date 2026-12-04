@@ -5,7 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Controller checkouts outside this repository that recipes read source

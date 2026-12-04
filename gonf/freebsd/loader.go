@@ -1,7 +1,7 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Loader owns individual lines of /boot/loader.conf on the f-hosts. The file

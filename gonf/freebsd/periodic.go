@@ -3,7 +3,7 @@ package freebsd
 import (
 	"fmt"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Periodic tunes periodic(8) on the f-hosts: when it runs, what it walks, and

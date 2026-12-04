@@ -1,7 +1,7 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Uplink owns the rc.conf line of the f-hosts' physical lab NIC re0, which

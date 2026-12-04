@@ -1,7 +1,7 @@
 package workstation
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // earthStunnelConfig is Earth's NFS-over-TLS client: the loopback listener

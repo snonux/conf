@@ -4,11 +4,11 @@ import (
 	"os"
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/fleetfiles"
-	"github.com/snonux/conf/gonf/goprecords"
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/fleetfiles"
+	"git.buetow.org/conf/gonf/goprecords"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 const dailyLocal = "/etc/daily.local"

@@ -2,20 +2,20 @@
 package tasks
 
 import (
-	"github.com/snonux/conf/gonf/cluster"
-	"github.com/snonux/conf/gonf/dtail"
-	"github.com/snonux/conf/gonf/freebsd"
-	"github.com/snonux/conf/gonf/frontends"
-	"github.com/snonux/conf/gonf/garage"
-	"github.com/snonux/conf/gonf/netbsd"
-	"github.com/snonux/conf/gonf/openbsd"
-	"github.com/snonux/conf/gonf/pihole"
-	"github.com/snonux/conf/gonf/rnodes"
-	"github.com/snonux/conf/gonf/rocky"
-	"github.com/snonux/conf/gonf/triggerfish"
-	"github.com/snonux/conf/gonf/wireguard"
-	"github.com/snonux/conf/gonf/workstation"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/cluster"
+	"git.buetow.org/conf/gonf/dtail"
+	"git.buetow.org/conf/gonf/freebsd"
+	"git.buetow.org/conf/gonf/frontends"
+	"git.buetow.org/conf/gonf/garage"
+	"git.buetow.org/conf/gonf/netbsd"
+	"git.buetow.org/conf/gonf/openbsd"
+	"git.buetow.org/conf/gonf/pihole"
+	"git.buetow.org/conf/gonf/rnodes"
+	"git.buetow.org/conf/gonf/rocky"
+	"git.buetow.org/conf/gonf/triggerfish"
+	"git.buetow.org/conf/gonf/wireguard"
+	"git.buetow.org/conf/gonf/workstation"
+	. "git.buetow.org/gonf/api"
 )
 
 // Register makes every current recipe group and its deployment aggregate

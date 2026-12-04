@@ -1,9 +1,9 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/mailbox"
+	"git.buetow.org/conf/gonf/mailbox"
 )
 
 // RootMail stops the f-hosts filling root's mailbox (task 2k2). DMA delivers

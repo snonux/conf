@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // The aux service of a host marked StatusHost.Aux (task ts4): a container

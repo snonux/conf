@@ -1,9 +1,9 @@
 package rocky
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // KernelAudit deploys the daily Raspberry Pi kernel CVE audit (task 752) to

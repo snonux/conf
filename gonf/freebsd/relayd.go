@@ -1,9 +1,9 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Relayd manages the LAN ingress of the k3s cluster on the CARP pair f0/f1

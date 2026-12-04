@@ -1,9 +1,9 @@
 package netbsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // The WireGuard watchdog for pi0/pi1. The mesh link is the userspace

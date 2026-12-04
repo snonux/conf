@@ -1,6 +1,6 @@
 package cluster
 
-import "github.com/snonux/conf/gonf/freebsd"
+import "git.buetow.org/conf/gonf/freebsd"
 
 // Per-host vm-bhyve guests of the f-hosts (task ek2), attached in
 // registerFreeBSD. The values are the live ones of 2026-09-25, except

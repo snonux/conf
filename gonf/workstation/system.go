@@ -4,10 +4,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/snonux/conf/gonf/etchosts"
-	"github.com/snonux/conf/gonf/fleetfiles"
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/fleetfiles"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // System contains root-owned configuration outside the package database.

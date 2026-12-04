@@ -1,7 +1,7 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Microcode installs the Intel CPU microcode for early loading by the boot

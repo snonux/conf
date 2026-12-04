@@ -1,9 +1,9 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Zusb installs the load/unload scripts of the removable zusb backup pool

@@ -1,7 +1,7 @@
 package wireguard
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // groupOtherBits matches a file with any group or other permission bit. It

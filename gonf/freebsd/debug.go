@@ -1,7 +1,7 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Debug installs the tools used to read a kernel crash dump on the f-hosts.

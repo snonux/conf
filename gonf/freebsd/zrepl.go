@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Zrepl manages zrepl on the f-hosts (f3s-storage skill, references/zrepl.md):

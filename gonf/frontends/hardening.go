@@ -1,6 +1,6 @@
 package frontends
 
-import . "github.com/snonux/gonf/api"
+import . "git.buetow.org/gonf/api"
 
 const accessLogRotation = `/var/www/logs/access.log	root:_dserver	640  7    102400    $W0   Z "pkill -USR1 -u root -U root -x httpd"`
 

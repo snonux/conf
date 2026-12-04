@@ -1,6 +1,6 @@
 package cluster
 
-import "github.com/snonux/conf/gonf/freebsd"
+import "git.buetow.org/conf/gonf/freebsd"
 
 // Per-host zrepl jobs and ZFS key datasets of the f-hosts (task hk2),
 // attached in registerFreeBSD. The values are the live ones of 2026-09-25

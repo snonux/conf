@@ -11,10 +11,10 @@ import (
 	"strings"
 	"text/template"
 
-	"github.com/snonux/conf/gonf/garage"
-	. "github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/plan"
-	"github.com/snonux/gonf/secret"
+	"git.buetow.org/conf/gonf/garage"
+	. "git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/plan"
+	"git.buetow.org/gonf/secret"
 )
 
 type input struct {

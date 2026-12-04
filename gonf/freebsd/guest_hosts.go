@@ -1,6 +1,6 @@
 package freebsd
 
-import . "github.com/snonux/gonf/api"
+import . "git.buetow.org/gonf/api"
 
 // GuestHosts adopts only the standalone guest's host database, not its baseline.
 type GuestHosts struct{ RequiresRoot }

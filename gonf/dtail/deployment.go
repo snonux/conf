@@ -7,8 +7,8 @@ import (
 	"net"
 	"os"
 
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // ServerHost is dserver's per-host inventory. BindAddress is a concrete LAN or

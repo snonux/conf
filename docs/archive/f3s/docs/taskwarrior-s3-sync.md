@@ -323,7 +323,7 @@ option requires this migration first.
   so a migration can be walked back; what does not survive either way is the
   undo history.
 * **`ask` / hexai — verified compatible.** The `ask` CLI
-  (`github.com/snonux/hexai` v0.42.6) shells out to whatever `task` is first in
+  (`git.buetow.org/hexai` v0.42.6) shells out to whatever `task` is first in
   `PATH` (`exec.LookPath("task")`) and parses `task export` JSON. It was run
   against the migrated 3.4.2 database and worked unmodified; see the rehearsal
   below.

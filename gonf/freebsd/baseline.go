@@ -1,7 +1,7 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Baseline owns the base-system keys of /etc/rc.conf and /etc/sysctl.conf

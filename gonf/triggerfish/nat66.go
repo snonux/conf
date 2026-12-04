@@ -1,8 +1,8 @@
 package triggerfish
 
 import (
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // nat66EgressCommand keeps the NAT66 egress table current (assets/nat66-egress).

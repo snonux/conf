@@ -1,7 +1,7 @@
 package frontends
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // goVanityHost serves forge-neutral project URLs: Go import paths

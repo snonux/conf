@@ -1,12 +1,12 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
-// F3sctl manages the restricted account f3sctl (github.com/snonux/f3sctl) on
+// F3sctl manages the restricted account f3sctl (git.buetow.org/f3sctl) on
 // pi0/pi1 logs in as to stop guests, power a host off and export the zusb
 // pool (f3s/freebsd-hosts/f3sctl/README.md, blog part 10). Until task jk2 it
 // was set up by hand with setup-agent-freebsd.sh (removed with jk2);

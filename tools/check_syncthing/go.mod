@@ -1,4 +1,4 @@
-module github.com/snonux/conf/tools/check_syncthing
+module git.buetow.org/conf/tools/check_syncthing
 
 go 1.26
 

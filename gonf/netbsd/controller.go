@@ -1,9 +1,9 @@
 package netbsd
 
 import (
-	"github.com/snonux/conf/gonf/endpointfiles"
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/endpointfiles"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // Controller owns the accepted full inventory overlay, retaining compiled paths.

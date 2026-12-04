@@ -3,9 +3,9 @@ package freebsd
 import (
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // ZfsKeys manages the boot-time loading of the ZFS encryption keys on the

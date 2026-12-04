@@ -54,7 +54,7 @@ def main():
                         'return renderGogios(MustServer(name))\n}\n')
         main = work / 'main.go'
         main.write_text('package main\nimport("fmt";"os";'
-                        '"github.com/snonux/conf/gonf/frontends")\nfunc main(){'
+                        '"git.buetow.org/conf/gonf/frontends")\nfunc main(){'
                         'fmt.Print(frontends.PeerCertificateFixture(os.Args[1]))}\n')
         overlay = {str(ROOT / 'gonf/frontends/ro3_fixture.go'): str(shim)}
         overlay_file = work / 'overlay.json'

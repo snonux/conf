@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/snonux/conf/tools/check_syncthing/internal"
+	"git.buetow.org/conf/tools/check_syncthing/internal"
 )
 
 func main() {

@@ -5,9 +5,9 @@ import (
 	"strconv"
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Carp manages the CARP layer of the storage pair f0/f1 (the f3s-storage-ha

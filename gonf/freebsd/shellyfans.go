@@ -10,9 +10,9 @@ import (
 	"os"
 	"time"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // ShellyFans installs the boot-time rack-fan switch on the f-hosts (f3s

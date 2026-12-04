@@ -6,10 +6,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/dtail"
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/dtail"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // customOpenBSDPackages is shared by both frontends and must name the

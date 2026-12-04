@@ -4,9 +4,9 @@
 package openbsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // unattendedServicesAsset is the operator-edited daemon restart list

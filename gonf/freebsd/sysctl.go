@@ -1,6 +1,6 @@
 package freebsd
 
-import . "github.com/snonux/gonf/api"
+import . "git.buetow.org/gonf/api"
 
 // sysctlsPreservingIDs keeps the existing file and live-command identities.
 // Sysctls uses new sysctl.<key> command names; this consumer adapter retains

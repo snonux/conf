@@ -1,8 +1,8 @@
-module github.com/snonux/conf/gonf
+module git.buetow.org/conf/gonf
 
 go 1.26.4
 
-require github.com/snonux/gonf v0.25.2
+require git.buetow.org/gonf v0.26.0
 
 require (
 	filippo.io/age v1.3.2 // indirect

@@ -1,8 +1,8 @@
 package netbsd
 
 import (
-	"github.com/snonux/conf/gonf/labdns"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/labdns"
+	. "git.buetow.org/gonf/api"
 )
 
 // Resolver owns pi0/pi1's /etc/resolv.conf (task u54). The bake script used

@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // localOnlyIPv6Policy keeps router autoconfiguration and temporary addressing

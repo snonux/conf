@@ -3,8 +3,8 @@ package frontends
 import (
 	"fmt"
 
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // statusFilePlugin reads a host's status file over WireGuard

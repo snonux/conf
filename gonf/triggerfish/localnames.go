@@ -1,9 +1,9 @@
 package triggerfish
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/etchosts"
 )
 
 // unboundLocalDir holds the unbound fragments that are not part of the

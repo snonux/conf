@@ -1,9 +1,9 @@
 package netbsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // The daily vulnerability audit of pi0/pi1 (task 652,

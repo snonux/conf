@@ -1,9 +1,9 @@
 package rnodes
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // K3s manages the k3s server configuration files on r0-r2 (task pk2), NOT

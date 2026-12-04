@@ -1,7 +1,7 @@
 package etchosts
 
 import (
-	"github.com/snonux/conf/gonf/frontends"
+	"git.buetow.org/conf/gonf/frontends"
 )
 
 // earthLAN are the non-rack rows (first listed for the laptop). hostRows

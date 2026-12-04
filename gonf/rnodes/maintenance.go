@@ -2,9 +2,9 @@
 package rnodes
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Maintenance carries the root-only r-node maintenance tasks. Register it

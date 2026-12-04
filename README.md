@@ -21,7 +21,7 @@ Helm charts, host scripts.
 
 | Path | Content |
 |---|---|
-| `gonf/` | gonf recipes (Go module `github.com/snonux/conf/gonf`), run with `./gonf.sh` |
+| `gonf/` | gonf recipes (Go module `git.buetow.org/conf/gonf`), run with `./gonf.sh` |
 | `gonf.sh` | wrapper: `cd gonf && go run ./cmd/gonf "$@"` |
 | `frontends/` | assets for the OpenBSD frontends blowfish and fishfinger, plus scripts for every OS ([README](frontends/README.md)) |
 | `f3s/` | f3s homelab: k3s apps and Helm charts, ArgoCD apps, FreeBSD host scripts, Pi setup, docs |
@@ -33,7 +33,7 @@ Helm charts, host scripts.
 
 ## gonf
 
-The library is `github.com/snonux/gonf` (`~/git/gonf`, its
+The library is `git.buetow.org/gonf` (`~/git/gonf`, its
 [reference](https://github.com/snonux/gonf/blob/main/docs/reference.md)).
 The recipes pin gonf v0.25.0 in `gonf/go.mod`, supporting plan schemas
 through 31 for the migrated DSL helpers and destination policies.

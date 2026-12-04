@@ -23,7 +23,7 @@ PREFIXES = ('', 'www.', 'standby.')
 # Render destination templates through the production RenderTemplate engine,
 # rather than reconstructing acmeData or substituting template directives.
 RENDERER = r'''package main
-import("bufio";"encoding/base64";"encoding/json";"fmt";"os";"github.com/snonux/gonf/api")
+import("bufio";"encoding/base64";"encoding/json";"fmt";"os";"git.buetow.org/gonf/api")
 func main(){f,e:=os.Open(os.Args[1]);if e!=nil{panic(e)};defer f.Close();s:=bufio.NewScanner(f);s.Buffer(make([]byte,1024),4<<20)
 for s.Scan(){var d map[string]any;if e=json.Unmarshal(s.Bytes(),&d);e!=nil{panic(e)};if d["op"]!="file"{continue};p,_:=d["path"].(string)
 if p!="/etc/acme-client.conf"&&p!="/usr/local/bin/acme.sh"&&p!="/etc/httpd.conf"&&p!="/etc/relayd.conf"&&p!="/etc/gogios.json"{continue}

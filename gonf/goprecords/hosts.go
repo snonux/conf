@@ -1,6 +1,6 @@
 package goprecords
 
-import "github.com/snonux/conf/gonf/paths"
+import "git.buetow.org/conf/gonf/paths"
 
 // ClientHost is a host's goprecords identity for EachHost: Host is the
 // GOPRECORDS_HOST uploads are filed under and the name its token was issued

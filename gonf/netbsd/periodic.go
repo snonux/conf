@@ -1,9 +1,9 @@
 package netbsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/mailbox"
+	"git.buetow.org/conf/gonf/mailbox"
 )
 
 // Periodic sends the output of NetBSD's /etc/daily and /etc/weekly on

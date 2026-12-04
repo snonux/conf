@@ -1,3 +1,3 @@
 package openbsd
 
-//go:generate go run github.com/snonux/gonf/cmd/gonf-desc
+//go:generate go run git.buetow.org/gonf/cmd/gonf-desc

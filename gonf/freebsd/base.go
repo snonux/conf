@@ -1,11 +1,11 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/etchosts"
-	"github.com/snonux/conf/gonf/fleetfiles"
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/fleetfiles"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Base manages the host baseline every f-host shares: /etc/hosts, doas.conf,

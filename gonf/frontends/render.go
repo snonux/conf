@@ -3,7 +3,7 @@ package frontends
 import (
 	"fmt"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // renderControllerTemplate renders the native text/template asset at

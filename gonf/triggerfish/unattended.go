@@ -1,8 +1,8 @@
 package triggerfish
 
 import (
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // Unattended installs official-mirror updates without rebooting the router.

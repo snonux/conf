@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/snonux/conf/gonf/hostfirewall"
-	"github.com/snonux/conf/gonf/paths"
-	"github.com/snonux/conf/gonf/rocky"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/hostfirewall"
+	"git.buetow.org/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/rocky"
+	. "git.buetow.org/gonf/api"
 )
 
 // Firewall stages the Pi source guard alongside the existing firewalld policy.

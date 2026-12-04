@@ -30,7 +30,7 @@
 // /etc/hosts.
 package etchosts
 
-import "github.com/snonux/conf/gonf/frontends"
+import "git.buetow.org/conf/gonf/frontends"
 
 // lanZone is the network a LAN row's endpoint lives in; it selects how the
 // canonical address is derived from the row's former address.

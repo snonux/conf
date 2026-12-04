@@ -1,9 +1,9 @@
 package rnodes
 
 import (
-	"github.com/snonux/conf/gonf/hostfirewall"
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/hostfirewall"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // Firewall stages the r-node source guard independently of kube-proxy/flannel.

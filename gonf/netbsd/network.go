@@ -3,8 +3,8 @@ package netbsd
 import (
 	"net/netip"
 
-	"github.com/snonux/conf/gonf/paths"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/paths"
+	. "git.buetow.org/gonf/api"
 )
 
 // Network owns pi0/pi1's steady lab addressing and NPF policy (task b74).

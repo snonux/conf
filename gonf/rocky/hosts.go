@@ -1,9 +1,9 @@
 package rocky
 
 import (
-	"github.com/snonux/conf/gonf/etchosts"
-	"github.com/snonux/conf/gonf/fleetfiles"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/fleetfiles"
+	. "git.buetow.org/gonf/api"
 )
 
 // HostFile manages the Pi/standalone fleet block; rnodes.Base owns r-node hosts.

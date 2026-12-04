@@ -1,9 +1,9 @@
 package rocky
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Status publishes a small JSON status file on pi2/pi3 that the frontends'

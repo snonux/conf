@@ -1,8 +1,8 @@
 package rocky
 
 import (
-	"github.com/snonux/conf/gonf/labdns"
-	. "github.com/snonux/gonf/api"
+	"git.buetow.org/conf/gonf/labdns"
+	. "git.buetow.org/gonf/api"
 )
 
 // Resolver owns the nameserver of the Rocky hosts (pi2, pi3, r0-r2 and the

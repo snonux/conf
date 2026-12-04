@@ -3,7 +3,7 @@ package freebsd
 import (
 	"strings"
 
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // Bhyve manages vm-bhyve on the f-hosts: its packages, its rc.conf keys, the

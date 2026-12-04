@@ -1,10 +1,10 @@
 package freebsd
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/goprecords"
-	"github.com/snonux/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/goprecords"
+	"git.buetow.org/conf/gonf/paths"
 )
 
 // Goprecords manages the hourly uptimed upload to goprecords on f0-f3 (task

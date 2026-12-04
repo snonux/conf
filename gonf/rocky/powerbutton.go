@@ -1,7 +1,7 @@
 package rocky
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 )
 
 // PowerButton makes an ACPI power-button press that a Rocky bhyve guest

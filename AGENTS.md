@@ -2,7 +2,7 @@
 
 This repository is the **homelab configuration** (recipes, scripts, cluster
 inventory). The configuration-management **library** lives separately at
-`~/git/gonf` (`github.com/snonux/gonf`).
+`~/git/gonf` (`git.buetow.org/gonf`).
 
 ## Where is more information about this setup
 
@@ -28,7 +28,7 @@ IP inventory live in IQ; deployment recipes remain here.
 1. Strip conf names (`blowfish`, `pi2`, …). Use `a.example`-style hosts.
 2. Assert the **API contract** (e.g. `Hosts()` round-trips `Port` and
    `Privilege`; omitting `WithSSHPort` leaves `Port == 0`).
-3. Commit and tag in `~/git/gonf`, then `go get github.com/snonux/gonf@v…`
+3. Commit and tag in `~/git/gonf`, then `go get git.buetow.org/gonf@v…`
    in `./gonf`.
 
 ## Layout of `./gonf`
@@ -138,7 +138,7 @@ Service("httpd", WithFlags(""), WithRestart, OnChange(config))
   repeat `Privileged()`; `Unprivileged()` opts one method out (see
   `frontends_ping`). Never need an `Operational()` task: the dependent would
   drop out of its aggregate.
-- One import: `. "github.com/snonux/gonf/api"` (it re-exports the resource
+- One import: `. "git.buetow.org/gonf/api"` (it re-exports the resource
   options, the inventory, `Refuse` and `Dependency`). Never also dot-import
   `api/options`.
 - Inventory: `WithSSHDomain` in a `HostDefaults` bundle gives

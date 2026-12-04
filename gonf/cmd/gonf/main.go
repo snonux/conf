@@ -4,16 +4,16 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/snonux/conf/gonf/cluster"
-	"github.com/snonux/conf/gonf/freebsd"
-	"github.com/snonux/conf/gonf/garage"
-	"github.com/snonux/conf/gonf/paths"
-	"github.com/snonux/conf/gonf/tasks"
-	"github.com/snonux/conf/gonf/triggerfish"
-	"github.com/snonux/gonf/api"
-	"github.com/snonux/gonf/cli"
-	"github.com/snonux/gonf/secret"
-	"github.com/snonux/gonf/secret/foostore"
+	"git.buetow.org/conf/gonf/cluster"
+	"git.buetow.org/conf/gonf/freebsd"
+	"git.buetow.org/conf/gonf/garage"
+	"git.buetow.org/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/tasks"
+	"git.buetow.org/conf/gonf/triggerfish"
+	"git.buetow.org/gonf/api"
+	"git.buetow.org/gonf/cli"
+	"git.buetow.org/gonf/secret"
+	"git.buetow.org/gonf/secret/foostore"
 )
 
 func main() {

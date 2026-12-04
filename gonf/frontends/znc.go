@@ -1,6 +1,6 @@
 package frontends
 
-import . "github.com/snonux/gonf/api"
+import . "git.buetow.org/gonf/api"
 
 // OptsWgZNC keeps the private ZNC migration a deliberate by-name operation.
 func (Web) OptsWgZNC() TaskOptions { return TaskOptions{Operational()} }

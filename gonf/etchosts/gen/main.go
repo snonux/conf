@@ -11,7 +11,7 @@ import (
 	"os"
 	"strings"
 
-	"github.com/snonux/conf/gonf/etchosts"
+	"git.buetow.org/conf/gonf/etchosts"
 )
 
 func main() {

@@ -103,7 +103,7 @@ in gonf's own package rather than adding library tests under conf/gonf.
 ```sh
 python3 -m unittest discover -s f3s/pi-netbsd/tests -p test_goprecords_plan.py
 cd gonf
-go test github.com/snonux/gonf/resource/cron \
+go test git.buetow.org/gonf/resource/cron \
   -run 'TestAdoptLegacyCommand|TestAdoptUnmanaged|TestApplyMocked' -count=1
 ```
 

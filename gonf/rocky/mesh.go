@@ -1,10 +1,10 @@
 package rocky
 
 import (
-	. "github.com/snonux/gonf/api"
+	. "git.buetow.org/gonf/api"
 
-	"github.com/snonux/conf/gonf/paths"
-	"github.com/snonux/conf/gonf/rnodes"
+	"git.buetow.org/conf/gonf/paths"
+	"git.buetow.org/conf/gonf/rnodes"
 )
 
 // Mesh sets up the WireGuard bits of the Rocky Pis (pi2/pi3) that

@@ -1,7 +1,7 @@
 // Package workstation manages privileged Fedora workstation configuration.
 package workstation
 
-import . "github.com/snonux/gonf/api"
+import . "git.buetow.org/gonf/api"
 
 // Register keeps workstation tasks separate from every server aggregate.
 // Existing task names remain available from conf; package tasks retain their
