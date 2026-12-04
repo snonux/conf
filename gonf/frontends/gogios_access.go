@@ -1,6 +1,7 @@
 package frontends
 
 import (
+	"errors"
 	"fmt"
 	"net/netip"
 	"strings"
@@ -34,31 +35,62 @@ var gogiosAllowedSourcesSecret = paths.FrontendSecret("gogios/allowed-sources")
 // gogiosAllowedSources parses the secret's content into relayd "from"
 // operands: addresses as such, prefixes masked to their network. An empty
 // list or a line that is neither an address nor a prefix is an error that
-// names only the line number, never the value.
+// names only the line number, never the value. The steps are small helpers
+// (sourceLines, parseAllowedSource) so each stays simple without tests in
+// this tree (conf AGENTS.md: no *_test.go under ./gonf).
 func gogiosAllowedSources(content string) ([]string, error) {
 	var sources []string
-	for number, line := range strings.Split(content, "\n") {
-		if comment := strings.IndexByte(line, '#'); comment >= 0 {
-			line = line[:comment]
+	for _, line := range sourceLines(content) {
+		source, err := parseAllowedSource(line.text)
+		if err != nil {
+			return nil, fmt.Errorf("%s line %d: %w", gogiosAllowedSourcesSecret, line.number, err)
 		}
-		line = strings.TrimSpace(line)
-		if line == "" {
-			continue
-		}
-		if prefix, err := netip.ParsePrefix(line); err == nil {
-			sources = append(sources, prefix.Masked().String())
-			continue
-		}
-		address, err := netip.ParseAddr(line)
-		if err != nil || address.Zone() != "" {
-			return nil, fmt.Errorf("%s line %d: not an IP address or prefix", gogiosAllowedSourcesSecret, number+1)
-		}
-		sources = append(sources, address.String())
+		sources = append(sources, source)
 	}
 	if len(sources) == 0 {
 		return nil, fmt.Errorf("%s: no allowed source", gogiosAllowedSourcesSecret)
 	}
 	return sources, nil
+}
+
+// sourceLine is one non-empty line of the secret, with its 1-based number.
+type sourceLine struct {
+	number int
+	text   string
+}
+
+// sourceLines returns content's lines without comments ("#" to the end of
+// the line) and surrounding blanks, skipping lines left empty.
+func sourceLines(content string) []sourceLine {
+	var lines []sourceLine
+	for index, line := range strings.Split(content, "\n") {
+		if text := strings.TrimSpace(stripComment(line)); text != "" {
+			lines = append(lines, sourceLine{number: index + 1, text: text})
+		}
+	}
+	return lines
+}
+
+// stripComment returns line up to its first "#".
+func stripComment(line string) string {
+	if comment := strings.IndexByte(line, '#'); comment >= 0 {
+		return line[:comment]
+	}
+	return line
+}
+
+// parseAllowedSource returns text as a relayd "from" operand: a prefix
+// masked to its network, or a plain address. A zoned address (fe80::1%em0)
+// is refused; the error never repeats the value.
+func parseAllowedSource(text string) (string, error) {
+	if prefix, err := netip.ParsePrefix(text); err == nil {
+		return prefix.Masked().String(), nil
+	}
+	address, err := netip.ParseAddr(text)
+	if err != nil || address.Zone() != "" {
+		return "", errors.New("not an IP address or prefix")
+	}
+	return address.String(), nil
 }
 
 // relaydGogiosRoute is one relayd pass rule for a Gogios report name from

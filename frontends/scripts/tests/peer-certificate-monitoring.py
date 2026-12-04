@@ -3,6 +3,10 @@
 
 No recipe plan, secret provider, production write or *_test.go file is used.
 Optionally export only the ten additional check definitions per frontend.
+
+Known broken since before task or4: its baseline render (git show of the
+old monitoring.go into today's package) no longer builds, so it fails before
+validate() runs.
 """
 import argparse
 import copy
@@ -26,9 +30,11 @@ def validate(config, host):
         for family, address in zip((4, 6), HOSTS[host]):
             check = checks[f'Check Peer HTTPS IPv{family} {name} on {host}']
             assert check['Plugin'] == '/usr/local/libexec/nagios/check_curl'
+            # The Gogios names expect relayd's own 403 (conf task or4).
+            status = 'HTTP/1.0 403' if name.endswith('gogios.buetow.org') else 'HTTP/1.1 200'
             assert check['Args'] == ['-S', '-D', '--sni', '-H', name, '-I', address,
                                      f'-{family}', '-C', '20,7', '--continue-after-certificate',
-                                     '-e', 'HTTP/1.1 200', '-t', '10']
+                                     '-e', status, '-t', '10']
             assert check['Local'] is True and not check.get('DependsOn')
             assert check['RunInterval'] == 300 and check['RandomSpread'] == 10
             assert not check.get('OnlyIfNotExists')

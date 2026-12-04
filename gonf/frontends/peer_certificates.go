@@ -18,10 +18,7 @@ import (
 func addPeerCertificateChecks(checks map[string]gogiosCheck, server Server) {
 	for _, name := range List("standby.ecat.buetow.org", "standby.alt.irregular.ninja",
 		"standby."+gogiosHost, gogiosHost, "www."+gogiosHost) {
-		status := "HTTP/1.1 200"
-		if strings.HasSuffix(name, gogiosHost) {
-			status = "HTTP/1.0 403"
-		}
+		status := peerCertificateStatus(name)
 		for _, family := range []int{4, 6} {
 			address := server.IPv4
 			if family == 6 {
@@ -36,4 +33,14 @@ func addPeerCertificateChecks(checks map[string]gogiosCheck, server Server) {
 			}
 		}
 	}
+}
+
+// peerCertificateStatus is the status line the peer HTTPS check of name
+// expects: relayd's own 403 for the Gogios report names, which the checking
+// frontend may not read (task or4), 200 for the other sites.
+func peerCertificateStatus(name string) string {
+	if strings.HasSuffix(name, gogiosHost) {
+		return "HTTP/1.0 403"
+	}
+	return "HTTP/1.1 200"
 }

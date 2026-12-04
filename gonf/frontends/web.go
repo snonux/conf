@@ -230,8 +230,9 @@ func nodeExporterFlags(host string) (string, error) {
 // (admin owns its tmp/ subdirectory), self and f3s_fallback are root:daemon,
 // and self/index.txt is rex:wheel. httpd (www) only reads, which the
 // world-readable modes allow regardless of owner; Gogios writes solely into
-// its own self/gogios (_gogios, declared by the Gogios task) and Foostats
-// runs as root. Re-owning them to root:wheel would only churn the hosts.
+// its own /var/www/htdocs/gogios outside these trees (gogiosReportDir,
+// _gogios, declared by the Gogios task; self/gogios until task or4) and
+// Foostats runs as root. Re-owning them to root:wheel would only churn the hosts.
 // The files apply after their Dir without DependsOn (gonf orders a path
 // after its parent).
 func htdocs(server Server) Resource {
@@ -518,7 +519,7 @@ func relaydKeypairNames() []string {
 func relaydLocalhostHosts(data webConfigData) []string {
 	var hosts []string
 	for _, host := range data.AcmeHosts {
-		if contains(data.F3SHosts, host) || host == "snonux.foo" || host == gogiosHost {
+		if !routesToLocalhost(data, host) {
 			continue
 		}
 		if SiteFor(host).FrontendHost {
@@ -545,6 +546,12 @@ func relaydF3SRoutes(data webConfigData) []relaydF3SRoute {
 		}
 	}
 	return routes
+}
+
+// routesToLocalhost reports whether host belongs to relaydLocalhostHosts'
+// generic <localhost> routes (see there for the three exceptions).
+func routesToLocalhost(data webConfigData, host string) bool {
+	return !contains(data.F3SHosts, host) && host != "snonux.foo" && host != gogiosHost
 }
 
 func contains(values []string, wanted string) bool {
