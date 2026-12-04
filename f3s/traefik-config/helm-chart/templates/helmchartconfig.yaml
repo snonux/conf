@@ -4,6 +4,12 @@ metadata:
   name: traefik
   namespace: kube-system
 spec:
+  # Explicit, because the HelmChartConfig CRD defaults failurePolicy to
+  # "reinstall", which overrides the bundled HelmChart's "retry": a failed
+  # upgrade would then uninstall and reinstall Traefik (all ingress down until
+  # the reinstall finishes). retry keeps the running release and tries again
+  # (task ys4; same reason as gateway-api-crd-helmchartconfig.yaml).
+  failurePolicy: retry
   valuesContent: |-
     # Patch the bundled K3s Traefik without changing the chart or routing values.
     image:
