@@ -142,14 +142,17 @@ server "{{.PaulBuetowOrg}}" {
   listen on 127.0.0.1 port 8080
   listen on ::1 port 8080
   log style forwarded
-  # Go vanity import paths (govanity.go): /<name>/<any/sub/path> serves
-  # <name>/index.html with the go-import meta tag; unknown names are 404.
+  # Go vanity import paths (govanity.go): the CGI answers /<name>[/...]
+  # for any project name (go-import page for ?go-get=1, else a 302 to the
+  # forge); "/" goes to the forge's project list.
   location "/" {
     block return 302 "https://github.com/snonux"
   }
-  location match "^/([%w%._-]+)" {
-    request rewrite "/%1/index.html"
-    root "/htdocs/git.buetow.org"
+  location match "^/[%w%._-]+" {
+    fastcgi {
+      socket "/run/slowcgi.sock"
+      param SCRIPT_FILENAME "/cgi-bin/govanity"
+    }
   }
 }
 {{end -}}

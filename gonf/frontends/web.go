@@ -53,7 +53,8 @@ func (Web) ACMEInvoke() {
 func (Web) DescHTTPD() string { return "Render, validate, and converge frontend httpd" }
 
 // HTTPD renders each host's configuration on the controller and declares its
-// static pages (htdocs, and the Go import pages of govanity.go). The core File
+// static pages (htdocs) and the git.buetow.org Go import CGI with its slowcgi
+// (govanity.go), which httpd forwards to. The core File
 // validation (WithValidation) checks a private candidate with `httpd -n`
 // before every non-dry-run live reconciliation. A successful-activation
 // fingerprint retries failed restarts even after the file has converged.
@@ -75,8 +76,8 @@ func (Web) HTTPD() {
 			RootOwned,
 			WithValidation("httpd", List("-n", "-f", CandidatePath)))
 		fallbackIndex := htdocs(server)
-		goVanityPages()
-		service := Service("httpd", WithFlags(""), DependsOn(fallbackIndex, config))
+		slowcgi := goVanity()
+		service := Service("httpd", WithFlags(""), DependsOn(fallbackIndex, slowcgi, config))
 		activateFrontend("httpd", service)
 	})
 }
@@ -315,8 +316,8 @@ type httpdTemplateData struct {
 	Gemtexter   []httpdGemtexterEntry
 	Redirects   []httpdRedirectEntry
 	DtailHosts  []string
-	// GoVanityHosts are git.buetow.org and its prefixed names, which serve
-	// the Go import pages (govanity.go).
+	// GoVanityHosts are git.buetow.org and its prefixed names, which hand
+	// every project path to the Go import CGI (govanity.go).
 	GoVanityHosts []string
 	RootHosts     []httpdRootEntry
 	F3SBlocks     []string
