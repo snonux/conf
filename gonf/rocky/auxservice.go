@@ -58,9 +58,15 @@ const auxContextLabel = "aux.context"
 
 // auxBuild builds the image ($1 is its tag, $2 the context hash it is
 // labelled with) from the build context with the host's aux uid and gid,
-// which the image's own aux user must share.
+// which the image's own aux user must share. The tag is a build argument
+// too (AUX_TAG, ns4): the Dockerfile declares it before its package-upgrade
+// layer, and a build argument's value is part of the cache key of every
+// later RUN. So a build under a new tag (the monthly rebuild) misses the
+// build cache from that layer on and fetches current packages, even when
+// the base image and the context are unchanged; a rebuild under the same
+// tag (a failed or unlabelled build) may still reuse the cache.
 const auxBuild = `docker build --build-arg AUX_UID="$(id -u aux)" --build-arg AUX_GID="$(id -g aux)" ` +
-	`--label "` + auxContextLabel + `=$2" -t "$1" ` + auxBuildDir
+	`--build-arg AUX_TAG="$1" --label "` + auxContextLabel + `=$2" -t "$1" ` + auxBuildDir
 
 // auxImageCurrent succeeds when the image tagged $1 exists and carries the
 // context hash $2. A missing image or one without the label (built by hand
@@ -208,7 +214,10 @@ var auxBuildContext = List("Dockerfile", "requirements.txt", "aux_webhook.py")
 // fresh host) or its label differs from the hash of the context
 // (auxContextHash): the context changed, or the last build failed and left
 // the image of an older context or none. A push after a successful build
-// skips it. The image is local only: aux.service runs it with --pull never.
+// skips it. The hash leaves the tag out on purpose: a new tag already
+// builds (the tagged image is missing), and auxBuild passes the tag as a
+// build argument so that build does not reuse an older cached layer. The
+// image is local only: aux.service runs it with --pull never.
 // A build can take longer than gonf's default -cmd-timeout of 5m; pass a
 // longer one when the context or the tag changes.
 func auxImage(secret func(string) string) (tag string, build Resource) {
