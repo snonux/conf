@@ -208,21 +208,12 @@ func (Monitoring) Gogios() {
 	})
 }
 
-// gogiosReportDirectory declares gogiosReportDir and returns the resource
-// the configuration waits for. On the move out of legacyGogiosReportDir
-// (task or4) it first copies the last report there, so the peer's next
-// PeerURL fetch over wg0 and f3sctl find a fresh one instead of a 404 before
-// this frontend's next */5 run writes its own. The copy keeps the _gogios
-// owner (cp -p as root) and runs only while the new directory has no report
-// and the legacy one still has one, so it is a no-op once the legacy
-// directory is gone; drop it then.
+// gogiosReportDirectory declares gogiosReportDir, the report directory the
+// configuration waits for. Until task 6t4 it also seeded the directory once
+// from legacyGogiosReportDir (the or4 move, 2026-12-04); both frontends have
+// migrated, so only the directory is left.
 func gogiosReportDirectory(account Resource) Resource {
-	dir := Dir(gogiosReportDir, Perm(0o755, "_gogios:_gogios"), DependsOn(account))
-	legacy := legacyGogiosReportDir + "/index"
-	return Command("cp", List("-p", legacy+".html", legacy+".json", gogiosReportDir+"/"),
-		OnlyIf("test", List("-f", legacy+".json")),
-		Unless("test", List("-f", gogiosReportDir+"/index.json")),
-		DependsOn(dir), WithName("gogios-seed-report-dir"))
+	return Dir(gogiosReportDir, Perm(0o755, "_gogios:_gogios"), DependsOn(account))
 }
 
 // staleDNSRoleFiles are the role caches the retired dns-failover rotation kept
