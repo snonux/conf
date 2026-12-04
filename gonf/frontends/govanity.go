@@ -13,9 +13,12 @@ const goVanityHost = "git.buetow.org"
 // goVanityCGI answers every git.buetow.org/<name>[/...] request (see the
 // script's header): the go-import page for ?go-get=1, else a 302 to
 // github.com/snonux/<name>[/<rest>][?<query>]. It is dynamic on purpose, so a new project needs
-// no change here. A plain httpd redirect cannot do the go-get half: the go
-// command needs a 200 page whose go-import prefix matches the requested
-// path, and httpd can neither branch on the query string nor template a body.
+// no change here. httpd alone can do the redirects (location match captures
+// in block return), but not the go-get half: the go command needs a page
+// whose go-import tag names the requested module, and httpd cannot put
+// request-derived text into a body (block return, errdocs and auto index
+// do not; relayd cannot either). One CGI for both halves is simpler than
+// ~20 httpd redirect locations plus a go-get-only CGI.
 const goVanityCGI = "/var/www/cgi-bin/govanity"
 
 // goVanityShell is the chroot copy of the static /bin/sh the CGI runs under

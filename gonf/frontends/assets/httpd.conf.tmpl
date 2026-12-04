@@ -154,6 +154,11 @@ server "{{.PaulBuetowOrg}}" {
       param SCRIPT_FILENAME "/cgi-bin/govanity"
     }
   }
+  # Anything else (first character outside the name class, e.g. /~x) must
+  # not fall through to the server's default root /htdocs.
+  location "*" {
+    block return 404
+  }
 }
 {{end -}}
 {{range .RootHosts}}server "{{.Name}}" {

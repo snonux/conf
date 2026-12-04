@@ -49,6 +49,13 @@ case $name in
 '' | .* | *[!A-Za-z0-9._-]*) notfound ;;
 esac
 
+# No dot segments in <rest>, raw or percent-encoded: a client that resolves
+# them after the redirect (curl --path-as-is) would leave $FORGE/<name> for
+# elsewhere on the forge (security review, 2026-12-04).
+case /$rest/ in
+*/./* | */../* | *%2[eE]*) notfound ;;
+esac
+
 module=$HOST/${name%.git}
 repo=$FORGE/${name%.git}
 
