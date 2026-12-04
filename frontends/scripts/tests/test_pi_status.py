@@ -43,12 +43,20 @@ exit 1
 # Leap status per mode of the chronyd stand-in; other modes answer wrongly.
 LEAP = {"ok": 0, "insert": 1, "delete": 2, "unsynced": 3}
 TRACKING_LENGTH = 104  # chronyd's tracking reply, and so the request too
+# Modes whose full-length reply is otherwise valid but has one wrong header
+# field (version, packet type, command, reply code), as
+# {mode: (version, packet type, command, reply code)}.
+BAD_HEADERS = {"version": (5, 2, 33, 5), "type": (6, 1, 33, 5),
+               "command": (6, 2, 34, 5), "code": (6, 2, 33, 1)}
+STT_BADPKTVERSION, RPY_NULL = 18, 1
 
 
 class Chronyd:
     """A stand-in for chronyd's command port. It answers a valid tracking
-    request (protocol 6) by mode, ignores anything else as chronyd does,
-    and keeps the requests it got."""
+    request (protocol 6, padded to the reply's size) by mode, and keeps the
+    requests it got. It drops any other request, so that a writer sending a
+    wrong one fails the tests; chronyd itself drops only short or malformed
+    requests and answers the others with an error status ("rejected")."""
 
     def __init__(self):
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -76,11 +84,18 @@ class Chronyd:
         if (version, kind, command, attempt, pad1, pad2) != (6, 1, 33, 0, 0, 0) \
                 or self.mode == "silent":
             return None
+        if self.mode == "rejected":
+            # What chronyd sends for a request it refuses, e.g. one of
+            # another protocol version: a bare 28-byte header, RPY_NULL.
+            return struct.pack("!BBxxHHH6xI8x", 6, 2, 33, RPY_NULL,
+                               STT_BADPKTVERSION, sequence)
         status = 1 if self.mode == "error" else 0
         if self.mode == "foreign":
             sequence ^= 1
-        # The 28-byte reply header: tracking reply, status, the request's sequence.
-        header = struct.pack("!BBxxHHH6xI8x", 6, 2, 33, 5, status, sequence)
+        fields = BAD_HEADERS.get(self.mode, (6, 2, 33, 5))
+        # The 28-byte reply header: version, packet type, command, reply
+        # code, status, the request's sequence.
+        header = struct.pack("!BBxxHHH6xI8x", *fields, status, sequence)
         # Reference id, address, stratum 3, leap status, then the rest zero.
         body = struct.pack("!I20xHH", 0x0A000001, 3, LEAP.get(self.mode, 0))
         reply = header + body + bytes(TRACKING_LENGTH - len(header) - len(body))
@@ -187,9 +202,11 @@ class StatusTest(unittest.TestCase):
                 self.assertEqual(self.run_writer(clock=clock).returncode, 0)
 
     def test_unsynchronised_clock_keeps_the_old_file(self):
-        # Not synchronised, no answer, a refused port, an error status, a
-        # truncated reply, and a reply to another request.
-        for clock in ("unsynced", "silent", "down", "error", "short", "foreign"):
+        # Not synchronised, no answer, a refused port, a refused request, an
+        # error status, a truncated reply, a reply to another request, and
+        # full replies with a wrong version, packet type, command or code.
+        for clock in ("unsynced", "silent", "down", "rejected", "error", "short",
+                      "foreign", *BAD_HEADERS):
             with self.subTest(clock=clock):
                 self.file.write_text("old")
                 self.assert_fails("clock is not synchronised", clock=clock)
