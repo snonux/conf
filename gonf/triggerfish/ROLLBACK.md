@@ -1070,8 +1070,17 @@ nothing. Away from home (no wg2 handshake, wg0 down) it dropped TCP 80/443
 to the frontends. Gogios access stays: home over Wi-Fi, away over wg0. The
 two rules and `wg2web.go` are gone; every profile renders byte-identical to
 the render before 20a4cbd (sha256 of all files compared). The behaviour-neutral split of
-`profilePFWithIPv6` stays. The revert trial is recorded below. What follows
-is the original record.
+`profilePFWithIPv6` stays. The laptop's generated `wg2.conf` was reverted
+first (generator ec7d062: only TCP 80/443 to the frontends had used wg2;
+now both frontends route via Wi-Fi again and no table 51822 rule is left).
+Revert trial `4t4-revert-20261204-b` (conf 0943871, window 900 s): the
+fixture suite passed on the router with both renders, candidate vs live
+exactly `pf.conf`, GATE PASS, step checks passed (112 pass rules, all
+`(if-bound)`, 12/12 fresh host SSH), aux state unchanged, no loaded rule
+names the frontends and none NATs `10.99.0.2`; confirmed at 10:01:57Z.
+Afterwards every live network file equals the render and a pflog capture
+while curling the frontends showed no wg2 line. What follows is the
+original record.
 
 `lab-final` (only; `wg2web.go`) let the wg2 laptop reach the two public
 frontends on TCP 80 and 443, so the requests arrive from the home's public
