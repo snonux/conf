@@ -76,6 +76,7 @@ func (Pkg) Lazygit() {
 func (Pkg) Fedora() {
 	NoPackage("Rex")
 	Packages(
+		"qutebrowser",
 		"fd-find",
 		"nodejs-bash-language-server",
 		"fortune-mod",
