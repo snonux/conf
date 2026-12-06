@@ -38,6 +38,29 @@ after `mage buildOpenBSD` in `tools/check_syncthing`; the API key comes from
 `gonf/secrets/frontends/etc/check_syncthing/api.key` (untracked; copy of
 `<apikey>` in the config PV's `config.xml`).
 
+## Workstations: earth and zen (2026-12-06)
+
+Each workstation pairs with this hub only (the laptops are not paired with
+each other). Its side is gonf-managed: conf's `system_syncthing` runs
+`syncthing@paul`, then dotfiles' `home_syncthing` adds this hub's device and
+the `Notes` (`zm6a3-56z9b`) and `Documents` (`kat9b-q3qm2`) folders, and
+links `~/Notes` and `~/Documents` into `~/Syncthing`. Documents carries
+`Keepass/master.kdbx`, foostore's database.
+
+The hub's side is runtime state in the config PV, not in this chart: a new
+workstation must be added once by hand, as zen was:
+
+```sh
+st() { kubectl -n services exec deploy/syncthing -c syncthing -- syncthing cli --home /config "$@"; }
+st config devices add --device-id <ID> --name <host>.lan.buetow.org
+st config folders zm6a3-56z9b devices add --device-id <ID>
+st config folders kat9b-q3qm2 devices add --device-id <ID>
+```
+
+zen (`XYAPMUI-...`) has no wg2 tunnel, so it reaches the hub through global
+discovery and the public relays (about 3.5 MiB/s), not the NodePort path
+below, which admits earth's 10.99.0.2 only.
+
 ## Base image rebuild, 2026-12-02 (task lr4)
 
 LinuxServer v2.1.7-ls238, pinned by digest: the same Syncthing 2.1.7 on a
