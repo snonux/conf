@@ -11,8 +11,8 @@ import (
 )
 
 // System contains root-owned configuration outside the package database.
-// Per-task Opts* guards pick the host: Hosts is earth-only; Wireguard,
-// Uptimed, Timezone and Syncthing (syncthing.go) run on earth and zen;
+// Per-task Opts* guards pick the host: Hosts, Wireguard, Uptimed, Timezone
+// and Syncthing (syncthing.go) run on earth and zen;
 // FishShell on earth, zen and rocky.
 type System struct {
 	RequiresRoot
@@ -36,9 +36,9 @@ const (
 // by the hyperstack tooling's wg1-setup.sh (~/git/hypr) on every VM create.
 var wireGuardConfigs = List(wireGuardDir+"/wg0.conf", wireGuardDir+"/wg1.conf", wireGuardDir+"/wg2.conf")
 
-func (System) OptsHosts() TaskOptions { return TaskOptions{WhenHostnameContains("earth")} }
+func (System) OptsHosts() TaskOptions { return TaskOptions{WhenLinux(), WhenHostnameIn("earth", "zen")} }
 
-// Hosts manages the fleet block of /etc/hosts (earth).
+// Hosts manages the fleet block of /etc/hosts (earth, zen).
 //
 // Hosts owns only the "# BEGIN GONF fleet" block of /etc/hosts: the LAN and
 // wg0 mesh rows from the etchosts package. Everything outside the markers stays
