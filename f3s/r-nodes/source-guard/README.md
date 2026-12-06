@@ -89,7 +89,8 @@ Existing established
 traffic may finish. Additional direct wg2 services require a scoped matching
 router/host/pod review; no direct SMTP/IMAP/NodePort exception is implied (DTail 2222 got its own
 reviewed router/host permit in d2222; dserver runs on the hosts, so there is
-no pod layer).
+no pod layer). The second laptop zen (wg2 `10.99.0.4`, wg0 `192.168.2.208`)
+has exactly earth's permits since 2026-12-06 (zen-vpn, conf 466cd7a).
 Public wg0 transport UDP56709 stays available. No wg0 identity, IPv6, peers,
 AllowedIPs, node/advertise-address, pod or Service CIDR changes are made.
 

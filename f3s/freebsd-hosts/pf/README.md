@@ -108,6 +108,14 @@ f0->f1 and f3->f2 zrepl each finished a new run. No CARP failover test (one
 added pass rule on an enabled PF; no first activation). Receipts:
 `~/.local/state/conf/d2222-dtail-20261117/` (`fhost*.log`).
 
+**zen-vpn (2026-12-06):** the second laptop zen (`10.99.0.4`) joins every
+earth permit (`from { 10.99.0.2, 10.99.0.4 }`, TCP 22 and 2222; conf
+466cd7a). Rolled out f1, f0, f2, f3 under the live-rollout lock with this
+README's guard (`/root/pf-zenvpn-rollback`) and `freebsd_firewall_config`.
+Accepted per host: PF enabled, file and loaded checksum equal to the repo,
+zen's rules loaded, zen reached TCP 22 and not NFS 2049 (earth neither),
+fresh LAN SSH, NFS stat from r0-r2, three Ready nodes, VIP 80/443 from pi0.
+
 Read-only baseline on 2026-10-22:
 
 | Check | Result |

@@ -9,8 +9,9 @@ hooked at prerouting -150, and leaves firewalld and Docker alone.
   (IPv6 compatibility).
 - wg2 (routed by triggerfish): laptop `10.99.0.2` and phone `10.99.0.3` get
   TCP/UDP 53; the laptop also TCP 22/80/443 and DTail's dserver TCP 2222
-  (d2222, 2026-11-17), the phone TCP 443. These match the router's own wg2
-  permits.
+  (d2222, 2026-11-17), the phone TCP 443. The second laptop zen `10.99.0.4`
+  has the laptop's permits (zen-vpn, 2026-12-06). These match the router's
+  own wg2 permits.
 - ICMP/ICMPv6 and DHCPv6 replies pass; everything else new from `eth0` to a
   local address is dropped. Wi-Fi and camera subnets get no trust.
 

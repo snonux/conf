@@ -639,6 +639,31 @@ gonf call (router unchanged). Receipts:
 `~/.local/state/conf/n44-syncthing-direct-20261109/` (`n44-*.json`,
 `STEP-JOURNAL.md`).
 
+## zen-vpn: second laptop zen on wg2 (10.99.0.4), 2026-12-06
+
+zen gets exactly earth's wg2 access. Every earth permit's source becomes
+`{ 10.99.0.2, 10.99.0.4 }` (TCP 22/80/443, 2222 and Syncthing 32200 to lab
+addresses, `10.99.0.1:22`), and the router DNS source set gains `.4`
+(conf 9e5cd7d). `hostname.wg2` gets zen's peer (wireguardmeshgenerator
+`access_networks.wg2`, keepalive 25), and `router-rollback` now expects
+three peer keys; its fixture prints a third `wgpeer`. No NAT, no phone or
+wg0 change.
+
+Live 2026-12-06 under `live-rollout.lock`: `hostname.wg2` first, additively
+(backup `/etc/hostname.wg2.bak-zen-20261206`, live == generator render, three
+peers, earth's and the phone's handshakes kept). Then trial
+`zen-vpn-20261206-a` re-applied `lab-final` (fixture suite green on the
+router for both renders, candidate vs live exactly `pf.conf`, native
+`pfctl -nf` accepted). GATE PASS; 135 pass rules all `(if-bound)`, 23
+rules name `10.99.0.4` next to earth's unchanged 23, 12/12 fresh host SSH,
+zen reached `10.99.0.1:22` and pinged f0 over wg2. Confirmed 08:18:55Z.
+The host layers followed the same morning (conf 466cd7a): r0-r2 and
+pi2/pi3 `f3s_guard` (`check/apply/confirm`), f1, f0, f2, f3 PF (guard dir
+`/root/pf-zenvpn-rollback`), and the services/infra/kube-system
+NetworkPolicy apps re-pinned to 466cd7a and synced (zen's wg0 `.208` next
+to earth's `.200`, its wg2 `.4` in `syncthing-web`). Receipts:
+`~/.local/state/conf/zen-vpn-20261206/`.
+
 ## d2222 DTail dserver for the laptop (TCP2222)
 
 Every profile adds one wg2 permit, next to the laptop's other lab permits:
