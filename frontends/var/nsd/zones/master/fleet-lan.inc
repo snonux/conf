@@ -47,7 +47,6 @@ shelly1.lan.buetow.org. 60 IN A 10.30.0.28
 shelly1.new.lan.buetow.org. 60 IN A 10.30.0.28
 shelly2.lan.buetow.org. 60 IN A 10.30.0.29
 shelly2.new.lan.buetow.org. 60 IN A 10.30.0.29
-zen.lan.buetow.org. 60 IN A 192.168.1.13
 freebsd.lan.buetow.org. 60 IN A 10.20.0.139
 freebsd.old.lan.buetow.org. 60 IN A 192.168.1.139
 freebsd.new.lan.buetow.org. 60 IN A 10.20.0.139

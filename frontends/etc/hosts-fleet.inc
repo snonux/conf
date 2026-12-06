@@ -46,7 +46,6 @@ fd02:ca0b:f1cb:20::128 pi3.lan6 pi3.lan6.buetow.org
 10.30.0.28 shelly1.new.lan shelly1.new.lan.buetow.org
 10.30.0.29 shelly2 shelly2.lan shelly2.lan.buetow.org
 10.30.0.29 shelly2.new.lan shelly2.new.lan.buetow.org
-192.168.1.13 zen zen.lan zen.lan.buetow.org
 10.20.0.139 freebsd freebsd.lan freebsd.lan.buetow.org fbsd
 192.168.1.139 freebsd.old.lan freebsd.old.lan.buetow.org
 10.20.0.139 freebsd.new.lan freebsd.new.lan.buetow.org

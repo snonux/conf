@@ -9,11 +9,13 @@ import (
 // them. The Shellys left 192.168.1.x for Wi-Fi (oldRetired). The normally
 // stopped freebsd VM retired its old address on 2026-11-11 (task 374, after
 // i24), but freebsd.old is still rendered: setting oldRetired here needs a
-// push to every hosts file, Pi-hole and NSD that carries it.
+// push to every hosts file, Pi-hole and NSD that carries it. zen's row
+// (192.168.1.13, retired with the old LAN) was dropped on 2026-12-06: like
+// earth it is a roaming DHCP laptop, and the row made zen resolve its own
+// name to a dead address once system_hosts ran there.
 var earthLAN = []lanHost{
 	{name: "shelly1", ip: "192.168.1.28", zone: wifiZone, oldRetired: true},
 	{name: "shelly2", ip: "192.168.1.29", zone: wifiZone, oldRetired: true},
-	{name: "zen", ip: "192.168.1.13"},
 	{name: "freebsd", ip: "192.168.1.139", aliases: []string{"fbsd"}, zone: labZone},
 }
 
