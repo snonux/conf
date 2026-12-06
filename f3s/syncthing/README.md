@@ -57,9 +57,11 @@ st config folders zm6a3-56z9b devices add --device-id <ID>
 st config folders kat9b-q3qm2 devices add --device-id <ID>
 ```
 
-zen (`XYAPMUI-...`) has no wg2 tunnel, so it reaches the hub through global
-discovery and the public relays (about 3.5 MiB/s), not the NodePort path
-below, which admits earth's 10.99.0.2 only.
+Both laptops reach the hub directly over wg2 (earth `10.99.0.2`, zen
+`10.99.0.4` since zen-vpn, 2026-12-06): `home_syncthing` lists the NodePort
+path below (`tcp://10.20.0.12{0,1,2}:32200`) besides `dynamic` on the hub
+device. Before its wg2 tunnel zen synced through the public relays at
+about 0.5-3.5 MiB/s.
 
 ## Base image rebuild, 2026-12-02 (task lr4)
 
