@@ -134,6 +134,8 @@ spec:
     - ipBlock:
         cidr: 192.168.2.200/32
     - ipBlock:
+        cidr: 192.168.2.208/32
+    - ipBlock:
         cidr: 192.168.2.201/32
     - ipBlock:
         cidr: 10.20.0.130/32
@@ -197,6 +199,8 @@ spec:
         cidr: 192.168.2.111/32
     - ipBlock:
         cidr: 192.168.2.200/32
+    - ipBlock:
+        cidr: 192.168.2.208/32
     - ipBlock:
         cidr: 192.168.2.201/32
     - ipBlock:

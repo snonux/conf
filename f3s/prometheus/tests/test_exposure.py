@@ -89,7 +89,7 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(raw["spec"]["policyTypes"], ["Ingress"])
 
     def test_proxy_sources_and_node_local_endpoints(self):
-        for address in ("192.168.2.110", "192.168.2.111", "192.168.2.200"):
+        for address in ("192.168.2.110", "192.168.2.111", "192.168.2.200", "192.168.2.208"):
             self.assertTrue(allows(POLICIES[1], None, address, 8080))
         for address in ("192.168.1.156", "192.168.2.201", "10.42.0.12"):
             self.assertFalse(allows(POLICIES[1], {}, address, 8080))

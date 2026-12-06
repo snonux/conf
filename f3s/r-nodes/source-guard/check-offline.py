@@ -28,11 +28,11 @@ NODEPORT_POLICIES = {30001: ('infra', 'registry-nodeport', 5000),
                      30143: ('services', 'protonbridge-nodeport', 143),
                      30025: ('services', 'protonbridge-nodeport', 25)}
 # Known wg0 peers (IQ WireGuard mesh): gateways, r-nodes, rocky, f-hosts,
-# laptop, phone, Pis. Each is probed whether or not a policy admits it.
+# laptops (earth, zen), phone, Pis. Each is probed whether or not a policy admits it.
 WG0_MESH_PEERS = {'192.168.2.110', '192.168.2.111', '192.168.2.120', '192.168.2.121',
                   '192.168.2.123', '192.168.2.130', '192.168.2.131', '192.168.2.132',
                   '192.168.2.133', '192.168.2.200', '192.168.2.201', '192.168.2.203',
-                  '192.168.2.204'}
+                  '192.168.2.204', '192.168.2.208'}
 
 
 def policy_wg0_sources(root):
@@ -169,7 +169,7 @@ try:
     # 10.20.0.124 for an unlisted lab host (10.20.0.121 stays a routed
     # remote-alias target for the pod guard trace below).
     sources = ['10.20.0.130', '192.168.1.130', '192.168.1.138', '192.168.1.236',
-               '192.168.1.50', '10.99.0.2', '10.99.0.3', '10.99.0.4',
+               '192.168.1.50', '10.99.0.2', '10.99.0.3', '10.99.0.4', '10.99.0.5',
                '10.30.0.2', '10.40.0.11', '10.42.0.2',
                '10.20.0.122', '10.20.0.123', '10.20.0.124']
     for address in destinations:
@@ -234,20 +234,23 @@ assert ok == (sys.argv[4]=='True'), sys.argv[1:]
         for port in [22, 9999]:
             probe(source, destinations[0], port, False)
     probe('10.20.0.130', destinations[1], 9999, False)
-    for source in ['192.168.1.50', '10.99.0.4', '10.30.0.2', '10.40.0.11']:
+    for source in ['192.168.1.50', '10.99.0.5', '10.30.0.2', '10.40.0.11']:
         probe(source, destinations[0], 443, False)
     # n44: the laptop also reaches the Syncthing NodePort 32200, and DTail's
     # dserver on 2222, on lab addresses only (not old LAN or recovery
     # aliases); the phone does not.
     for port in [22, 80, 443, 2222, 6443, 30001, 32200]:
-        probe('10.99.0.2', destinations[0], port, port in [22, 80, 443, 2222, 32200])
+        # Both laptops (earth .2, zen .4) get the same permits.
+        for laptop in ['10.99.0.2', '10.99.0.4']:
+            probe(laptop, destinations[0], port, port in [22, 80, 443, 2222, 32200])
+            # j24: the retired recovery alias admits nothing, not even laptop SSH.
+            probe(laptop, destinations[2], port, False)
         probe('10.99.0.3', destinations[0], port, port == 443)
-        # j24: the retired recovery alias admits nothing, not even laptop SSH.
-        probe('10.99.0.2', destinations[2], port, False)
         probe('10.99.0.3', destinations[2], port, False)
     for port in [2222, 32200]:
         probe('10.99.0.2', destinations[1], port, False)
-        for source in ['10.99.0.4', '192.168.1.50', '10.30.0.2']:
+        probe('10.99.0.4', destinations[1], port, False)
+        for source in ['10.99.0.5', '192.168.1.50', '10.30.0.2']:
             probe(source, destinations[0], port, False)
     probe('fd02:ca0b:f1cb:20::130', 'fd02:ca0b:f1cb:20::120', 9999, True)
     probe('fd22:c702:acb7::130', 'fd02:ca0b:f1cb:20::120', 9999, True)
@@ -259,7 +262,7 @@ assert ok == (sys.argv[4]=='True'), sys.argv[1:]
     for port in cluster:
         probe('10.20.0.122', destinations[0], port, True)
         probe('10.20.0.123', destinations[0], port, port == 30001)
-        for source in ['10.20.0.130', '10.20.0.124', '10.99.0.2', '10.99.0.3']:
+        for source in ['10.20.0.130', '10.20.0.124', '10.99.0.2', '10.99.0.3', '10.99.0.4']:
             probe(source, destinations[0], port, False)
         for source in ['fd02:ca0b:f1cb:20::130', 'fd22:c702:acb7::130']:
             probe(source, 'fd02:ca0b:f1cb:20::120', port, False)

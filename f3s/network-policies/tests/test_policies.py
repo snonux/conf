@@ -188,7 +188,7 @@ class Policies(unittest.TestCase):
                 matches({'matchLabels': proxy}, row['labels']))
             self.assert_path(source, 'monitoring', PROM, 9090, expected)
             self.assert_path(source, 'monitoring', proxy, 8080, False)
-        for address in ['192.168.2.110', '192.168.2.111', '192.168.2.200', '192.168.2.201']:
+        for address in ['192.168.2.110', '192.168.2.111', '192.168.2.200', '192.168.2.201', '192.168.2.208']:
             self.assert_path({'ip': address}, 'monitoring', proxy, 8080, True)
             self.assert_path({'ip': address}, 'monitoring', PROM, 9090, False)
         for address in ['192.168.1.6', '192.168.2.130', '192.168.2.202']:
@@ -226,7 +226,7 @@ class Policies(unittest.TestCase):
                                           ('services', {'app': 'forgejo'}, [2222]),
                                           ('services', {'app': 'anki-sync-server'}, [8080])]:
             for port in ports:
-                for address in ['192.168.2.200', '192.168.2.201']:
+                for address in ['192.168.2.200', '192.168.2.201', '192.168.2.208']:
                     self.assert_path({'ip': address}, namespace, labels, port, True)
                 self.assert_path(self.unrelated, namespace, labels, port, False)
                 self.assert_path({'ip': '192.168.2.202'}, namespace, labels, port, False)
@@ -234,24 +234,27 @@ class Policies(unittest.TestCase):
                 self.assert_path({'ip': '10.42.1.0'}, namespace, labels, port, True)
 
     def test_laptop_wg2_reaches_only_the_syncthing_sync_port(self):
-        # n44: the Local NodePort syncthing-lan keeps the laptop's source, so
-        # the receiver admits exactly 10.99.0.2 on TCP 22000 and nothing else.
+        # n44: the Local NodePort syncthing-lan keeps the laptops' sources, so
+        # the receiver admits exactly earth 10.99.0.2 and zen 10.99.0.4 on
+        # TCP 22000 and nothing else.
         syncthing = {'app': 'syncthing'}
-        self.assert_path({'ip': '10.99.0.2'}, 'services', syncthing, 22000, True)
-        self.assert_path({'ip': '10.99.0.2'}, 'services', syncthing, 22000, False, 'UDP')
-        self.assert_path({'ip': '10.99.0.2'}, 'services', syncthing, 8384, False)
+        for laptop in ['10.99.0.2', '10.99.0.4']:
+            self.assert_path({'ip': laptop}, 'services', syncthing, 22000, True)
+            self.assert_path({'ip': laptop}, 'services', syncthing, 22000, False, 'UDP')
+            self.assert_path({'ip': laptop}, 'services', syncthing, 8384, False)
         # The phone, other wg2/LAN hosts, ordinary pods and rewritten node/CNI
         # sources (Cluster SNAT) get no sync-port access.
-        for source in [{'ip': '10.99.0.3'}, {'ip': '10.99.0.4'}, {'ip': '10.20.0.130'},
+        for source in [{'ip': '10.99.0.3'}, {'ip': '10.99.0.5'}, {'ip': '10.20.0.130'},
                        {'ip': '192.168.2.200'}, {'ip': '10.42.0.0'}, {'ip': '10.42.1.1'},
                        {'ip': '10.20.0.120'}, self.unrelated, self.prometheus]:
             self.assert_path(source, 'services', syncthing, 22000, False)
         # Traefik keeps the web GUI, but not the sync port.
         self.assert_path(self.traefik, 'services', syncthing, 8384, True)
         self.assert_path(self.traefik, 'services', syncthing, 22000, False)
-        # The laptop gains nothing elsewhere in the namespace.
+        # The laptops gain nothing elsewhere in the namespace.
         for database in ['immich-postgres', 'miniflux-postgres']:
-            self.assert_path({'ip': '10.99.0.2'}, 'services', {'app': database}, 5432, False)
+            for laptop in ['10.99.0.2', '10.99.0.4']:
+                self.assert_path({'ip': laptop}, 'services', {'app': database}, 5432, False)
 
     def test_rocky_build_vm_pushes_only_to_the_registry(self):
         # o74: rocky (10.20.0.123) pushes images through NodePort 30001; when
@@ -275,7 +278,7 @@ class Policies(unittest.TestCase):
         # Other lab hosts (storage/relay f0, the Pis, adjacent addresses) and
         # wg2 clients still get no direct registry access.
         for address in ['10.20.0.124', '10.20.0.125', '10.20.0.127', '10.20.0.130',
-                        '10.20.0.131', '10.20.0.138', '10.99.0.2', '192.168.1.123']:
+                        '10.20.0.131', '10.20.0.138', '10.99.0.2', '10.99.0.4', '192.168.1.123']:
             self.assert_path({'ip': address}, 'infra', registry, 5000, False)
 
     def test_controller_pis_push_only_to_the_pushgateway(self):
@@ -300,8 +303,8 @@ class Policies(unittest.TestCase):
         # get no write access.
         for source in [{'ip': '192.168.1.125'}, {'ip': '192.168.1.126'}, {'ip': '10.20.0.127'},
                        {'ip': '10.20.0.128'}, {'ip': '10.20.0.120'}, {'ip': '10.20.0.130'},
-                       {'ip': '10.42.0.0'}, {'ip': '10.42.2.1'}, {'ip': '10.99.0.2'},
-                       {'ip': '192.168.2.200'}, self.unrelated, pod('monitoring', {'app': 'other'})]:
+                       {'ip': '10.42.0.0'}, {'ip': '10.42.2.1'}, {'ip': '10.99.0.2'}, {'ip': '10.99.0.4'},
+                       {'ip': '192.168.2.200'}, {'ip': '192.168.2.208'}, self.unrelated, pod('monitoring', {'app': 'other'})]:
             self.assert_path(source, 'monitoring', pushgateway, 9091, False)
         # The Prometheus scrape stays.
         self.assert_path(self.prometheus, 'monitoring', pushgateway, 9091, True)
@@ -309,7 +312,7 @@ class Policies(unittest.TestCase):
     def test_laptop_and_phone_reach_web_without_database_or_receiver_access(self):
         servicelb = {'svccontroller.k3s.cattle.io/svcname': 'traefik',
                      'svccontroller.k3s.cattle.io/svcnamespace': 'kube-system'}
-        for address, permitted in [('192.168.2.200', True), ('192.168.2.201', True),
+        for address, permitted in [('192.168.2.200', True), ('192.168.2.201', True), ('192.168.2.208', True),
                                    ('192.168.2.202', False)]:
             for labels, ports in [(TRAEFIK, [8000, 8443]), (servicelb, [80, 443])]:
                 for port in ports:
@@ -334,7 +337,7 @@ class Policies(unittest.TestCase):
         # LAN addresses (retired in task i24, removed in task 174) inherit
         # relay trust.
         for address in ['10.20.0.129', '10.20.0.132', '10.20.0.133',
-                        '10.20.0.139', '10.99.0.2', '10.99.0.3',
+                        '10.20.0.139', '10.99.0.2', '10.99.0.3', '10.99.0.4',
                         '192.168.1.130', '192.168.1.131', '192.168.1.138']:
             for labels, ports in receivers:
                 for port in ports:

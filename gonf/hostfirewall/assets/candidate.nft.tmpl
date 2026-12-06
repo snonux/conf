@@ -15,7 +15,7 @@ table inet f3s_guard {
         ip6 saddr fd22:c702:acb7::/64 return
         # Authenticated laptop wg2 management through triggerfish. Address
         # staging owns the explicit return /32; no NodePort trust is added.
-        ip saddr 10.99.0.2 tcp dport 22 return
+        ip saddr { 10.99.0.2, 10.99.0.4 } tcp dport 22 return
         # Keep replies to host-initiated traffic and current sessions.
         ct state established,related return
         meta l4proto { icmp, ipv6-icmp } return

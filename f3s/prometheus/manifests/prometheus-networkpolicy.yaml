@@ -43,6 +43,8 @@ spec:
             cidr: 192.168.2.111/32 # fishfinger Gogios
         - ipBlock:
             cidr: 192.168.2.200/32 # earth laptop, use WG even on LAN
+        - ipBlock:
+            cidr: 192.168.2.208/32 # zen laptop, use WG even on LAN
       ports:
         - protocol: TCP
           port: 8080

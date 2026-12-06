@@ -38,7 +38,7 @@ try:
     targets = ['10.20.0.127', '10.20.0.128', '192.168.1.127',
                '10.98.0.127', '10.98.0.128', '10.20.0.120']
     sources = ['10.20.0.130', '192.168.1.236', '192.168.1.50', '10.99.0.2', '10.99.0.3',
-               '10.99.0.4', '10.30.0.2', '10.40.0.11']
+               '10.99.0.4', '10.99.0.5', '10.30.0.2', '10.40.0.11']
     for ip in targets:
         run('ip', 'addr', 'add', ip + '/32', 'dev', 'eth0')
         run(*ns, 'ip', 'route', 'add', ip + '/32', 'dev', 'client0')
@@ -97,7 +97,7 @@ assert ok==(expected=='True'),sys.argv[1:]
 '''
         run(*ns, sys.executable, '-c', code, source, target, str(port), transport, str(allowed))
 
-    for source in ['10.20.0.130', '10.99.0.2', '10.99.0.3']:
+    for source in ['10.20.0.130', '10.99.0.2', '10.99.0.3', '10.99.0.4']:
         for target in targets[:2]:
             for transport in ('tcp', 'udp'):
                 probe(source, target, 53, True, transport)
@@ -107,10 +107,10 @@ assert ok==(expected=='True'),sys.argv[1:]
             probe(source, targets[0], 53, False, transport)
         probe(source, targets[0], 22, False)
     probe('10.20.0.130', '192.168.1.127', 53, False, 'udp')
-    for source in ['10.99.0.4', '10.30.0.2', '10.40.0.11']:
+    for source in ['10.99.0.5', '10.30.0.2', '10.40.0.11']:
         for transport in ('tcp', 'udp'):
             probe(source, targets[0], 53, False, transport)
-    for source in ['10.99.0.2', '10.99.0.3']:
+    for source in ['10.99.0.2', '10.99.0.3', '10.99.0.4']:
         probe(source, targets[-1], 53, False)
         probe(source, targets[0], 9999, False, 'udp')
         for target in targets[3:5]:
@@ -121,17 +121,19 @@ assert ok==(expected=='True'),sys.argv[1:]
     probe('10.20.0.130', targets[3], 22, False)
     for port in (22,80,443,2222):
         probe('10.99.0.2', targets[0], port, True)
+        probe('10.99.0.4', targets[0], port, True)
         probe('10.99.0.3', targets[0], port, port == 443)
-    # DTail 2222: the laptop only, on the resolver pair only (not the
+    # DTail 2222: the laptops (earth, zen) only, on the resolver pair only (not the
     # retired recovery aliases), and no other wg2/Wi-Fi/camera source.
     for target in targets[3:5]:
         probe('10.99.0.2', target, 2222, False)
-    for source in ['10.99.0.4', '10.30.0.2', '10.40.0.11']:
+        probe('10.99.0.4', target, 2222, False)
+    for source in ['10.99.0.5', '10.30.0.2', '10.40.0.11']:
         probe(source, targets[0], 2222, False)
     for transport in ('tcp', 'udp'):
         probe('fd02:ca0b:f1cb:20::130', 'fd02:ca0b:f1cb:20::127', 53, True, transport)
     print('PASS: native atomic rules, retired OLD /24 denied, NEW/ULA DNS, '
-          'scoped two-peer TCP/UDP DNS, laptop-only DTail 2222, retired recovery SSH and denied Wi-Fi/camera sources')
+          'scoped wg2-peer TCP/UDP DNS, laptops-only DTail 2222, retired recovery SSH and denied Wi-Fi/camera sources')
 finally:
     if server:
         server.terminate()

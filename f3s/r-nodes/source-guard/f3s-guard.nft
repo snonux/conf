@@ -42,13 +42,13 @@ table inet f3s_guard {
         # IPv4 retirement; it stays until the physical IPv6 moves are accepted.
         ip6 saddr fd22:c702:acb7::/64 return
         # Individual routed wg2 identities; never trust the entire VPN range.
-        ip saddr 10.99.0.2 ip daddr 10.20.0.0/24 tcp dport { 22, 80, 443 } return
+        ip saddr { 10.99.0.2, 10.99.0.4 } ip daddr 10.20.0.0/24 tcp dport { 22, 80, 443 } return
         ip saddr 10.99.0.3 ip daddr 10.20.0.0/24 tcp dport 443 return
         # n44: laptop to the Syncthing NodePort syncthing-lan, matched by the
         # router PF permit and NetworkPolicy syncthing-web (10.99.0.2 TCP22000).
-        ip saddr 10.99.0.2 ip daddr 10.20.0.0/24 tcp dport 32200 return
+        ip saddr { 10.99.0.2, 10.99.0.4 } ip daddr 10.20.0.0/24 tcp dport 32200 return
         # DTail: the laptop reaches dserver (TCP 2222) on lab addresses, like the router permit.
-        ip saddr 10.99.0.2 ip daddr 10.20.0.0/24 tcp dport 2222 return
+        ip saddr { 10.99.0.2, 10.99.0.4 } ip daddr 10.20.0.0/24 tcp dport 2222 return
         # Other direct wg2 services require matching reviewed router/host/pod
         # permissions; current wg0/ingress paths retain their independent rules.
         # Essential errors and native NDP; do not restore RA/DHCPv6 trust.
@@ -77,7 +77,7 @@ table inet f3s_guard {
         ct state established,related return
         # The r-nodes (node-to-node probes) and the laptop/phone wg0 peers
         # .200/.201 (via the gateways): all five ports.
-        ip saddr { 192.168.2.120, 192.168.2.121, 192.168.2.122, 192.168.2.200, 192.168.2.201 } return
+        ip saddr { 192.168.2.120, 192.168.2.121, 192.168.2.122, 192.168.2.200, 192.168.2.201, 192.168.2.208 } return
         # The frontends' relayd (blowfish .110, fishfinger .111) forwards only
         # registry 30001, Forgejo SSH 30222 and Anki 30800; Bridge 30143/30025
         # does not admit them (its clients use a kubectl port-forward).
