@@ -37,5 +37,5 @@ func (System) DescTimezone() string { return "Points /etc/localtime at Europe/So
 func (System) DescUptimed() string { return "Installs and enables the uptimed daemon (earth, zen)" }
 
 func (System) DescWireguard() string {
-	return "Keeps /etc/wireguard and the wg0/wg1 configs private (earth, perms only)"
+	return "Installs wireguard-tools and keeps /etc/wireguard and the tunnel configs private (earth, zen)"
 }

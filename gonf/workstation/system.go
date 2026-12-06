@@ -11,9 +11,9 @@ import (
 )
 
 // System contains root-owned configuration outside the package database.
-// Per-task Opts* guards pick the host: Hosts and Wireguard are earth-only;
-// Uptimed, Timezone and Syncthing (syncthing.go) run on earth and zen; FishShell on earth, zen and
-// rocky.
+// Per-task Opts* guards pick the host: Hosts is earth-only; Wireguard,
+// Uptimed, Timezone and Syncthing (syncthing.go) run on earth and zen;
+// FishShell on earth, zen and rocky.
 type System struct {
 	RequiresRoot
 }
@@ -29,11 +29,12 @@ const (
 )
 
 // wireGuardConfigs are the tunnel configs gonf keeps private. Their content
-// has other owners: wg0.conf is rendered and installed by
-// ~/git/wireguardmeshgenerator (run it through conf's by-name task
-// wireguard_mesh_install), wg1.conf is replaced (and extended with peers) by
-// the hyperstack tooling's wg1-setup.sh on every VM create.
-var wireGuardConfigs = List(wireGuardDir+"/wg0.conf", wireGuardDir+"/wg1.conf")
+// has other owners: wg0.conf (mesh) and wg2.conf (lab access VPN through
+// the triggerfish router) are rendered by ~/git/wireguardmeshgenerator (wg0
+// installed through conf's by-name task wireguard_mesh_install, wg2 copied
+// by hand, see its README), wg1.conf is replaced (and extended with peers)
+// by the hyperstack tooling's wg1-setup.sh (~/git/hypr) on every VM create.
+var wireGuardConfigs = List(wireGuardDir+"/wg0.conf", wireGuardDir+"/wg1.conf", wireGuardDir+"/wg2.conf")
 
 func (System) OptsHosts() TaskOptions { return TaskOptions{WhenHostnameContains("earth")} }
 
@@ -51,33 +52,41 @@ func (System) Hosts() {
 }
 
 func (System) OptsWireguard() TaskOptions {
-	return TaskOptions{WhenHostnameContains("earth")}
+	return TaskOptions{WhenLinux(), WhenHostnameIn("earth", "zen")}
 }
 
-// Wireguard keeps /etc/wireguard and the wg0/wg1 configs private (earth,
-// perms only).
+// Wireguard installs wireguard-tools and keeps /etc/wireguard and the tunnel configs private (earth, zen).
 //
 // Wireguard (task system_wireguard) manages config permissions without
 // rewriting content: the directory is 0700 root:root and each existing tunnel
 // config 0600 root:root, since they hold private keys. A config that does not exist
 // (no hyperstack VM yet) is not created.
 //
-// wg-quick@wg0 and wg-quick@wg1 are enabled for auto-start at boot (user
-// decision 2026-09-25) for each tunnel whose config exists. Enable only, via
-// Service WithEnableOnly: a deploy must never bring a tunnel up or down
-// on this roaming laptop.
+// wg-quick@wg1 and wg-quick@wg2 are enabled for auto-start at boot for each
+// tunnel whose config exists (user decision 2026-09-25 for earth; zen set
+// up the same way on 2026-12-06). wg-quick@wg0 is enabled on earth only: on
+// zen it stays a manual "wg-quick up wg0" (user decision 2026-12-06), since
+// its fishfinger peer carries 0.0.0.0/0 and makes it a full tunnel. Enable
+// only, via Service WithEnableOnly: a deploy must never bring a tunnel up
+// or down on these roaming laptops.
 //
 // The directory also holds files neither generator writes (dated backups,
 // the single-gateway variants wg0-blowfish.conf and wg0-fishfinger.conf).
 // They are 0600 already and are left alone: deleting them is the user's
 // decision.
 func (System) Wireguard() {
+	pkg := Package("wireguard-tools")
 	Dir(wireGuardDir, RootPrivate)
 	for _, conf := range wireGuardConfigs {
 		WhenPathExists(conf, func() {
 			EnsureFile(conf, RootPrivate)
-			unit := "wg-quick@" + strings.TrimSuffix(filepath.Base(conf), ".conf")
-			Service(unit, WithEnableOnly)
+			tunnel := strings.TrimSuffix(filepath.Base(conf), ".conf")
+			enable := func() { Service("wg-quick@"+tunnel, WithEnableOnly, DependsOn(pkg)) }
+			if tunnel == "wg0" {
+				WhenHostname("earth", enable)
+				return
+			}
+			enable()
 		})
 	}
 }
