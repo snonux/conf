@@ -1,0 +1,32 @@
+# bluesky-backup: dated snapshots of the Bluesky account on the shared NFS
+# export, so the CronJob runs on any r-node (no pinning) and the data rides
+# along with the f0->f1 zrepl replication of the k3s volumes.
+# The directory is created on first use (DirectoryOrCreate).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: bluesky-backup-pv
+spec:
+  capacity:
+    storage: 5Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteMany
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/nfs/k3svolumes/bluesky-backup
+    type: DirectoryOrCreate
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: bluesky-backup-pvc
+  namespace: services
+spec:
+  storageClassName: ""
+  volumeName: bluesky-backup-pv
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 5Gi

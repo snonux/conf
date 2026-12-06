@@ -1,0 +1,61 @@
+# The backup script run by the bluesky-backup CronJob. Everything it fetches
+# is public, so it needs no login and no secret: the account's private app
+# preferences (muted words, saved feeds) are deliberately not backed up
+# (decision 2026-12-06; they are quick to redo after a migration).
+#
+# Layout on the volume:
+#   snapshots/<YYYY-MM-DD>/repo.car        full signed repo (posts, likes,
+#                                          follows, profile): `goat repo import`
+#   snapshots/<YYYY-MM-DD>/plc-data.json   current DID document
+#   snapshots/<YYYY-MM-DD>/plc-audit.json  full PLC operation log
+#   snapshots/<YYYY-MM-DD>/blobs.txt       blob CIDs present at that time
+#   blobs/<cid>                            images/videos, content-addressed and
+#                                          shared by all snapshots (never pruned:
+#                                          a deleted post's image may still be
+#                                          referenced by an older snapshot)
+# Each run (every 4h) replaces the current day's snapshot.
+# A snapshot is built in <date>.tmp and renamed only when complete, so a
+# killed run never leaves a half snapshot under a real date.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bluesky-backup-script
+  namespace: services
+data:
+  backup.sh: |
+    #!/bin/sh
+    set -eu
+    # The DID, not the handle: a DNS problem with buetow.org must not stop
+    # the backup, and the DID never changes across handle or PDS moves.
+    DID=did:plc:ldmzuwvswsezhwlhytmhtxf2
+    KEEP=30
+    ROOT=/backup
+    day=$(date -u +%F)
+    dir="$ROOT/snapshots/$day"
+    tmp="$dir.tmp"
+
+    echo "=== $(date -u) bluesky-backup $DID -> $dir ==="
+    rm -rf "$tmp"
+    mkdir -p "$tmp" "$ROOT/blobs"
+
+    goat repo export -o "$tmp/repo.car" "$DID"
+    # Refuse a CAR that does not belong to the account (wrong PDS answer).
+    goat repo inspect "$tmp/repo.car" | tee "$tmp/repo-inspect.txt" | grep -q "^DID: $DID\$"
+
+    curl -fsS --retry 3 "https://plc.directory/$DID/data" -o "$tmp/plc-data.json"
+    curl -fsS --retry 3 "https://plc.directory/$DID/log/audit" -o "$tmp/plc-audit.json"
+
+    # Already downloaded blobs are skipped ("exists"), so this stays cheap.
+    goat blob export -o "$ROOT/blobs" "$DID"
+    goat blob ls "$DID" > "$tmp/blobs.txt"
+
+    rm -rf "$dir"
+    mv "$tmp" "$dir"
+
+    # Keep the newest $KEEP snapshots by name (dates sort), not by age: after
+    # a long cluster power-off an age rule would wipe every old snapshot.
+    ls -1 "$ROOT/snapshots" | grep -v '\.tmp$' | sort -r | awk -v k="$KEEP" 'NR>k' |
+      while read -r old; do echo "pruning $old"; rm -rf "$ROOT/snapshots/$old"; done
+
+    du -sh "$dir" "$ROOT/blobs"
+    echo "=== $(date -u) bluesky-backup done ==="

@@ -1,0 +1,68 @@
+# bluesky-backup: daily-dated snapshot, refreshed every 4h, of the @buetow.org Bluesky account (repo CAR,
+# blobs, PLC document and log) so the account can later be moved to a
+# self-hosted PDS even if Bluesky's PDS is unavailable. The script lives in
+# configmap.yaml; restore notes are in IQ, topics/infra/bluesky.md.
+#
+# Not pinned to a node (house rule): the volume is RWX NFS, any r-node works.
+# Needs internet egress only (the PDS and plc.directory); the services
+# NetworkPolicies are ingress-only, and this pod receives nothing.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: bluesky-backup
+  namespace: services
+  labels:
+    app.kubernetes.io/name: bluesky-backup
+spec:
+  # Every 4h, not once a day: f3s is often powered off for many hours, and a
+  # once-daily slot could fall into the off time for days. Each run refreshes
+  # that day's snapshot (cheap: the account is a few KB plus blobs).
+  schedule: "15 */4 * * *"
+  timeZone: Europe/Sofia
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: bluesky-backup
+    spec:
+      # One retry, for f3s power-offs: a run killed by a cluster shutdown
+      # comes back after boot as a failed pod (see beets-art for the details);
+      # without a retry that fails the Job and fires KubeJobFailed. A real
+      # failure (PDS or PLC unreachable twice) still fails the Job and alerts.
+      backoffLimit: 1
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: bluesky-backup
+        spec:
+          restartPolicy: Never
+          activeDeadlineSeconds: 1800
+          containers:
+            - name: backup
+              # Built from ../docker-image (just f3s); bump with its TAG.
+              image: registry.lan.buetow.org:30001/goat:0.2.10-1
+              imagePullPolicy: IfNotPresent
+              command: ["/bin/sh", "/scripts/backup.sh"]
+              volumeMounts:
+                - name: backup
+                  mountPath: /backup
+                - name: scripts
+                  mountPath: /scripts
+                  readOnly: true
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  cpu: 500m
+                  memory: 256Mi
+          volumes:
+            - name: backup
+              persistentVolumeClaim:
+                claimName: bluesky-backup-pvc
+            - name: scripts
+              configMap:
+                name: bluesky-backup-script

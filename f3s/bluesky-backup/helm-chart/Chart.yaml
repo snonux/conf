@@ -1,0 +1,5 @@
+apiVersion: v2
+name: bluesky-backup
+description: Daily backup of the @buetow.org Bluesky account (repo CAR, blobs, PLC log) for a later PDS migration.
+version: 0.1.0
+appVersion: "goat-0.2.10"

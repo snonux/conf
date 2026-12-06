@@ -1,0 +1,23 @@
+GOAT_VERSION := "v0.2.10"
+# Immutable tag: goat version plus -<n> for a rebuild of the same version on
+# newer bases. Bump it for every rebuild; never re-push a deployed tag, and
+# update the CronJob image in ../helm-chart/templates/cronjob.yaml to match.
+TAG := "0.2.10-1"
+IMAGE := "r0.lan.buetow.org:30001/goat:" + TAG
+
+build:
+    podman build --pull=always --format docker -t {{IMAGE}} --build-arg GOAT_VERSION={{GOAT_VERSION}} .
+
+push:
+    podman push --tls-verify=false {{IMAGE}}
+
+all: build
+
+f3s: build push
+
+# Push without wg0 on the laptop: the r-node source guard refuses the
+# registry NodePort from the LAN, so stream the image to r0 over SSH and push
+# it from there into the registry (localhost:30001 on the node).
+push-via-r0:
+    podman save --format docker-archive {{IMAGE}} | ssh -p 22 root@r0.lan.buetow.org \
+        'k3s ctr images import - && k3s ctr images tag {{IMAGE}} localhost:30001/goat:{{TAG}} && k3s ctr images push --plain-http localhost:30001/goat:{{TAG}}'
