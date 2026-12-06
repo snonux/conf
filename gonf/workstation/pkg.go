@@ -83,7 +83,7 @@ func (Pkg) Firefox() {
 // if it is ever needed again.
 // opendoas lives in Opendoas; fzf and zoxide in FishTools; task in Taskwarrior;
 // helix in Helix; lazygit in Lazygit; firefox in Firefox (earth only, zen keeps
-// qutebrowser).
+// qutebrowser); syncthing in System.Syncthing, next to its service.
 func (Pkg) Fedora() {
 	NoPackage("Rex")
 	Packages(
@@ -91,7 +91,6 @@ func (Pkg) Fedora() {
 		"fd-find",
 		"nodejs-bash-language-server",
 		"fortune-mod",
-		"syncthing",
 		"ncdu",
 		"ack",
 		"aerc",

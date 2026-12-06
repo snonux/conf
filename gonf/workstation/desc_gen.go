@@ -28,6 +28,10 @@ func (System) DescNFSClientStunnel() string {
 	return "Manages Earth's accepted NFS TLS endpoint without restarting transport"
 }
 
+func (System) DescSyncthing() string {
+	return "Installs Syncthing and runs it as paul via syncthing@paul (earth, zen)"
+}
+
 func (System) DescTimezone() string { return "Points /etc/localtime at Europe/Sofia (earth, zen)" }
 
 func (System) DescUptimed() string { return "Installs and enables the uptimed daemon (earth, zen)" }

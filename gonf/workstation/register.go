@@ -13,5 +13,6 @@ func Register() {
 		"pkg_opendoas", "pkg_fish_tools", "pkg_taskwarrior", "pkg_helix", "pkg_lazygit",
 		"pkg_firefox", "pkg_fedora",
 		"system_hosts", "system_wireguard", "system_uptimed", "system_fish_shell", "system_timezone",
+		"system_syncthing",
 	)
 }

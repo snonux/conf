@@ -12,7 +12,7 @@ import (
 
 // System contains root-owned configuration outside the package database.
 // Per-task Opts* guards pick the host: Hosts and Wireguard are earth-only;
-// Uptimed and Timezone run on earth and zen; FishShell on earth, zen and
+// Uptimed, Timezone and Syncthing (syncthing.go) run on earth and zen; FishShell on earth, zen and
 // rocky.
 type System struct {
 	RequiresRoot
