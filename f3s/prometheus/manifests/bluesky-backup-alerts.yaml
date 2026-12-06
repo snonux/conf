@@ -10,6 +10,11 @@
 # f3s power-off (the clock is already >48h stale then, and the next 4-hourly
 # run clears it). Gogios shows it as "Prometheus: BlueskyBackupStale", muted
 # by /tmp/f3s_taken_down like every Prometheus-derived check.
+#
+# End-to-end test 2026-12-06: a no-for: copy (BlueskyBackupStaleTest) fired
+# while the CronJob had never succeeded, reached the Gogios report as
+# "Prometheus: BlueskyBackupStaleTest" WARNING within one */5 run, and left
+# it again after the first successful job; the copy was then removed.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -40,17 +45,3 @@ spec:
             action: >
               cd f3s/bluesky-backup && just status && just logs; check the PDS
               and plc.directory are reachable and the goat image pulls.
-        # TEMPORARY end-to-end test (2026-12-06): same expression, no for:,
-        # so it fires as soon as the rule loads while the CronJob has never
-        # succeeded, shows up in Gogios as "Prometheus: BlueskyBackupStaleTest",
-        # and clears after the first successful run. Remove after the test.
-        - alert: BlueskyBackupStaleTest
-          expr: |
-            (time() - max(kube_cronjob_status_last_successful_time{namespace="services",cronjob="bluesky-backup"}))
-            > (48 * 3600)
-            or absent(kube_cronjob_status_last_successful_time{namespace="services",cronjob="bluesky-backup"})
-          labels:
-            severity: warning
-            component: bluesky-backup
-          annotations:
-            summary: "TEST of BlueskyBackupStale (no for:), remove after the end-to-end check"
