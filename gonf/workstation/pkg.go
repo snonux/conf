@@ -60,6 +60,16 @@ func (Pkg) Lazygit() {
 	Package("lazygit")
 }
 
+func (Pkg) OptsFirefox() TaskOptions { return TaskOptions{WhenHostnameContains("earth")} }
+
+// Firefox installs Firefox (Fedora).
+//
+// Firefox is earth's default browser; zen keeps qutebrowser, so it stays
+// out of Fedora()'s shared Packages list and the task is guarded to earth.
+func (Pkg) Firefox() {
+	Package("firefox")
+}
+
 // Fedora installs Fedora packages.
 //
 // Fedora installs the workstation package set. It also uninstalls the Rex
@@ -72,7 +82,8 @@ func (Pkg) Lazygit() {
 // dnf apply; reinstall with "go install github.com/tomnomnom/gron@latest"
 // if it is ever needed again.
 // opendoas lives in Opendoas; fzf and zoxide in FishTools; task in Taskwarrior;
-// helix in Helix; lazygit in Lazygit.
+// helix in Helix; lazygit in Lazygit; firefox in Firefox (earth only, zen keeps
+// qutebrowser).
 func (Pkg) Fedora() {
 	NoPackage("Rex")
 	Packages(
@@ -101,7 +112,6 @@ func (Pkg) Fedora() {
 		"strace",
 		"tig",
 		"tmux",
-		"strawberry",
 		"sway-config-fedora",
 		"sway",
 		"waybar",

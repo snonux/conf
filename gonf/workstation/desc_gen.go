@@ -4,6 +4,8 @@ package workstation
 
 func (Pkg) DescFedora() string { return "Installs Fedora packages" }
 
+func (Pkg) DescFirefox() string { return "Installs Firefox (Fedora)" }
+
 func (Pkg) DescFishTools() string { return "Installs fzf and zoxide (Fedora)" }
 
 func (Pkg) DescHelix() string { return "Installs the helix editor (Fedora)" }
