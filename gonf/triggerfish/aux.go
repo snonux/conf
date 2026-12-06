@@ -289,9 +289,9 @@ func auxRules(s routerStage, data RouterProfiles) string {
 			iface[zone], auxZones[zone].sources, addr, a.Target)
 		rules += auxProtoRules(head, a)
 	}
-	rules += "# Routed: Wi-Fi and the wg2 laptop reach the lab address on the same ports.\n"
+	rules += "# Routed: Wi-Fi and the wg2 laptops (earth, zen) reach the lab address on the same ports.\n"
 	rules += auxProtoRules("pass in log quick on $wifi_if inet proto %s from <wifi> to "+a.Target+" port %s", a)
-	rules += auxProtoRules("pass in log quick on wg2 inet proto %s from 10.99.0.2 to "+a.Target+" port %s", a)
+	rules += auxProtoRules("pass in log quick on wg2 inet proto %s from { 10.99.0.2, 10.99.0.4 } to "+a.Target+" port %s", a)
 	return rules
 }
 

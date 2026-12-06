@@ -661,14 +661,15 @@ wg2=provisioned-and-tested
 old-management=$(old_management "$(cat "$STATE/profile")")
 current-cabling=$(cat "$STATE/profile")" ]] || fail 'missing exact candidate-bound readiness receipt'
  # The candidate template is never installed. wg2 must already run with its
- # real keys and peers (the 2026-11-05 bootstrap installed them); do not
+ # real keys and peers (the 2026-11-05 bootstrap installed them; zen's
+ # 10.99.0.4 peer joined earth and the phone on 2026-12-06); do not
  # generate, read out or replace keys.
  [[ -s /etc/hostname.wg2 && ! -L /etc/hostname.wg2 ]] || fail 'wg2 keys/peers not provisioned'
  awk '
   function key(k) {return length(k)==44 && k ~ /^[A-Za-z0-9+\/]+=+$/}
   $1=="wgkey" {if (NF!=2 || !key($2)) exit 1; private++}
   $1=="wgpeer" {if (!key($2)) exit 1; peers++}
-  END {if (private!=1 || peers!=2) exit 1}' /etc/hostname.wg2 || fail 'wg2 requires one real-form private key and two peer keys'
+  END {if (private!=1 || peers!=3) exit 1}' /etc/hostname.wg2 || fail 'wg2 requires one real-form private key and three peer keys'
  ! grep -Eq 'TEMPLATE|INACTIVE|PLACEHOLDER' /etc/hostname.wg2 || fail 'wg2 template is not activatable'
  ifconfig wg2 | awk '$1=="inet" && $2=="10.99.0.1" && $4=="0xffffff00" {ok=1} END {exit !ok}' || fail 'wg2 IPv4 gateway not running'
  # Without the helper the egress table stays empty: Wi-Fi IPv6 would fail

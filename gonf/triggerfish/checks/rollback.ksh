@@ -215,6 +215,7 @@ print 'wg2: flags=<UP>\n inet 10.99.0.1 netmask 0xffffff00' > "$base/interfaces/
  printf 'wgkey %043d=\n' 0
  printf 'wgpeer %043d= wgaip 10.99.0.2/32\n' 0
  printf 'wgpeer %043d= wgaip 10.99.0.3/32\n' 0
+ printf 'wgpeer %043d= wgaip 10.99.0.4/32\n' 0
 } > "$fixture/etc/hostname.wg2"
 print '' > "$base/sockets"
 cat > "$fixture/etc/rc" <<'RC'

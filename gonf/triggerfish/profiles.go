@@ -273,18 +273,20 @@ pass in on $lab_if inet proto udp from <lab> to 10.20.0.1 port 123 keep state
 pass in on $wifi_if inet proto udp from <wifi> to 10.30.0.1 port 123 keep state
 pass in on $lab_if inet proto tcp from <lab> to 10.20.0.1 port 22 keep state
 pass in on $lab_if inet proto icmp from <lab> to 10.20.0.1 keep state
-# Distinct authenticated peers; no NAT between wg2 and the lab.
-# Pi-hole DNS contract: both peers, both DNS transports, only the resolver pair.
-pass in on wg2 inet proto { tcp udp } from { 10.99.0.2, 10.99.0.3 } to { 10.20.0.127, 10.20.0.128 } port 53 tag gonf_transit keep state
-pass in on wg2 inet proto tcp from 10.99.0.2 to <lab> port { 22, 80, 443 } tag gonf_transit keep state
-pass in on wg2 inet proto tcp from 10.99.0.2 to 10.20.0.138 port 2323 tag gonf_transit keep state
+# Distinct authenticated peers; no NAT between wg2 and the lab. The laptops
+# earth (10.99.0.2) and zen (10.99.0.4, since 2026-12-06) get the same
+# permits; the phone (10.99.0.3) only DNS and lab HTTPS.
+# Pi-hole DNS contract: every peer, both DNS transports, only the resolver pair.
+pass in on wg2 inet proto { tcp udp } from { 10.99.0.2, 10.99.0.3, 10.99.0.4 } to { 10.20.0.127, 10.20.0.128 } port 53 tag gonf_transit keep state
+pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to <lab> port { 22, 80, 443 } tag gonf_transit keep state
+pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.20.0.138 port 2323 tag gonf_transit keep state
 # n44: laptop to the Syncthing NodePort on the k3s nodes (direct sync, no relay).
-pass in on wg2 inet proto tcp from 10.99.0.2 to { 10.20.0.120, 10.20.0.121, 10.20.0.122 } port 32200 tag gonf_transit keep state
+pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to { 10.20.0.120, 10.20.0.121, 10.20.0.122 } port 32200 tag gonf_transit keep state
 # DTail: laptop to dserver (TCP 2222) on the lab hosts; the host guards admit the same identity.
-pass in on wg2 inet proto tcp from 10.99.0.2 to <lab> port 2222 tag gonf_transit keep state
+pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to <lab> port 2222 tag gonf_transit keep state
 pass in on wg2 inet proto tcp from 10.99.0.3 to <lab> port 443 tag gonf_transit keep state
-pass in on wg2 inet proto tcp from 10.99.0.2 to 10.99.0.1 port 22 keep state
-pass in on wg2 inet proto icmp from 10.99.0.2 to { 10.99.0.1, 10.20.0.0/24 } tag gonf_transit keep state
+pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.99.0.1 port 22 keep state
+pass in on wg2 inet proto icmp from { 10.99.0.2, 10.99.0.4 } to { 10.99.0.1, 10.20.0.0/24 } tag gonf_transit keep state
 `
 }
 
@@ -298,13 +300,13 @@ func pfStagePermits(s routerStage, data RouterProfiles) string {
 	return pfRecoveryPermits(s) + pfDHCPPermits(s) + pfTemporaryFlows(s, data)
 }
 
-// pfRecoveryPermits lets the wg2 laptop reach the old recovery subnet while a
+// pfRecoveryPermits lets the wg2 laptops reach the old recovery subnet while a
 // stage keeps it, and adds lab-igc1's recovery receipt rules.
 func pfRecoveryPermits(s routerStage) string {
 	rules := ""
 	if s.recovery {
-		rules += "pass in on wg2 inet proto tcp from 10.99.0.2 to 10.98.0.0/24 port { 22, 443 } tag gonf_transit keep state\n"
-		rules += "pass in on wg2 inet proto icmp from 10.99.0.2 to 10.98.0.0/24 tag gonf_transit keep state\n"
+		rules += "pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.98.0.0/24 port { 22, 443 } tag gonf_transit keep state\n"
+		rules += "pass in on wg2 inet proto icmp from { 10.99.0.2, 10.99.0.4 } to 10.98.0.0/24 tag gonf_transit keep state\n"
 	}
 	if s.name == labProfileName {
 		rules += labRecoveryProofRules()
@@ -339,7 +341,8 @@ func pfTemporaryFlows(s routerStage, data RouterProfiles) string {
 }
 
 // shellyControllerRules permits only the existing Shelly controllers: pi0/pi1
-// to both plugs, f0-f3 to the rack-fan plug, and the laptop over wg2 to both.
+// to both plugs, f0-f3 to the rack-fan plug, and the laptops (earth, zen) over
+// wg2 to both.
 // Replies use state; Wi-Fi never initiates towards the lab here (the one
 // exception is lab-final's aux forward, aux.go, to a single lab address).
 //
@@ -352,7 +355,7 @@ func shellyControllerRules() string {
 	return `# Shelly controllers only (native HTTPS); replies use state, no Wi-Fi initiation to lab.
 pass in on $lab_if inet proto tcp from { 10.20.0.130, 10.20.0.131, 10.20.0.132, 10.20.0.133 } to 10.30.0.28 port 443 tag gonf_transit keep state
 pass in on $lab_if inet proto tcp from { 10.20.0.125, 10.20.0.126 } to { 10.30.0.28, 10.30.0.29 } port 443 tag gonf_transit keep state
-pass in on wg2 inet proto tcp from 10.99.0.2 to { 10.30.0.28, 10.30.0.29 } port 443 tag gonf_transit keep state
+pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to { 10.30.0.28, 10.30.0.29 } port 443 tag gonf_transit keep state
 `
 }
 
