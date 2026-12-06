@@ -33,6 +33,8 @@ const (
 	etcHosts        = "/etc/hosts"
 	sshdDropIn      = "/etc/ssh/sshd_config.d/00-f3s-auth.conf"
 	sshdAnacondaIn  = "/etc/ssh/sshd_config.d/01-permitrootlogin.conf"
+	authorizedKeysD = "/etc/ssh/authorized_keys.d"
+	rootKeysFile    = authorizedKeysD + "/root"
 	dracutNVMe      = "/etc/dracut.conf.d/nvme.conf"
 	dracutNVMeDup   = "/etc/dracut.conf.d/lvm-nvme.conf"
 	lvmConf         = "/etc/lvm/lvm.conf"
@@ -54,13 +56,24 @@ func (Base) Hosts() {
 // PermitRootLogin yes (gonf and ops log in as root with a key),
 // PasswordAuthentication no, KbdInteractiveAuthentication no.
 //
+// The drop-in also adds /etc/ssh/authorized_keys.d/%u after root's hand-kept
+// .ssh/authorized_keys: gonf installs restricted keys there from
+// f3s/r-nodes/base/authorized_keys.root (public keys only; today zen's
+// forward-only Kubernetes API tunnel, f3s/kube-access). The key file goes in
+// first, so sshd never names a file that is missing; both stay root-owned
+// and world-readable, as StrictModes requires, and are relabeled.
+//
 // The candidate must pass "sshd -t" on its own, and the full config again
 // before sshd is reloaded: a broken config would lock gonf out. A reload keeps
 // open sessions. The Anaconda 01-permitrootlogin.conf (r0 only, PermitRootLogin
 // yes) is shadowed by the drop-in and removed.
 func (Base) SSHD() {
+	EnsureDir(authorizedKeysD, RootOwned)
+	keys := InstallFile(rootKeysFile, paths.RNodeAsset(baseAssetsPath+"authorized_keys.root"), RootOwned)
+	keysLabeled := Sh("restorecon -R "+authorizedKeysD, OnChange(keys))
 	dropIn := InstallFile(sshdDropIn, paths.RNodeAsset(baseAssetsPath+"sshd-00-auth.conf"),
-		RootPrivate, WithValidation("/usr/sbin/sshd", List("-t", "-f", CandidatePath)))
+		RootPrivate, WithValidation("/usr/sbin/sshd", List("-t", "-f", CandidatePath)),
+		DependsOn(keysLabeled))
 	anaconda := NoFile(sshdAnacondaIn, DependsOn(dropIn))
 	relabeled := relabel(sshdDropIn, dropIn)
 	Command("sh", List("-c", "/usr/sbin/sshd -t && systemctl reload sshd"),

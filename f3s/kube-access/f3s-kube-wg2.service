@@ -2,7 +2,14 @@
 Description=f3s Kubernetes API through SSH over wg2
 
 [Service]
-ExecStart=/usr/bin/ssh -N -T -b 10.99.0.2 -p 22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias=r0 -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L 127.0.0.1:16443:127.0.0.1:6443 root@10.20.0.120
+# Per-laptop values. earth uses these defaults (its wg2 address and default
+# key, authorized in root's own authorized_keys). zen sets WG2_ADDR=10.99.0.4
+# and KUBE_TUNNEL_KEY to its forward-only key in ~/.config/f3s-kube-wg2.env;
+# that key is admitted by /etc/ssh/authorized_keys.d/root on r0-r2 only from
+# zen's wg2 address and only for this forward (see README.md).
+Environment=WG2_ADDR=10.99.0.2 KUBE_TUNNEL_KEY=%h/.ssh/id_rsa
+EnvironmentFile=-%h/.config/f3s-kube-wg2.env
+ExecStart=/usr/bin/ssh -N -T -b ${WG2_ADDR} -i ${KUBE_TUNNEL_KEY} -p 22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias=r0 -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L 127.0.0.1:16443:127.0.0.1:6443 root@10.20.0.120
 Restart=always
 RestartSec=10
 

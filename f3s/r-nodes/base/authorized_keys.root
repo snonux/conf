@@ -1,0 +1,7 @@
+# Managed by gonf (task rnodes_base_sshd, gonf/rnodes/base.go), installed as
+# /etc/ssh/authorized_keys.d/root next to root's hand-kept
+# /root/.ssh/authorized_keys. PUBLIC keys only.
+#
+# zen's Kubernetes API tunnel (f3s/kube-access): only from zen's wg2 address,
+# only a local forward to this node's API server, no shell, no pty.
+from="10.99.0.4",restrict,port-forwarding,permitopen="127.0.0.1:6443",command="/bin/false" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJZ0T3/GFdB1Z6b9eUxH1Vl8D6gt8KWe3iwOfGzucIgL zen-kube-tunnel

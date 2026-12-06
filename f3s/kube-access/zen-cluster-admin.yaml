@@ -1,0 +1,18 @@
+# zen's own Kubernetes identity (2026-12-06): user "zen" from a client
+# certificate signed through a CertificateSigningRequest (signer
+# kubernetes.io/kube-apiserver-client, one year; the key never left zen).
+# The user is bound to cluster-admin like earth's credential, but separately,
+# so zen can be revoked on its own: delete this binding (the certificate then
+# authenticates but authorizes nothing). Applied with kubectl, see README.md.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: zen-cluster-admin
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: cluster-admin
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: User
+    name: zen
