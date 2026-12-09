@@ -1384,6 +1384,9 @@ expect_fail restore
 fin=$base/router-profiles/lab-final
 "$fixture/run" validate "$fin" lab-final
 if grep -q '10[.]98[.]' "$fin"/hostname.igc[0-3] "$fin/pf.conf" "$fin/dhcpd.conf"; then exit 1; fi
+# 0v4: JetKVM WebRTC from the wg2 laptops (earth/zen); TCP 80 alone is not enough.
+grep -qx 'table <jetkvm> const { 10.20.0.151, 10.20.0.158, 10.20.0.191, 10.20.0.198 }' "$fin/pf.conf"
+grep -qx 'pass in on wg2 inet proto udp from { 10.99.0.2, 10.99.0.4 } to <jetkvm> port 1024:65535 tag gonf_transit keep state (if-bound)' "$fin/pf.conf"
 cp -Rp "$fin" "$fixture/final.saved"
 j24_refuses() {
  expect_fail stage j24bad01 lab-final 180

@@ -639,6 +639,38 @@ gonf call (router unchanged). Receipts:
 `~/.local/state/conf/n44-syncthing-direct-20261109/` (`n44-*.json`,
 `STEP-JOURNAL.md`).
 
+## 0v4: JetKVM WebRTC UDP for the wg2 laptops (2026-12-09, live)
+
+TCP 80/443 already reached the lab from earth/zen over wg2, so the JetKVM
+web UI loaded, but the console stayed stuck: Pion's ICE uses ephemeral UDP
+`1024:65535` on the device, and no wg2 UDP permit existed for those hosts.
+Every profile gains a `<jetkvm>` table (the four DHCP reservations) and:
+
+```
+pass in on wg2 inet proto udp from { 10.99.0.2, 10.99.0.4 } to <jetkvm> port 1024:65535 tag gonf_transit keep state
+```
+
+Laptops only, the four JetKVM addresses only, no phone, no NAT, no change
+to host guards (JetKVMs are not behind f3s_guard). Replies ride the
+if-bound state. Offline: `checks/rollback.ksh` asserts the table and the
+lab-final if-bound rule. Fixture suite green on the router; candidates
+pushed (only `pf.conf` changed).
+
+Live: guarded `lab-final` reapply, trial `0v4-jetkvm-20261209-b`, confirmed
+2026-12-09 11:59Z. pi2's and r2's sshd accept the key and never open a
+session (same hang from pi3 on the LAN, so not the router); by operator
+decision pi3 replaced pi2 in the gateway sample, and pi2/r2 only had to show
+the routed path (SSH banner). Every other gate and step check passed, plus a
+new one: all four JetKVMs open the WebRTC `rpc` data channel from earth.
+Trial `-a` showed the rule is what matters: the same probe connected while
+it was live and timed out again after the timed restore. The laptop starts
+the ICE checks: the JetKVMs' own checks to `10.99.0.x` still hit the default
+block on igc1, which is fine, because the replies ride the laptop's state.
+The probe had to keep the signaling websocket open: the device trickles its
+candidates after the answer and drops the session when the websocket closes.
+Receipts: `~/.local/state/conf/0v4-jetkvm-20261209/` (`trial-*.json`,
+`jetkvm-probe-*.txt`, `gate-*`).
+
 ## zen-vpn: second laptop zen on wg2 (10.99.0.4), 2026-12-06
 
 zen gets exactly earth's wg2 access. Every earth permit's source becomes

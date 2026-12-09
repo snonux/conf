@@ -228,6 +228,8 @@ table <nonpublic> const { 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10, 127.0.0.0/8, 169
 table <lab> const { 10.20.0.0/24 }
 table <wifi> const { 10.30.0.0/24 }
 table <outdoor> const { 10.40.0.11, 10.40.0.12, 10.40.0.13, 10.40.0.14 }
+# JetKVM DHCP reservations (jetKVMReservations); wg2 WebRTC UDP is scoped to these.
+table <jetkvm> const { 10.20.0.151, 10.20.0.158, 10.20.0.191, 10.20.0.198 }
 # Intentionally empty; recorder source/ports require separate acceptance.
 table <recorders> persist
 # Empty and no permit/NAT rule: firmware updates remain closed.
@@ -284,6 +286,10 @@ pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.20.0.138 port 
 pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to { 10.20.0.120, 10.20.0.121, 10.20.0.122 } port 32200 tag gonf_transit keep state
 # DTail: laptop to dserver (TCP 2222) on the lab hosts; the host guards admit the same identity.
 pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to <lab> port 2222 tag gonf_transit keep state
+# JetKVM web console: TCP 80 loads the UI, but WebRTC media uses Pion's
+# ephemeral UDP range (1024–65535) on the four reserved JetKVM addresses.
+# Without this, earth/zen over wg2 get login=200 and a stuck ICE session.
+pass in on wg2 inet proto udp from { 10.99.0.2, 10.99.0.4 } to <jetkvm> port 1024:65535 tag gonf_transit keep state
 pass in on wg2 inet proto tcp from 10.99.0.3 to <lab> port 443 tag gonf_transit keep state
 pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.99.0.1 port 22 keep state
 pass in on wg2 inet proto icmp from { 10.99.0.2, 10.99.0.4 } to { 10.99.0.1, 10.20.0.0/24 } tag gonf_transit keep state
