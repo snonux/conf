@@ -45,6 +45,9 @@ spec:
       # failure (e.g. a frontend down) is retried once; that is safe, as
       # publishing is idempotent per site status snapshot.
       backoffLimit: 1
+      # Expire finished Jobs after 3 days so a stray failure clears
+      # KubeJobFailed on its own; see cronjob.yaml.
+      ttlSecondsAfterFinished: 259200
       template:
         spec:
           restartPolicy: Never

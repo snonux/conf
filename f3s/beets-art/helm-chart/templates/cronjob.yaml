@@ -48,6 +48,11 @@ spec:
       # deadline expiry also gets one retry (at most 2x6h), acceptable for
       # this idempotent sweep.
       backoffLimit: 1
+      # Expire finished Jobs after 3 days: failedJobsHistoryLimit only
+      # prunes a failed Job once three newer failures exist and later
+      # successes never clear it, so without a TTL one stray failure keeps
+      # KubeJobFailed firing forever.
+      ttlSecondsAfterFinished: 259200
       template:
         spec:
           restartPolicy: Never
