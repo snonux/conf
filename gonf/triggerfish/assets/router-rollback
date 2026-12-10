@@ -1025,6 +1025,7 @@ restore_files() {
 }
 restore_runtime() {
  typeset i family address mask destination gateway flags priority f service
+ typeset autoconf temporary
  for service in $SERVICES; do rcctl stop "$service"; done
  print 'restoring: services stopped'
  typeset keep=no
@@ -1051,12 +1052,13 @@ restore_runtime() {
    fi
   done < "$STATE/saved/addresses/$i"
   if grep -q 'inet6 ' "$STATE/saved/flags/$i"; then
-   if grep -q AUTOCONF6TEMP "$STATE/saved/flags/$i"; then
-    ifconfig "$i" inet6 temporary
-   else ifconfig "$i" inet6 -temporary; fi
-   if grep -q 'AUTOCONF6[>,]' "$STATE/saved/flags/$i"; then
-    ifconfig "$i" inet6 autoconf
-   else ifconfig "$i" inet6 -autoconf; fi
+   # One call, autoconf first, as apply_addresses does: enabling autoconf
+   # turns temporary addressing on, so a separate later "inet6 autoconf"
+   # would undo a saved -temporary (stable-only NAT66 SLAAC).
+   autoconf=-autoconf temporary=-temporary
+   if grep -q 'AUTOCONF6[>,]' "$STATE/saved/flags/$i"; then autoconf=autoconf; fi
+   if grep -q AUTOCONF6TEMP "$STATE/saved/flags/$i"; then temporary=temporary; fi
+   ifconfig "$i" inet6 "$autoconf" "$temporary"
   else ifconfig "$i" -inet6; fi
   if grep -q '<UP,' "$STATE/saved/flags/$i"; then ifconfig "$i" up; else ifconfig "$i" down; fi
  done

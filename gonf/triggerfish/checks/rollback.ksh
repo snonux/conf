@@ -81,14 +81,22 @@ ifconfig() {
   return 0;;
  inet|inet6)
   if [[ $1 == -autoconf || $1 == autoconf || $1 == -temporary || $1 == temporary ]]; then
-   typeset opt flag
+   typeset opt flag flags
    for opt in "$@"; do
-    case $opt in *temporary) flag=AUTOCONF6TEMP;; *) flag=AUTOCONF6;; esac
-    sed "s/$flag, UP/UP/; s/$flag,//g; s/,$flag>/>/g" "$file" > "$file.next"
-    mv "$file.next" "$file"
-    if [[ $opt != -* ]]; then
-     sed "s/flags=</flags=<$flag,/" "$file" > "$file.next"; mv "$file.next" "$file"
-    fi
+    # As on OpenBSD, enabling autoconf also turns temporary addressing on;
+    # only a later -temporary (same call or not) turns it off again.
+    case $opt in
+    autoconf) flags='AUTOCONF6 AUTOCONF6TEMP';;
+    *temporary) flags=AUTOCONF6TEMP;;
+    *) flags=AUTOCONF6;;
+    esac
+    for flag in $flags; do
+     sed "s/$flag, UP/UP/; s/$flag,//g; s/,$flag>/>/g" "$file" > "$file.next"
+     mv "$file.next" "$file"
+     if [[ $opt != -* ]]; then
+      sed "s/flags=</flags=<$flag,/" "$file" > "$file.next"; mv "$file.next" "$file"
+     fi
+    done
    done
    return 0
   fi
@@ -731,6 +739,26 @@ if grep -q 'f1cb:30' "$fixture/etc/hostname.igc2"; then exit 1; fi
 grep -qx 'net.inet6.ip6.forwarding=0' "$fixture/etc/sysctl.conf"
 cmp -s "$base/router-state/saved/files$fixture/etc/rc.conf.local" "$fixture/etc/rc.conf.local"
 # A real reboot drops runtime-only state; the mocks keep it, so reset it.
+cp -p "$fixture/igc0.base" "$base/interfaces/igc0"
+cp -p "$fixture/igc2.base" "$base/interfaces/igc2"
+rm -rf "$base/pf-tables"
+# jw4: a timed restore to a live NAT66 snapshot (stable SLAAC only, as a later
+# lab-igc1 or camera-igc3 trial would capture it) must not come back with
+# temporary addressing. Enabling autoconf turns it on; one call fixes both.
+sed 's/flags=</flags=<AUTOCONF6,/' "$fixture/igc0.base" > "$base/interfaces/igc0"
+print ' inet6 2001:db8:5::7 prefixlen 64 autoconf pltime 100 vltime 200' >> "$base/interfaces/igc0"
+"$fixture/run" stage jw4slac1 wifi-ipv6-nat66 180
+review wifi-ipv6-nat66
+"$fixture/run" arm jw4slac1 wifi-ipv6-nat66 180
+"$fixture/run" activate jw4slac1
+print 0 > "$base/router-state/deadline"
+: > "$base/operations"
+"$fixture/run" tick
+[[ $(cat "$base/router-state/status") == restored && ! -f $base/router-state/pending ]]
+grep -qx 'ifconfig igc0 inet6 autoconf -temporary' "$base/operations"
+grep -q 'AUTOCONF6,' "$base/interfaces/igc0"
+if grep -q AUTOCONF6TEMP "$base/interfaces/igc0"; then exit 1; fi
+grep -q 'inet6 2001:db8:5::7 .*autoconf' "$base/interfaces/igc0"
 cp -p "$fixture/igc0.base" "$base/interfaces/igc0"
 cp -p "$fixture/igc2.base" "$base/interfaces/igc2"
 rm -rf "$base/pf-tables"
