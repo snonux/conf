@@ -1095,6 +1095,13 @@ restore_runtime() {
    wait_slaac "$i"
   fi
  done
+ start_saved_services
+}
+# Start the services the snapshot recorded as running, with their saved
+# runtime flags. Used at the end of restore_runtime and when a restore is
+# refused after restore_runtime stopped them (restore_table_presence).
+start_saved_services() {
+ typeset service
  for service in $SERVICES; do
   if [[ $(cat "$STATE/saved/services/$service") == running ]]; then
    rcctl set "$service" flags "$(cat "$STATE/saved/services/$service.flags")"
@@ -1139,7 +1146,15 @@ restore_table_presence() {
   [[ ! -f $STATE/saved/tables/$table ]] || continue
   # Loading the old rules does not delete unreferenced persistent tables.
   # Remove only names introduced by this frozen candidate, never foreign ones.
-  grep -Eq "^table <$table>( |$)" "$STATE/candidate/pf.conf" || fail 'unowned PF table appeared during trial'
+  if ! grep -Eq "^table <$table>( |$)" "$STATE/candidate/pf.conf"; then
+   # kw4: restore_runtime has already stopped DNS, DHCP and the rest. Bring
+   # the snapshot's services back before refusing, and record the table so
+   # tick does not repeat this stop-and-fail every minute while it stays.
+   # The table is not ours to delete: an operator decides about it.
+   atomic "$STATE/unowned-table" "$table"
+   start_saved_services
+   fail 'unowned PF table appeared during trial'
+  fi
   pfctl -t "$table" -T kill >/dev/null
  done < "$STATE/current-tables"
 }
@@ -1188,7 +1203,7 @@ restore() {
  restore_files
  restore_runtime
  atomic "$STATE/status" restored
- rm -f "$STATE/pending"
+ rm -f "$STATE/pending" "$STATE/unowned-table"
  sync
  print 'restored saved persistent and running state'
 }
@@ -1325,6 +1340,16 @@ tick() {
   rm -rf "$LOCK"
  fi
  lock
+ # A restore refused for an unowned PF table (restore_table_presence) has
+ # already started the saved services again. While that same table is
+ # present, another attempt would only stop DNS and DHCP and fail again.
+ # Read the list into a file first: grep -q closing a pipe early would fail
+ # pfctl under pipefail and turn the wait into another full restore.
+ if [[ -f $STATE/unowned-table ]] && pfctl -s Tables > "$STATE/current-tables" &&
+  grep -qxF -- "$(cat "$STATE/unowned-table")" "$STATE/current-tables"; then
+  print -u2 -- "router-rollback: restore waits for unowned PF table $(cat "$STATE/unowned-table") to be removed"
+  return 0
+ fi
  restore
 }
 status() {

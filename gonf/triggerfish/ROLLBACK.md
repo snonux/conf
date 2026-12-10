@@ -383,9 +383,12 @@ is part of the loaded rules, so `pfctl -sr` carries it into the snapshot. Table 
 while dynamic contents and live rules are captured separately. Restore also
 removes persistent tables introduced by the frozen candidate but absent from
 the snapshot; reloading old rules alone leaves those tables in the kernel.
-Unfamiliar table names refuse cleanup. IPv6 recovery
+Unfamiliar table names refuse cleanup: the refusal starts the snapshot's
+running services again and records the table, and the timer then waits
+(no further stop of DNS and DHCP) until that table is gone. IPv6 recovery
 restores captured static addresses/prefix lengths and both autoconfiguration/
-temporary-address policy flags. Originally disabled physical IPv6 families are
+temporary-address policy flags, in one ifconfig call (enabling autoconf
+turns temporary addressing back on). Originally disabled physical IPv6 families are
 disabled again, removing trial-introduced link-local addresses. Captured SLAAC
 addresses are never recreated as static aliases: after restoring PF, native
 solicitation must recover their managed /64 prefixes with positive lifetimes

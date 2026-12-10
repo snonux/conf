@@ -309,10 +309,23 @@ print '192.0.2.10' > "$base/pf-tables/existing"
 "$fixture/run" activate trialtbl1
 print '198.51.100.10' > "$base/pf-tables/existing"
 touch "$base/pf-tables/foreign"
+: > "$base/operations"
 expect_fail restore
+grep -q 'unowned PF table appeared during trial' "$fixture/failure.log"
 [[ -f $base/router-state/pending && -f $base/pf-tables/foreign ]]
+# kw4: the refusal starts the snapshot's running services (ntpd here) again
+# after restore_runtime stopped them, and the timer does not stop them again
+# every minute while that same unowned table stays.
+awk '/^rcctl stop ntpd$/ {s=NR} /^rcctl -f start ntpd$/ {r=NR} END {exit !(s && r > s)}' "$base/operations"
+print 0 > "$base/router-state/deadline"
+: > "$base/operations"
+"$fixture/run" tick
+if grep -q '^rcctl stop' "$base/operations"; then exit 1; fi
+[[ -f $base/router-state/pending ]]
+# Removing the table lets the next tick finish the restore and clear pending.
 rm "$base/pf-tables/foreign"
-"$fixture/run" restore
+"$fixture/run" tick
+[[ $(cat "$base/router-state/status") == restored && ! -f $base/router-state/pending ]]
 grep -qx '192.0.2.10' "$base/pf-tables/existing"
 [[ ! -e $base/pf-tables/recorders && ! -e $base/pf-tables/camera_updates && ! -e $base/pf-tables/nat66_egress ]]
 # A refused later stage must not strand the last restored snapshot. Recovery
