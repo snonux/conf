@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -100,5 +101,55 @@ func TestSaveStateMissingDir(t *testing.T) {
 	st := State{FirstSeen: map[string]time.Time{}}
 	if err := st.Save(filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("want error for a missing state directory")
+	}
+}
+
+// recordingTempFile wraps the real temporary file and logs each operation
+// so TestSaveSyncsBeforeRename can check their order.
+type recordingTempFile struct {
+	stateTempFile
+	calls *[]string
+}
+
+func (f recordingTempFile) Write(p []byte) (int, error) {
+	*f.calls = append(*f.calls, "write")
+	return f.stateTempFile.Write(p)
+}
+
+func (f recordingTempFile) Sync() error {
+	*f.calls = append(*f.calls, "sync")
+	return f.stateTempFile.Sync()
+}
+
+func (f recordingTempFile) Close() error {
+	*f.calls = append(*f.calls, "close")
+	return f.stateTempFile.Close()
+}
+
+// TestSaveSyncsBeforeRename verifies the state reaches the disk before the
+// rename publishes it: an unsynced file can be empty after an unclean stop,
+// which reads as an empty state and resets freshness to a baseline OK.
+func TestSaveSyncsBeforeRename(t *testing.T) {
+	var calls []string
+	origCreate, origRename := createStateTemp, renameState
+	t.Cleanup(func() { createStateTemp, renameState = origCreate, origRename })
+	createStateTemp = func(dir, pattern string) (stateTempFile, error) {
+		f, err := origCreate(dir, pattern)
+		if err != nil {
+			return nil, err
+		}
+		return recordingTempFile{stateTempFile: f, calls: &calls}, nil
+	}
+	renameState = func(from, to string) error {
+		calls = append(calls, "rename")
+		return origRename(from, to)
+	}
+
+	if err := (State{FirstSeen: map[string]time.Time{}}).Save(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	want := "write,sync,close,rename"
+	if got := strings.Join(calls, ","); got != want {
+		t.Fatalf("file operations = %s, want %s", got, want)
 	}
 }

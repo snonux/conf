@@ -53,14 +53,37 @@ func readStateFile[T any](dir, name string) (T, error) {
 	return v, nil
 }
 
-// writeStateFile writes v to dir/name atomically (temporary file plus
-// rename).
+// stateTempFile is the part of *os.File that writeStateFile uses. It is an
+// interface only so a test can record the order of the file operations.
+type stateTempFile interface {
+	Name() string
+	Write(p []byte) (int, error)
+	Sync() error
+	Close() error
+}
+
+// createStateTemp and renameState are the file operations behind
+// writeStateFile; tests replace them to observe the call order.
+var (
+	createStateTemp = func(dir, pattern string) (stateTempFile, error) {
+		return os.CreateTemp(dir, pattern)
+	}
+	renameState = os.Rename
+)
+
+// writeStateFile writes v to dir/name atomically and durably: temporary
+// file, Sync, Close, rename, then a Sync of dir. Without the Syncs an
+// unclean stop (power loss, panic) can leave dir/name missing, empty or
+// partial; readStateFile reads that as an empty state, so freshness mode
+// would report a baseline OK and restart a WARNING/CRITICAL silence period,
+// and folder mode would forget first-seen times and drop an escalated
+// CRITICAL back to WARNING.
 func writeStateFile(dir, name string, v any) error {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("encode state: %w", err)
 	}
-	tmp, err := os.CreateTemp(dir, name+".*")
+	tmp, err := createStateTemp(dir, name+".*")
 	if err != nil {
 		return fmt.Errorf("write state: %w", err)
 	}
@@ -69,11 +92,30 @@ func writeStateFile(dir, name string, v any) error {
 		_ = tmp.Close()
 		return fmt.Errorf("write state: %w", err)
 	}
+	// Flush the data before the rename publishes the file under its name.
+	if err := tmp.Sync(); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("sync state: %w", err)
+	}
 	if err := tmp.Close(); err != nil {
 		return fmt.Errorf("write state: %w", err)
 	}
-	if err := os.Rename(tmp.Name(), filepath.Join(dir, name)); err != nil {
+	if err := renameState(tmp.Name(), filepath.Join(dir, name)); err != nil {
 		return fmt.Errorf("write state: %w", err)
+	}
+	return syncDir(dir)
+}
+
+// syncDir flushes dir so the rename in writeStateFile survives an unclean
+// stop as well.
+func syncDir(dir string) error {
+	d, err := os.Open(dir)
+	if err != nil {
+		return fmt.Errorf("sync state dir: %w", err)
+	}
+	defer func() { _ = d.Close() }()
+	if err := d.Sync(); err != nil {
+		return fmt.Errorf("sync state dir: %w", err)
 	}
 	return nil
 }
