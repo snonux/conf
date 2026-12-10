@@ -61,6 +61,34 @@ func (Pkg) Lazygit() {
 	Package("lazygit")
 }
 
+// ghosttyCoprRepo is the repo file "dnf copr enable scottames/ghostty"
+// writes. Ghostty is in neither Fedora nor Flathub; the COPR builds for
+// every current Fedora release, so $releasever keeps it valid across
+// upgrades. gpgcheck stays on with the COPR project's own key.
+const ghosttyCoprRepo = `[copr:copr.fedorainfracloud.org:scottames:ghostty]
+name=Copr repo for ghostty owned by scottames
+baseurl=https://download.copr.fedorainfracloud.org/results/scottames/ghostty/fedora-$releasever-$basearch/
+type=rpm-md
+skip_if_unavailable=True
+gpgcheck=1
+gpgkey=https://download.copr.fedorainfracloud.org/results/scottames/ghostty/pubkey.gpg
+repo_gpgcheck=0
+enabled=1
+enabled_metadata=1
+`
+
+// Ghostty installs the Ghostty terminal from the scottames/ghostty COPR (Fedora).
+//
+// The repo file is managed directly (same content and name dnf copr enable
+// uses) instead of shelling out to dnf copr. The package conflicts with
+// nothing installed: its fish completion lives in vendor_completions.d, and
+// its xterm-ghostty terminfo differs from ncurses-term's g/ghostty entry.
+func (Pkg) Ghostty() {
+	repo := File("/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:scottames:ghostty.repo",
+		WithContent(ghosttyCoprRepo), RootOwned)
+	Package("ghostty", DependsOn(repo))
+}
+
 func (Pkg) OptsFirefox() TaskOptions { return TaskOptions{WhenHostnameContains("earth")} }
 
 // Firefox installs Firefox (Fedora).

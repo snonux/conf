@@ -8,6 +8,10 @@ func (Pkg) DescFirefox() string { return "Installs Firefox (Fedora)" }
 
 func (Pkg) DescFishTools() string { return "Installs fzf and zoxide (Fedora)" }
 
+func (Pkg) DescGhostty() string {
+	return "Installs the Ghostty terminal from the scottames/ghostty COPR (Fedora)"
+}
+
 func (Pkg) DescHelix() string { return "Installs the helix editor (Fedora)" }
 
 func (Pkg) DescLazygit() string { return "Installs the lazygit git TUI (Fedora)" }
