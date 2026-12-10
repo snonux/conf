@@ -46,7 +46,8 @@ func (Pkg) Taskwarrior() {
 //
 // Helix is separate from the full pkg_fedora workstation set so every Fedora
 // host gets hx even when that set is not applied. home_helix only syncs
-// ~/.config/helix.
+// ~/.config/helix. harper-ls is not a Fedora package; dotfiles home_harper
+// installs that binary for the prose checks languages.toml already enables.
 func (Pkg) Helix() {
 	Package("helix")
 }
