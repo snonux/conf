@@ -127,7 +127,11 @@ systemd `unattended-upgrade-rocky.timer`: `OnBootSec=10min`, hourly
 3. Pis only: wait until the clock was NTP-synced this boot (no RTC); logs
    `WARNING: unattended-upgrade skipped: clock not NTP-synchronised` once.
 4. `dnf -y upgrade` (`--disablerepo=f3s-dtail` when the repo is down),
-   `needs-restarting -s` restarts. Stamp only on success.
+   `needs-restarting -s` restarts, except units deferred to the next reboot:
+   `dbus-broker`/`dbus`, `systemd-logind`, `systemd-*`, `user@`/`getty@`,
+   `auditd` (logged as `not restarting <unit> live`; a live dbus-broker
+   restart on 2026-12-11 left logind off the bus and SSH logins on rocky
+   took ~2 min). Stamp only on success.
 5. Reboot check every tick, at most one reboot a day (`last-reboot`), partners
    up, r-nodes only on their weekday (`date +%u % 3`: r0 Mon/Thu/Sun, r1
    Tue/Fri, r2 Wed/Sat). Reboots when `needs-restarting -r` lists a package

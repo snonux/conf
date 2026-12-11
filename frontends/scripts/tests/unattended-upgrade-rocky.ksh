@@ -96,11 +96,12 @@ printf '%s\n' "$*" >>"${FAKE_DNF_LOG:?}"
 printf 'Dependencies resolved.\nNothing to do.\nComplete!\n'
 EOF
 
-# -s: no units to restart. -r: prints $FAKE_NR_OUT, exits $FAKE_NR_RC.
+# -s: prints $FAKE_NRS_OUT when it exists (units to restart).
+# -r: prints $FAKE_NR_OUT, exits $FAKE_NR_RC.
 cat >"$fake/needs-restarting" <<'EOF'
 #!/bin/sh
 case $1 in
--s) exit 0 ;;
+-s) [ -f "${FAKE_NRS_OUT:-/nonexistent}" ] && cat "$FAKE_NRS_OUT"; exit 0 ;;
 -r) [ -f "${FAKE_NR_OUT:?}" ] && cat "$FAKE_NR_OUT"; exit "${FAKE_NR_RC:?}" ;;
 esac
 exit 64
@@ -176,6 +177,7 @@ reset_case() {
 	default_rpm_db >"$work/rpmdb"
 	listing glibc systemd dbus-broker linux-firmware >"$work/nr.out"
 	nr_rc=1
+	rm -f "$work/nrs.out"
 	: >"$work/systemctl.log"
 	: >"$work/dnf.log"
 	: >"$work/rpm.log"
@@ -193,6 +195,7 @@ run_script() {
 		FAKE_SYSTEMCTL_LOG="$work/systemctl.log" \
 		FAKE_RPM_DB="$work/rpmdb" \
 		FAKE_NR_OUT="$work/nr.out" FAKE_NR_RC="$nr_rc" \
+		FAKE_NRS_OUT="$work/nrs.out" \
 		FAKE_NTP="$fake_ntp" FAKE_PING="$fake_ping" \
 		FAKE_HOST="$fake_host" FAKE_KREL="$fake_krel" \
 		FAKE_WEEKDAY="$fake_weekday" FAKE_DNF_LOG="$work/dnf.log" \
@@ -488,5 +491,27 @@ expect_no_reboot "standalone rocky"
 grep -q '^-y upgrade' "$work/dnf.log" || fail "standalone rocky: packages skipped"
 grep -q 'standalone rocky requires explicit maintenance approval' "$state/log" \
 	|| fail "standalone rocky: manual policy not logged"
+
+# 15. Service restarts after the update: ordinary units restart, while the
+# system bus, logind and session units are deferred to the next reboot
+# (restarting dbus-broker on 2026-12-11 left logind off the bus and SSH
+# logins on rocky took ~2 minutes).
+r_node_case fresh-day
+fake_host=rocky
+printf '%s\n' chronyd.service dbus-broker.service systemd-logind.service \
+	user@1000.service getty@tty1.service auditd.service \
+	unattended-upgrade-rocky.service sshd.service >"$work/nrs.out"
+run_script || fail "service restarts: script failed"
+for u in chronyd.service sshd.service; do
+	grep -qx "restart $u" "$work/systemctl.log" \
+		|| fail "service restarts: $u not restarted"
+done
+for u in dbus-broker.service systemd-logind.service user@1000.service \
+	getty@tty1.service auditd.service unattended-upgrade-rocky.service; do
+	grep -q "restart $u" "$work/systemctl.log" \
+		&& fail "service restarts: $u restarted live"
+done
+grep -q 'not restarting dbus-broker.service live' "$state/log" \
+	|| fail "service restarts: dbus-broker deferral not logged"
 
 printf '%s\n' 'unattended-upgrade-rocky reboot tests passed'

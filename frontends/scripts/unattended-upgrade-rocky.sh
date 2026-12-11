@@ -344,6 +344,49 @@ reboot_needed() {
 	esac
 }
 
+# Units "needs-restarting -s" may list that must never be restarted live;
+# they pick up the new libraries at the next (manual, on rocky) reboot.
+#   unattended-upgrade-rocky  our own oneshot: a restart SIGTERMs this run
+#                             before the stamp
+#   dbus-broker, dbus         restarting the system bus strands every bus
+#                             client; on rocky (2026-12-11) systemd-logind,
+#                             restarted just before it, never re-registered,
+#                             so pam_systemd timed out and each SSH login
+#                             took ~2 minutes until logind was restarted
+#   systemd-logind            restarting it drops track of live sessions
+#   user@, getty@, serial-getty@, systemd-*
+#                             session managers and PID 1 helpers: restarting
+#                             kills user sessions or consoles
+#   auditd                    refuses manual restarts (RefuseManualStop)
+# Returns 0 when $1 may be restarted.
+restart_allowed() {
+	case $1 in
+	unattended-upgrade-rocky.service | dbus-broker.service | dbus.service \
+		| dbus-daemon.service | systemd-logind.service | auditd.service \
+		| user@*.service | getty@*.service | serial-getty@*.service \
+		| systemd-*.service)
+		return 1 ;;
+	esac
+	return 0
+}
+
+# Restart the units "needs-restarting -s" lists, except the deny-list above
+# (logged as deferred to the next reboot so the skip stays visible).
+restart_services() {
+	units=$(needs-restarting -s 2>/dev/null)
+	[ -n "$units" ] || return 0
+	printf '%s\n' "$units" | while IFS= read -r unit; do
+		[ -n "$unit" ] || continue
+		if ! restart_allowed "$unit"; then
+			log "not restarting $unit live (deferred to next reboot)"
+			continue
+		fi
+		log "restarting $unit"
+		systemctl restart "$unit" >/dev/null 2>&1 \
+			|| log "WARNING: systemctl restart $unit failed"
+	done
+}
+
 # Stamp the day (and the target kernel of a kernel reboot, so a mismatch
 # that survives the reboot is not rebooted for again), release the lock and
 # reboot.
@@ -443,20 +486,7 @@ fi
 
 # Restart units that need it after library/package updates — before stamping
 # so a crash mid-restart leaves the day unstamped and retries next hour.
-# Skip our own oneshot unit: restarting it SIGTERMs this run before the stamp.
-units=$(needs-restarting -s 2>/dev/null)
-if [ -n "$units" ]; then
-	printf '%s\n' "$units" | while IFS= read -r unit; do
-		[ -n "$unit" ] || continue
-		case $unit in
-		unattended-upgrade-rocky.service) continue ;;
-		esac
-		log "restarting $unit"
-		systemctl restart "$unit" >/dev/null 2>&1 \
-			|| log "WARNING: systemctl restart $unit failed"
-	done
-fi
-
+restart_services
 # Stamp only when the update attempt completed (success) and restarts were
 # attempted. A no-op dnf still counts as completed.
 write_stamp
