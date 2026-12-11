@@ -123,11 +123,6 @@ spec:
                 echo "refusing to start; kubelet would create an empty subPath"
                 exit 1
               )
-              test -d "/mnt/podcasts" || (
-                echo "ERROR: library directory /mnt/podcasts is missing"
-                echo "refusing to start; kubelet would create an empty subPath"
-                exit 1
-              )
           volumeMounts:
             - name: player-libraries
               mountPath: /mnt
@@ -240,10 +235,6 @@ spec:
             - name: player-libraries
               mountPath: /media/Audiobooks
               subPath: audiobooks
-              readOnly: true
-            - name: player-libraries
-              mountPath: /media/Podcasts
-              subPath: podcasts
               readOnly: true
             - name: player-libraries
               mountPath: "/media/Music Videos"
