@@ -169,7 +169,8 @@ spec:
     requests:
       storage: 500Gi
 ---
-# Syncthing data; the phone's DCIM/Irregular Ninja folder is the set "Irregular Ninja"
+# Syncthing data; the phone's DCIM/Irregular Ninja folder is the set "Irregular Ninja",
+# earth's OpenPaperPictures folder the set "OpenPaperPictures"
 apiVersion: v1
 kind: PersistentVolume
 metadata:

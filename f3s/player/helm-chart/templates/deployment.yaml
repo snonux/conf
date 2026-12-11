@@ -153,6 +153,12 @@ spec:
                 echo "inside the library and serve an empty set"
                 exit 1
               )
+              test -d "/mnt/paul/earth/OpenPaperPictures" || (
+                echo "ERROR: library directory /mnt/paul/earth/OpenPaperPictures is missing"
+                echo "refusing to start; kubelet would create the subPath"
+                echo "inside the library and serve an empty set"
+                exit 1
+              )
           volumeMounts:
             - name: player-syncthing
               mountPath: /mnt
@@ -250,6 +256,11 @@ spec:
             - name: player-syncthing
               mountPath: "/media/Irregular Ninja"
               subPath: "paul/Pixel7Pro/DCIM/Irregular Ninja"
+              readOnly: true
+            # earth's Syncthing folder of Open Paper pictures.
+            - name: player-syncthing
+              mountPath: /media/OpenPaperPictures
+              subPath: paul/earth/OpenPaperPictures
               readOnly: true
             - name: tmp
               mountPath: /tmp
