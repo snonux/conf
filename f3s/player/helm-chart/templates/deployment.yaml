@@ -248,9 +248,10 @@ spec:
               mountPath: "/media/Irregular Ninja"
               subPath: "paul/Pixel7Pro/DCIM/Irregular Ninja"
               readOnly: true
-            # earth's Syncthing folder of Open Paper pictures.
+            # earth's Syncthing folder of Open Paper pictures; the mount
+            # point name is the set name shown in the UI.
             - name: player-syncthing
-              mountPath: /media/OpenPaperPictures
+              mountPath: "/media/Open Paper Pictures"
               subPath: paul/earth/OpenPaperPictures
               readOnly: true
             - name: tmp
