@@ -2,5 +2,5 @@ apiVersion: v2
 name: player
 description: Player media app for f3s
 type: application
-version: 0.1.24
-appVersion: "021e6fe-runtime20261203"
+version: 0.1.25
+appVersion: "2ef55a75"

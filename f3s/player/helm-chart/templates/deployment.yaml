@@ -159,7 +159,7 @@ spec:
               readOnly: true
       containers:
         - name: player
-          image: registry.lan.buetow.org:30001/player:021e6fe-runtime20261203
+          image: registry.lan.buetow.org:30001/player:2ef55a75
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
