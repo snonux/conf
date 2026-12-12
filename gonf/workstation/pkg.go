@@ -147,3 +147,90 @@ func (Pkg) Fedora() {
 		"flameshot",
 	)
 }
+
+// ttydRelease is the pinned upstream stable release (tag 1.7.7). The
+// x86_64 asset is the raw binary ttyd.x86_64, not a tarball:
+// https://github.com/tsl0922/ttyd/releases/download/1.7.7/ttyd.x86_64
+const ttydRelease = "1.7.7"
+
+// ttydSHA256 is the ttyd.x86_64 line of that release's SHA256SUMS
+// (https://github.com/tsl0922/ttyd/releases/download/1.7.7/SHA256SUMS),
+// checked against the downloaded asset.
+const ttydSHA256 = "8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55"
+
+// ttydVersionLine is the stdout of `ttyd --version` for that asset. The
+// published binary was built from commit 40e79c7, which ttyd appends, so
+// the line is not "ttyd version 1.7.7" alone.
+const ttydVersionLine = "ttyd version 1.7.7-40e79c7"
+
+// ttydInstall downloads the pinned x86_64 binary, checks its sha256, and
+// installs it to /usr/local/bin/ttyd. $1 is the release tag, $2 the sha256,
+// $3 the exact --version line.
+const ttydInstall = `set -eu
+rel=$1
+sum=$2
+want=$3
+arch=$(uname -m)
+if [ "$arch" != x86_64 ]; then
+  printf 'ttyd %s is published here for x86_64; this host is %s\n' "$rel" "$arch" >&2
+  exit 1
+fi
+dest=/usr/local/bin/ttyd
+url="https://github.com/tsl0922/ttyd/releases/download/${rel}/ttyd.x86_64"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+curl -fsSL -o "$tmp/ttyd" "$url"
+printf '%s  %s\n' "$sum" "$tmp/ttyd" | sha256sum -c -
+install -m 0755 "$tmp/ttyd" "$dest"
+"$dest" --version | grep -qx "$want"
+`
+
+// Term installs the terminal toolchain, user paul, and pinned ttyd (Fedora).
+//
+// Term is not in the workstation aggregate, so workstation on earth or zen
+// does not run it. It installs fish, golang, git, openssh-clients, curl,
+// helix, lazygit, task, fzf, zoxide, and the TUI subset of Fedora (ncdu,
+// aerc, htop, lynx, tig, tmux). It does not install zsh, sway, waybar,
+// qutebrowser, or the other pkg_fedora packages. Overlap with pkg_helix and
+// the other pkg_* tasks is fine: they are not planned together.
+//
+// paul is created with home /home/paul and login shell /usr/bin/fish.
+// WithShell and WithCreateHome apply only when the account is missing.
+// WithManageHome does not create a directory (it only rewrites an existing
+// account's passwd home field), so the home directory is requested with
+// WithCreateHome. This task does not call system_fish_shell: that uses
+// WithManageShell and would rewrite paul's shell on earth, zen, and rocky.
+//
+// ttyd is not a Fedora package. The pinned upstream x86_64 binary is
+// installed to /usr/local/bin/ttyd after its sha256 matches the published
+// release, and skipped when --version already reports that build.
+func (Pkg) Term() {
+	pkgs := Packages(
+		"fish",
+		"golang",
+		"git",
+		"openssh-clients",
+		"curl",
+		"helix",
+		"lazygit",
+		"task",
+		"fzf",
+		"zoxide",
+		"ncdu",
+		"aerc",
+		"htop",
+		"lynx",
+		"tig",
+		"tmux",
+	)
+	User("paul",
+		WithHome("/home/paul"),
+		WithShell("/usr/bin/fish"),
+		WithCreateHome,
+		DependsOn(pkgs))
+	dir := EnsureDir("/usr/local/bin", RootOwned)
+	Command("sh", List("-c", ttydInstall, "sh", ttydRelease, ttydSHA256, ttydVersionLine),
+		Unless("sh", List("-c", `dest=/usr/local/bin/ttyd; "$dest" --version 2>/dev/null | grep -qx "$1"`, "sh", ttydVersionLine)),
+		DependsOn(dir, pkgs),
+		WithName("ttyd-install"))
+}

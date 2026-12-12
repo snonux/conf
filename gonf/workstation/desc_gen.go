@@ -22,6 +22,10 @@ func (Pkg) DescOpendoas() string {
 
 func (Pkg) DescTaskwarrior() string { return "Installs Taskwarrior 3.x (Fedora package \"task\")" }
 
+func (Pkg) DescTerm() string {
+	return "Installs the terminal toolchain, user paul, and pinned ttyd (Fedora)"
+}
+
 func (System) DescFishShell() string {
 	return "Installs fish and sets it as paul's login shell (earth, zen, rocky)"
 }
