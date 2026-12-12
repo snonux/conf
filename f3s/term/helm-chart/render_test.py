@@ -1,0 +1,174 @@
+"""Render checks for the term chart.
+
+Templates are plain YAML (no Helm actions). They are loaded with PyYAML, not
+rendered by Helm.
+"""
+import re
+import unittest
+from pathlib import Path
+
+import yaml
+
+CHART = Path(__file__).resolve().parent
+TEMPLATES = CHART / 'templates'
+IMAGE = (
+    'registry.lan.buetow.org:30001/term:20261212-1'
+    '@sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6'
+)
+COPY = 'cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519'
+CHOWN_DIR = re.compile(r'chown\s+-R\s+1000:1000\s+/home/paul/\.ssh(?!/)')
+CHMOD_DIR = re.compile(r'chmod\s+700\s+/home/paul/\.ssh(?!/)')
+CHMOD_KEY = re.compile(r'chmod\s+600\s+/home/paul/\.ssh/id_ed25519\b')
+CHOWN_SECRET = re.compile(r'chown\b[^\n]*/run/secrets')
+
+
+def load_templates():
+    docs = []
+    for path in sorted(TEMPLATES.glob('*.yaml')):
+        text = path.read_text()
+        if '{{' in text or '{%' in text:
+            raise AssertionError('%s is not plain YAML' % path.name)
+        for doc in yaml.safe_load_all(text):
+            if doc:
+                docs.append(doc)
+    return docs
+
+
+def command_text(container):
+    return ' '.join(str(part) for part in (container.get('command') or []))
+
+
+class TermChart(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.docs = load_templates()
+        deploys = [
+            d for d in cls.docs
+            if d.get('kind') == 'Deployment' and d['metadata']['name'] == 'term'
+        ]
+        if len(deploys) != 1:
+            raise AssertionError('expected one term Deployment, found %d' % len(deploys))
+        cls.deploy = deploys[0]
+        cls.pod = cls.deploy['spec']['template']['spec']
+        terms = [c for c in cls.pod.get('containers') or [] if c.get('name') == 'term']
+        if len(terms) != 1:
+            raise AssertionError('expected one term container, found %d' % len(terms))
+        cls.term = terms[0]
+
+    def test_deployment_shape(self):
+        spec = self.deploy['spec']
+        self.assertEqual(spec['replicas'], 1)
+        self.assertEqual(spec['strategy']['type'], 'Recreate')
+        self.assertIs(self.pod['automountServiceAccountToken'], False)
+        self.assertIs(self.pod['hostNetwork'], False)
+        resources = self.term['resources']
+        self.assertEqual(resources['requests']['memory'], '1Gi')
+        self.assertEqual(str(resources['requests']['cpu']), '1')
+        self.assertEqual(resources['limits']['memory'], '2Gi')
+        self.assertEqual(str(resources['limits']['cpu']), '4')
+        self.assertEqual(self.term['image'], IMAGE)
+
+    def test_ingress_lan_only(self):
+        ingresses = [d for d in self.docs if d.get('kind') == 'Ingress']
+        self.assertEqual(len(ingresses), 1)
+        ing = ingresses[0]
+        hosts = []
+        tls_secrets = []
+        for tls in ing['spec'].get('tls') or []:
+            hosts.extend(tls.get('hosts') or [])
+            tls_secrets.append(tls.get('secretName'))
+        for rule in ing['spec'].get('rules') or []:
+            hosts.append(rule.get('host'))
+        self.assertEqual(set(hosts), {'term.f3s.lan.buetow.org'})
+        self.assertEqual(tls_secrets, ['f3s-lan-tls'])
+        middleware = ing['metadata']['annotations'][
+            'traefik.ingress.kubernetes.io/router.middlewares'
+        ]
+        self.assertIn('term-basic-auth', middleware)
+
+    def test_init_copies_lab_key(self):
+        inits = self.pod.get('initContainers') or []
+        scripts = [(c.get('name'), command_text(c)) for c in inits]
+        matched = [c for c in inits if COPY in command_text(c)]
+        self.assertTrue(matched, 'no init container copies the lab key; have %s' % scripts)
+        init = matched[0]
+        script = command_text(init)
+        self.assertEqual(init['securityContext']['runAsUser'], 0)
+        self.assertRegex(script, CHOWN_DIR)
+        self.assertRegex(script, CHMOD_DIR)
+        self.assertRegex(script, CHMOD_KEY)
+        # A secret mount is read-only. Chowning it leaves the pod in Init:Error.
+        self.assertNotRegex(script, CHOWN_SECRET)
+        secret_volumes = self._lab_secret_volumes()
+        self.assertEqual(len(secret_volumes), 1)
+        mounts = [
+            m for m in init.get('volumeMounts') or []
+            if m['name'] == secret_volumes[0]
+        ]
+        self.assertEqual(len(mounts), 1)
+        self.assertEqual(mounts[0]['mountPath'], '/run/secrets/lab-ssh')
+        self.assertIs(mounts[0].get('readOnly'), True)
+        self.assertNotIn('subPath', mounts[0])
+        empties = [
+            m for m in init.get('volumeMounts') or []
+            if m.get('mountPath') == '/home/paul/.ssh'
+        ]
+        self.assertEqual(len(empties), 1)
+        self.assertFalse(empties[0].get('readOnly', False))
+        vol = next(v for v in self.pod['volumes'] if v['name'] == empties[0]['name'])
+        self.assertIn('emptyDir', vol)
+
+    def test_no_secret_object(self):
+        secrets = [
+            d['metadata'].get('name') for d in self.docs if d.get('kind') == 'Secret'
+        ]
+        self.assertEqual(secrets, [])
+
+    def test_no_subpath_or_file_mount(self):
+        containers = list(self.pod.get('containers') or [])
+        containers.extend(self.pod.get('initContainers') or [])
+        for container in containers:
+            for mount in container.get('volumeMounts') or []:
+                self.assertNotEqual(
+                    mount.get('subPath'), 'id_ed25519', container.get('name'),
+                )
+                self.assertNotEqual(
+                    mount.get('mountPath'),
+                    '/home/paul/.ssh/id_ed25519',
+                    container.get('name'),
+                )
+
+    def test_term_lab_secret_not_mounted(self):
+        secret_volumes = set(self._lab_secret_volumes())
+        self.assertEqual(len(secret_volumes), 1)
+        keys = []
+        for vol in self.pod['volumes']:
+            secret = vol.get('secret') or {}
+            if secret.get('secretName') == 'term-lab-ssh':
+                keys = [item.get('key') for item in secret.get('items') or []]
+        self.assertIn('id_ed25519', keys)
+        mounted = {m['name'] for m in self.term.get('volumeMounts') or []}
+        self.assertFalse(
+            secret_volumes & mounted,
+            'term container mounts the lab SSH secret',
+        )
+
+    def test_term_writable_emptydir(self):
+        mounts = [
+            m for m in self.term.get('volumeMounts') or []
+            if m.get('mountPath') == '/home/paul/.ssh'
+        ]
+        self.assertEqual(len(mounts), 1, self.term.get('volumeMounts'))
+        self.assertFalse(mounts[0].get('readOnly', False))
+        vol = next(v for v in self.pod['volumes'] if v['name'] == mounts[0]['name'])
+        self.assertIn('emptyDir', vol)
+
+    def _lab_secret_volumes(self):
+        return [
+            vol['name'] for vol in self.pod['volumes']
+            if (vol.get('secret') or {}).get('secretName') == 'term-lab-ssh'
+        ]
+
+
+if __name__ == '__main__':
+    unittest.main()

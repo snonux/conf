@@ -19,27 +19,31 @@ spec:
     spec:
       automountServiceAccountToken: false
       hostNetwork: false
-      # The entrypoint runs as paul and copies only the deploy key. OpenSSH
-      # will not use the lab key unless uid 1000 owns it and the mode is 0600.
+      # The lab-key Secret is read-only, and this image has no
+      # /home/paul/.ssh. Copy the key onto a writable emptyDir, then chown
+      # that directory to uid 1000 (mode 0700, key mode 0600). OpenSSH will
+      # not use a root-owned key. The entrypoint copies only the deploy key.
       initContainers:
-        - name: lab-ssh-owner
+        - name: lab-ssh-copy
           image: busybox:1.36.1
           command:
             - sh
             - -c
-            - chown 1000:1000 /home/paul/.ssh/id_ed25519 && chmod 600 /home/paul/.ssh/id_ed25519
+            - cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519 && chown -R 1000:1000 /home/paul/.ssh && chmod 700 /home/paul/.ssh && chmod 600 /home/paul/.ssh/id_ed25519
           securityContext:
             runAsUser: 0
           volumeMounts:
             - name: lab-ssh
-              mountPath: /home/paul/.ssh/id_ed25519
-              subPath: id_ed25519
+              mountPath: /run/secrets/lab-ssh
+              readOnly: true
+            - name: home-ssh
+              mountPath: /home/paul/.ssh
       containers:
         - name: term
           # Tag 20261212-1, pinned by the digest recorded on task gy4.
-          # The entrypoint is in the image: it expects the two mounts below,
-          # runs home_term, and execs ttyd -W -i 0.0.0.0 -p 7681 fish as
-          # user paul (uid 1000).
+          # The entrypoint is in the image: it expects the dotfiles mount
+          # below, runs home_term, and execs ttyd -W -i 0.0.0.0 -p 7681 fish
+          # as user paul (uid 1000).
           image: registry.lan.buetow.org:30001/term:20261212-1@sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6
           imagePullPolicy: IfNotPresent
           ports:
@@ -55,15 +59,15 @@ spec:
               cpu: 4
           # term-dotfiles is mode 0444: the entrypoint runs as uid 1000 and
           # refuses a key it cannot read, then copies it to a 0600 temp file.
-          # term-lab-ssh is not in git. See README.md.
+          # term-lab-ssh is not in git. The init container mounts it; this
+          # container mounts the writable emptyDir. See README.md.
           volumeMounts:
             - name: dotfiles
               mountPath: /run/secrets/dotfiles
               readOnly: true
-            - name: lab-ssh
-              mountPath: /home/paul/.ssh/id_ed25519
-              subPath: id_ed25519
-              readOnly: true
+            - name: home-ssh
+              mountPath: /home/paul/.ssh
+              readOnly: false
       volumes:
         - name: dotfiles
           secret:
@@ -84,3 +88,5 @@ spec:
               - key: id_ed25519
                 path: id_ed25519
                 mode: 0600
+        - name: home-ssh
+          emptyDir: {}

@@ -25,8 +25,13 @@ their values are not written down here.
    root-owned mount. The same Secret's key `known_hosts` is mounted at
    `/run/secrets/dotfiles/known_hosts` and must be an unhashed line for
    `[forgejo-ssh.services.svc.cluster.local]:2222`.
-3. `term-lab-ssh`, key `id_ed25519`: a separate lab SSH key, mounted with
-   `subPath` at `/home/paul/.ssh/id_ed25519` so it does not cover the config
-   `home_ssh` installs. An init container chowns it to uid 1000 and mode
-   0600. OpenSSH will not use a root-owned key, and the entrypoint does not
-   copy this file.
+3. `term-lab-ssh`, key `id_ed25519`: a separate lab SSH key. The init
+   container mounts this Secret read-only at `/run/secrets/lab-ssh` and
+   copies `id_ed25519` onto an emptyDir at `/home/paul/.ssh/id_ed25519`.
+   The init container runs as root and only copies and chowns that
+   emptyDir (`1000:1000`, directory mode `0700`, key mode `0600`). The
+   term container mounts the same emptyDir writable and leaves the Secret
+   on the init container. `home_ssh` can write `~/.ssh/config` because the
+   directory is a writable emptyDir owned by uid 1000, and the key file
+   there is mode 0600. OpenSSH will not use a root-owned key, and the
+   entrypoint does not copy this file.
