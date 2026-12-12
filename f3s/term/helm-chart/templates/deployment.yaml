@@ -40,25 +40,12 @@ spec:
               mountPath: /home/paul/.ssh
       containers:
         - name: term
-          # Tag 20261212-1, pinned by the digest recorded on task gy4.
-          # The entrypoint is in the image: it expects the dotfiles mount
-          # below, runs home_term, and execs ttyd -W -i 0.0.0.0 -p 7681 fish
-          # as user paul (uid 1000).
-          image: registry.lan.buetow.org:30001/term:20261212-1@sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6
+          # Tag 20261212-2. The image has no ~/.config/fish/conf.d, so
+          # home_term can create that symlink without a rename. The
+          # entrypoint expects the dotfiles mount below, runs home_term,
+          # and execs ttyd -W -i 0.0.0.0 -p 7681 fish as user paul (uid 1000).
+          image: registry.lan.buetow.org:30001/term:20261212-2@sha256:61f9589faa789bea983cdd6d3400f659a90a1353315848c36b293ed9ce5bc580
           imagePullPolicy: IfNotPresent
-          # k3s containerd overlay has no redirect_dir. A copy-up leaves
-          # ~/.config/fish/conf.d as a merged directory, and renaming any
-          # directory that still has a lower layer returns EXDEV. That
-          # directory is empty in this image, and it is the only image
-          # directory home_term replaces with a symlink (home_fish). rmdir
-          # writes a whiteout; home_term then creates the symlink. The next
-          # image tag removes the directory at build time.
-          command:
-            - /bin/sh
-            - -c
-            - |
-              rmdir /home/paul/.config/fish/conf.d 2>/dev/null || true
-              exec /usr/local/bin/term-entrypoint
           ports:
             - name: http
               containerPort: 7681

@@ -12,8 +12,8 @@ import yaml
 CHART = Path(__file__).resolve().parent
 TEMPLATES = CHART / 'templates'
 IMAGE = (
-    'registry.lan.buetow.org:30001/term:20261212-1'
-    '@sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6'
+    'registry.lan.buetow.org:30001/term:20261212-2'
+    '@sha256:61f9589faa789bea983cdd6d3400f659a90a1353315848c36b293ed9ce5bc580'
 )
 COPY = 'cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519'
 CHOWN_DIR = re.compile(r'chown\s+-R\s+1000:1000\s+/home/paul/\.ssh(?!/)')
@@ -67,14 +67,7 @@ class TermChart(unittest.TestCase):
         self.assertEqual(resources['limits']['memory'], '2Gi')
         self.assertEqual(str(resources['limits']['cpu']), '4')
         self.assertEqual(self.term['image'], IMAGE)
-        command = command_text(self.term)
-        self.assertIn(
-            'rmdir /home/paul/.config/fish/conf.d 2>/dev/null || true',
-            command,
-        )
-        self.assertNotIn('gitsyncer', command)
-        self.assertNotIn('find /home/paul', command)
-        self.assertIn('exec /usr/local/bin/term-entrypoint', command)
+        self.assertNotIn('command', self.term)
 
     def test_ingress_public_and_lan(self):
         ingresses = [d for d in self.docs if d.get('kind') == 'Ingress']

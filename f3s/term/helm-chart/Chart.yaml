@@ -1,6 +1,6 @@
 apiVersion: v2
 name: term
-description: Web terminal (ttyd) for f3s, LAN host only
+description: Web terminal (ttyd) for f3s
 type: application
 version: 0.1.0
-appVersion: "20261212-1"
+appVersion: "20261212-2"

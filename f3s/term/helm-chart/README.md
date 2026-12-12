@@ -13,15 +13,11 @@ Web terminal on two names. Namespace `services`, Argo CD app `term`.
 Both routers use the basicAuth middleware. The public name is a shell
 with the same login as the LAN name.
 
-Image `registry.lan.buetow.org:30001/term:20261212-1` pinned to digest
-`sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6`.
-The container command runs `rmdir` on `~/.config/fish/conf.d` before
-the entrypoint. That directory is empty in the image, and `home_fish`
-replaces it with a symlink. containerd's overlay has no `redirect_dir`,
-so a copy-up still leaves a merged directory and the rename returns
-EXDEV, which exits the entrypoint before ttyd. `rmdir` writes a
-whiteout and `home_term` creates the symlink. The next image tag
-removes the directory during the build. The entrypoint expects the
+Image `registry.lan.buetow.org:30001/term:20261212-2` pinned to digest
+`sha256:61f9589faa789bea983cdd6d3400f659a90a1353315848c36b293ed9ce5bc580`.
+The build removes the empty `~/.config/fish/conf.d`
+that fish leaves behind, so `home_fish` creates the symlink in an image
+that has no directory to rename. The entrypoint expects the
 mounts below, runs `home_term`, and execs
 `ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul (uid 1000). At start it clones
 `ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`.
@@ -51,3 +47,20 @@ their values are not written down here.
    directory is a writable emptyDir owned by uid 1000, and the key file
    there is mode 0600. OpenSSH will not use a root-owned key, and the
    entrypoint does not copy this file.
+
+## End-to-end check
+
+`just e2e` in `f3s/term/docker-image` runs `f3s/term/e2e/term_e2e.py`
+against both names. For each name it checks DNS (the public name at
+blowfish and fishfinger, which are both authoritative; if the local
+resolver has no answer it connects to that address and says so), the certificate
+name and that it is still inside its validity window, an unauthenticated
+`401`, then a basic-auth ttyd session: `GET /token`, a `/ws` upgrade with
+subprotocol `tty`, and the init JSON frame. It waits for a fish prompt,
+runs `command -v tmux hx gofumpt` and `git -C ~/git/dotfiles rev-parse HEAD`,
+and requires that commit to be Forgejo `master`. The password comes from
+foostore (`Infra/term-basic-auth`) and is not printed. `--bad-password`
+uses a dummy password so the script exits non-zero at `GET /token`.
+
+Gogios stays the passive monitor: its HTTPS checks for
+`term.f3s.buetow.org` expect `HTTP/1.1 401` and do not open a shell.

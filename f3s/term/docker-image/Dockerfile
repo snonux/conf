@@ -254,10 +254,10 @@ fi
 EOF
 
 USER paul
-# fish leaves an empty ~/.config/fish/conf.d. home_term replaces that
-# directory with a symlink. On the running tag the container command
-# still rmdirs it: containerd overlay cannot rename a lower-layer
-# directory. This line keeps the directory out of the next image.
+# fish leaves an empty ~/.config/fish/conf.d during the tool build.
+# home_term replaces that directory with a symlink, and containerd's
+# overlay cannot rename a directory that still has a lower layer.
+# Removing it here leaves the published image with no conf.d to rename.
 RUN rmdir /home/paul/.config/fish/conf.d 2>/dev/null || true
 EXPOSE 7681
 ENTRYPOINT ["/usr/local/bin/term-entrypoint"]

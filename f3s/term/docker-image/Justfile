@@ -4,7 +4,7 @@
 # Tag is the build date plus a revision. Bump REVISION for every rebuild,
 # including a base-digest change. Never reuse a tag that has been pushed.
 DATE := "20261212"
-REVISION := "1"
+REVISION := "2"
 TAG := DATE + "-" + REVISION
 # The registry NodePort refuses the laptop: push through a port-forward
 # (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
@@ -45,3 +45,9 @@ push:
     podman push --tls-verify=false {{LOCAL}}
 
 f3s: build push
+
+# Live check of both term names from this machine. Reads the basic-auth
+# password from foostore and does not print it. Gogios still watches the
+# unauthenticated 401; this recipe opens a fish session.
+e2e:
+    python3 "{{justfile_directory()}}/../e2e/term_e2e.py"
