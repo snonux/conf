@@ -1180,3 +1180,52 @@ address as a Wi-Fi control request. The first web check failed only in its
 own frontend-log parser and put the laptop back; the fixed rerun passed and
 the trial was confirmed at 09:46:10Z. No reboot test: only `pf.conf`
 changed. Receipts: `~/.local/state/conf/4t4-20261204/`.
+
+## OpenPaper frames: Wi-Fi TCP/80 to pi0 and pi1 (lab-final only)
+
+The two wall-mounted OpenPaper L frames sit on home Wi-Fi and fetch one
+JPEG per wake from bozohttpd on pi0 and pi1. Wi-Fi has no lab permit, so
+lab-final gains one logged rule. It is rendered by `openPaperFrameRules`
+from `pfStagePermits`, not by `shellyControllerRules`, because that block
+is copied into every profile and its comment line must stay. `ifBoundStates`
+adds `(if-bound)`. The rendered rule is:
+
+```
+pass in log on $wifi_if inet proto tcp from { 10.30.0.30, 10.30.0.31 } to { 10.20.0.125, 10.20.0.126 } port 80 tag gonf_transit keep state (if-bound)
+```
+
+`10.30.0.30` and `10.30.0.31` are outside the DHCP pool and outside `.1`,
+`.2`, `.28`, `.29` and the aux alias `.87`. On 2026-12-12 neither was in
+`dhcpd.leases` or the igc2 ARP table, and neither answered a ping from
+triggerfish. The frames had not joined Wi-Fi, so there is no MAC to put in
+a host statement: `openPaperReservations` returns nothing and every
+`dhcpd.conf` stays byte-identical. The CGI allowlist on the Pis is the same
+pair (`gonf/openpaper`). `wifi-ipv6-nat66`, `camera-igc3` and `lab-igc1` do
+not gain the rule. `checks/rollback.ksh` greps the if-bound line in
+`lab-final` and asserts the address is absent from those older profiles and
+from `lab-final`'s `dhcpd.conf`.
+
+`pass out inet tagged gonf_transit` forwards the packet. The only NAT is
+`match out on igc0`, so the Pi sees the frame's `10.30` address. pi0/pi1
+npf already accepts TCP/80 on `mue0`. The permit is port 80 to those two
+hosts only. It does not open SSH or any other lab host. It does reach the
+rest of bozohttpd, including `/cgi-bin/f3sctl`; that CGI checks its key
+before it routes. Do not point an f3sctl client at `http://10.20.0.125` or
+`.126`.
+
+Live trial `openpaper-20261212-b`, window 900s, confirmed 2026-12-12T14:32:25Z.
+Candidates differed only in `lab-final/pf.conf` and `lab-final/ACTIVATION.txt`
+(stage digest `79dee0a531e24ee377a9af485ae01e8d1a4b312f3a8a5bc69d99d69669ae1a8f`);
+`dhcpd.conf` did not change. Proof `new` was `10.20.0.125 55362 10.20.0.1 22`
+and proof `vpn` was `10.99.0.2 60764 10.99.0.1 22`. With wg2 down and `/32`
+routes for the probed lab hosts pinned via `10.30.0.1` on the Wi-Fi NIC,
+`10.30.0.30` and `.31` each received a baseline JPEG from both Pis, and a
+second fetch from `.30` to pi0 returned a different ETag. From `.30`, TCP
+22/443/2222 on pi0 and TCP/80 on `10.20.0.151` were refused, and the real
+Wi-Fi address `10.30.0.110` was refused on pi0 port 80. `dhcpd` and `unbound`
+were up after wg2 returned. An earlier token `openpaper-20261212-a` was
+activated and then restored: the laptop's ethernet default route had stolen
+`10.20.0.0/24` once wg2 was stopped, so that run's Wi-Fi check never reached
+the new rule. Activate still drops the SSH session that delivers it
+(`pfctl -f`); the trial is confirmed only after a fresh status read says
+`confirmed`.

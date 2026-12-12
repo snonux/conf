@@ -54,8 +54,10 @@ func labPortStage(name string) bool {
 // route move comes from the stage wiring (profileFiles; ipv6Files keeps the
 // lab's local-only IPv6 policy on igc1 and adds the uplink SLAAC line to
 // igc0), the lab DHCP on igc1 from dhcpInterfaces and profileDHCP, the
-// explicit camera deny from cameraZoneStage. Apart from the notes, only
-// lab-final's if-bound states (l24, ifBoundStage) differ here.
+// explicit camera deny from cameraZoneStage. Apart from the notes,
+// lab-final differs by if-bound states (l24, ifBoundStage) and by the
+// OpenPaper frame permit. openPaperFrameRules adds that rule only for
+// lab-final, and ifBoundStates then rewrites its "keep state".
 func labFiles(s routerStage, data RouterProfiles) map[string]string {
 	files := cameraFiles(s, data)
 	files["ACTIVATION.txt"] = labActivation(s)
@@ -163,8 +165,10 @@ switch on %s (10.20.0.1/24 and the lab ULA, local-only), Wi-Fi AP on %s
 (10.30.0.1/24, NAT66), cameras %s (uncabled, default deny).
 Differences from lab-igc1: no 10.98.0.1 on igc1, no wg2 or igc1 permit and no
 anti-spoofing line for 10.98.0.0/24, a plain lab DHCP subnet (no recovery
-subnet, no shared-network). Activate only after every host answers the laptop
-through its 10.20.0.1 default (retire-recovery).
+subnet, no shared-network), and a logged TCP/80 permit from the two reserved
+OpenPaper frame addresses to pi0 and pi1 (openPaperFrameRules). Activate only
+after every host answers the laptop through its 10.20.0.1 default
+(retire-recovery).
 %s with the JetKVM MAC reservations.
 l24: every PF pass rule keeps if-bound states (global policy still floating),
 so a device on %s cannot match states of other ports.

@@ -98,6 +98,9 @@ func RenderProfiles(data RouterProfiles) (map[string]map[string]string, error) {
 	if err := validateMigrationFlows(data.TemporaryFlows); err != nil {
 		return nil, err
 	}
+	if err := validateOpenPaperReservations(); err != nil {
+		return nil, err
+	}
 	profiles := make(map[string]map[string]string)
 	// The o34 NAT66 stage (ipv6wifi.go) is the oldest profile kept: lab and
 	// cameras on igc0 with the ISP LAN, Wi-Fi on igc2.
@@ -201,7 +204,9 @@ pass in quick on $lab_if inet6 proto icmp6 from fd02:ca0b:f1cb:20::/64 to fd02:c
 // The parts keep the file order every accepted profile was reviewed in:
 // header with translation and default block, IPv6, anti-spoofing, the
 // lab-final aux forward and camera deny, the shared permits, the per-stage
-// permits.
+// permits. On lab-final the last of those is the OpenPaper frame permit
+// (openPaperFrameRules). Older profiles do not render it, so their bytes
+// stay as reviewed.
 func profilePFWithIPv6(s routerStage, data RouterProfiles, ipv6 string) string {
 	rules := pfHeader(s) + ipv6 + pfAntiSpoofing(s)
 	// The aux forward (lab-final only) precedes the camera deny (aux.go).
@@ -298,12 +303,14 @@ pass in on wg2 inet proto icmp from { 10.99.0.2, 10.99.0.4 } to { 10.99.0.1, 10.
 
 // pfStagePermits renders the permits that depend on the stage: the old
 // recovery subnet and lab-igc1's recovery receipt (pfRecoveryPermits), DHCP
-// on the served ports (pfDHCPPermits) and reviewed migration flows
-// (pfTemporaryFlows). Split so each part stays below the CRAP limit at zero
-// coverage (./gonf has no unit tests; the router fixture suite checks the
-// rendered result).
+// on the served ports (pfDHCPPermits), reviewed migration flows
+// (pfTemporaryFlows) and, on lab-final only, the OpenPaper frame permit
+// (openPaperFrameRules). Split so each part stays below the CRAP limit at
+// zero coverage (./gonf has no unit tests; the router fixture suite checks
+// the rendered result).
 func pfStagePermits(s routerStage, data RouterProfiles) string {
-	return pfRecoveryPermits(s) + pfDHCPPermits(s) + pfTemporaryFlows(s, data)
+	return pfRecoveryPermits(s) + pfDHCPPermits(s) + pfTemporaryFlows(s, data) +
+		openPaperFrameRules(s)
 }
 
 // pfRecoveryPermits lets the wg2 laptops reach the old recovery subnet while a
@@ -349,8 +356,10 @@ func pfTemporaryFlows(s routerStage, data RouterProfiles) string {
 // shellyControllerRules permits only the existing Shelly controllers: pi0/pi1
 // to both plugs, f0-f3 to the rack-fan plug, and the laptops (earth, zen) over
 // wg2 to both.
-// Replies use state; Wi-Fi never initiates towards the lab here (the one
-// exception is lab-final's aux forward, aux.go, to a single lab address).
+// Replies use state. Wi-Fi does not initiate towards the lab from this
+// block. The two lab-final exceptions live in other functions so the lines
+// below stay byte-identical in every profile: the aux forward (aux.go) and
+// the OpenPaper frame permit (openPaperFrameRules).
 //
 // p34: the plugs serve native HTTPS with private-CA certificates and every
 // controller (f3sctl on pi0/pi1 and the laptop, the f0-f3 boot-fan helper)
@@ -397,6 +406,11 @@ func profileDHCP(s routerStage) string {
 	}
 	if s.wifi == "igc2" {
 		config += "subnet 10.30.0.0 netmask 255.255.255.0 {\n authoritative;\n range 10.30.0.100 10.30.0.239;\n option routers 10.30.0.1;\n option domain-name-servers 10.30.0.1;\n}\n"
+	}
+	// lab-final only, and empty until both frame MACs are known, so every
+	// current dhcpd.conf stays byte-identical.
+	if s.name == labFinalProfileName {
+		config += openPaperReservations()
 	}
 	return config
 }

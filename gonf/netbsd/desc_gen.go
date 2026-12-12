@@ -26,6 +26,22 @@ func (Network) DescRcConf() string {
 	return "Writes the lab IPv4, the ULA and the default route to rc.conf"
 }
 
+func (OpenPaper) DescAllow() string {
+	return "Writes /var/openpaper/frames from the same frame addresses the lab-final PF permit uses"
+}
+
+func (OpenPaper) DescCGI() string {
+	return "Installs /usr/local/libexec/cgi-bin/openpaper (0555 root:wheel)"
+}
+
+func (OpenPaper) DescDirs() string {
+	return "Creates /var/openpaper (0755 root:wheel) and /var/openpaper/log (0750 _httpd:_httpd)"
+}
+
+func (OpenPaper) DescLog() string {
+	return "Creates /var/openpaper/log/access.log (0640 _httpd) and rotates it with newsyslog"
+}
+
 func (Periodic) DescArchive() string {
 	return "Archives /var/mail/root to a dated .gz and empties it when above 1 MiB"
 }

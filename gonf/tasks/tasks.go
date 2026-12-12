@@ -55,6 +55,8 @@ func Register() {
 	RegisterMethods(netbsd.Resolver{}, WithPrefix("pis_netbsd_resolver_"), OnCluster(cluster.NameNetBSDPis))
 	RegisterMethods(netbsd.Controller{}, WithPrefix("pis_netbsd_controller_"), OnCluster(cluster.NameNetBSDPis))
 	RegisterMethods(netbsd.ShellyTLS{}, WithPrefix("pis_netbsd_shelly_tls_"), OnCluster(cluster.NameNetBSDPis))
+	RegisterMethods(netbsd.OpenPaper{}, WithPrefix("pis_netbsd_openpaper_"), OnCluster(cluster.NameNetBSDPis))
+	AggregatePrefix("pis_netbsd_openpaper", "Install the OpenPaper image CGI on pi0/pi1")
 
 	RegisterMethods(rocky.Unattended{}, WithPrefix("rocky_"), OnCluster(cluster.NameRockyAll))
 	RegisterMethods(rocky.HostFile{}, WithPrefix("rocky_hosts_"), OnCluster(cluster.NameRockyAll))

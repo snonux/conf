@@ -1428,6 +1428,22 @@ if grep -q '10[.]98[.]' "$fin"/hostname.igc[0-3] "$fin/pf.conf" "$fin/dhcpd.conf
 # 0v4: JetKVM WebRTC from the wg2 laptops (earth/zen); TCP 80 alone is not enough.
 grep -qx 'table <jetkvm> const { 10.20.0.151, 10.20.0.158, 10.20.0.191, 10.20.0.198 }' "$fin/pf.conf"
 grep -qx 'pass in on wg2 inet proto udp from { 10.99.0.2, 10.99.0.4 } to <jetkvm> port 1024:65535 tag gonf_transit keep state (if-bound)' "$fin/pf.conf"
+# OpenPaper frames (openPaperFrameRules): lab-final only. ifBoundStates has
+# rewritten the rule. No DHCP host line until both MACs are known, so the
+# address must not appear in lab-final's dhcpd.conf yet either. The older
+# profiles stay free of it; wifi-ipv6-nat66 is included with the two the
+# plan names because that profile must stay byte-identical too.
+grep -qx 'pass in log on $wifi_if inet proto tcp from { 10.30.0.30, 10.30.0.31 } to { 10.20.0.125, 10.20.0.126 } port 80 tag gonf_transit keep state (if-bound)' "$fin/pf.conf"
+if grep -F -q '10.30.0.30' "$fin/dhcpd.conf"; then
+ echo 'OpenPaper DHCP reservation rendered without a reviewed MAC' >&2
+ exit 1
+fi
+for older in wifi-ipv6-nat66 camera-igc3 lab-igc1; do
+ if grep -F -q '10.30.0.30' "$base/router-profiles/$older/pf.conf" "$base/router-profiles/$older/dhcpd.conf"; then
+  echo "OpenPaper permit leaked into $older" >&2
+  exit 1
+ fi
+done
 cp -Rp "$fin" "$fixture/final.saved"
 j24_refuses() {
  expect_fail stage j24bad01 lab-final 180
