@@ -447,7 +447,9 @@ host jetkvm-cee6ab4df2f88754 { hardware ethernet 30:52:53:04:a4:4b; fixed-addres
 // profileDNS is unbound.conf, identical in every profile. Its last line
 // includes the fragments of unboundLocalDir (Base.LocalNames, localnames.go);
 // an included fragment starts its own server clause, since the line follows
-// the forward-zone clause.
+// the forward-zone clause. do-ip6: no stops unbound from reaching a
+// forwarder over IPv6. AAAA queries that arrive on the IPv4 listeners
+// are still answered.
 func profileDNS() string {
 	return `# gonf router profile, applied only by router-rollback. System trust anchor and chroot retain OpenBSD defaults.
 server:

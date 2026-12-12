@@ -52,14 +52,17 @@ their values are not written down here.
 
 `just e2e` in `f3s/term/docker-image` runs `f3s/term/e2e/term_e2e.py`
 against both names. For each name it checks DNS (the public name at
-blowfish and fishfinger, which are both authoritative; if the local
-resolver has no answer it connects to that address and says so), the certificate
+blowfish and fishfinger, and both the A and the AAAA through triggerfish
+unbound on `10.30.0.1` and `10.20.0.1`; `do-ip6: no` does not stop AAAA
+answers, and the lab listener is queried on the router when this
+machine is refused), the certificate
 name and that it is still inside its validity window, an unauthenticated
 `401`, then a basic-auth ttyd session: `GET /token`, a `/ws` upgrade with
 subprotocol `tty`, and the init JSON frame. It waits for a fish prompt,
 runs `command -v tmux hx gofumpt` and `git -C ~/git/dotfiles rev-parse HEAD`,
 and requires that commit to be Forgejo `master`. The password comes from
-foostore (`Infra/term-basic-auth`) and is not printed. `--bad-password`
+foostore (`pass/term.f3s.buetow.org.txt`, with the other f3s site
+logins) and is not printed. `--bad-password`
 uses a dummy password so the script exits non-zero at `GET /token`.
 
 Gogios stays the passive monitor: its HTTPS checks for

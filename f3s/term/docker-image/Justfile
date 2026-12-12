@@ -49,5 +49,6 @@ f3s: build push
 # Live check of both term names from this machine. Reads the basic-auth
 # password from foostore and does not print it. Gogios still watches the
 # unauthenticated 401; this recipe opens a fish session.
-e2e:
-    python3 "{{justfile_directory()}}/../e2e/term_e2e.py"
+# just e2e --bad-password must fail at GET /token.
+e2e *args:
+    python3 "{{justfile_directory()}}/../e2e/term_e2e.py" {{args}}

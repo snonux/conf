@@ -4,8 +4,11 @@
 For https://term.f3s.buetow.org and https://term.f3s.lan.buetow.org:
 
 - DNS. The public name is queried at both authoritative masters
-  (blowfish and fishfinger). The LAN name uses the machine resolver,
-  which is Pi-hole's wildcard for *.f3s.lan.buetow.org.
+  (blowfish and fishfinger) and at the machine resolver. Triggerfish
+  unbound (Wi-Fi 10.30.0.1 and lab 10.20.0.1) must return both the A
+  and the AAAA. do-ip6: no only stops that unbound from using IPv6 to
+  reach a forwarder; it still answers AAAA. The LAN name uses the
+  machine resolver, which answers *.f3s.lan.buetow.org with the CARP VIP.
 - The certificate covers the name and is inside its validity window.
 - GET / without credentials is 401.
 - The basic-auth password comes from foostore and is never printed.
@@ -37,14 +40,22 @@ LAN_HOST = 'term.f3s.lan.buetow.org'
 # fishfinger is the frontend master (gonf/frontends/data.go). Both
 # frontends serve the zone; the A record follows the master address.
 PUBLIC_A = '46.23.94.99'
+PUBLIC_AAAA = '2a03:6000:6f67:624::99'
 # CARP VIP. Pi-hole answers every *.f3s.lan.buetow.org name with it.
 LAN_A = '10.20.0.138'
 AUTHORITIES = (
     ('blowfish', '23.88.35.144'),
     ('fishfinger', '46.23.94.99'),
 )
+# One unbound on triggerfish. Wi-Fi clients may query 10.30.0.1. The lab
+# listener 10.20.0.1 accepts the lab LAN only; a laptop on wg2 is refused,
+# so that query is made on the router. do-ip6: no does not suppress AAAA.
+HOUSE_RESOLVERS = (
+    ('wifi', '10.30.0.1'),
+    ('lab', '10.20.0.1'),
+)
 FORGEJO = 'git@code.f3s.buetow.org:snonux/dotfiles.git'
-SECRET = 'Infra/term-basic-auth'
+SECRET = 'pass/term.f3s.buetow.org.txt'
 WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 SHELL_CMD = (
     b'command -v tmux hx gofumpt; '
@@ -55,6 +66,10 @@ SHELL_CMD = (
 
 class CheckFailed(Exception):
     """One check failed. The message is safe to print."""
+
+
+class ResolverUnreachable(CheckFailed):
+    """The resolver did not accept a query from this machine."""
 
 
 def _password(bad):
@@ -100,21 +115,32 @@ def _forgejo_master():
     return fields[0]
 
 
-def _dig(name, server):
-    cmd = ['dig', '+time=3', '+tries=1', '+short', 'A', name]
+def _dig(name, server, rdtype='A'):
+    cmd = ['dig', '+time=3', '+tries=1', '+short', rdtype, name]
     if server:
         cmd.append('@' + server)
     proc = subprocess.run(cmd, check=False, capture_output=True, text=True)
     if proc.returncode != 0:
         where = server or 'the local resolver'
-        err = proc.stderr.strip() or 'dig failed'
-        raise CheckFailed('dig %s at %s failed: %s' % (name, where, err))
-    addrs = []
-    for line in proc.stdout.splitlines():
-        line = line.strip()
-        if re.fullmatch(r'\d+\.\d+\.\d+\.\d+', line):
-            addrs.append(line)
-    return addrs
+        # dig writes "connection refused" on stdout, not stderr.
+        err = (proc.stderr + proc.stdout).strip() or 'dig failed'
+        if 'no servers could be reached' in err or 'connection refused' in err:
+            raise ResolverUnreachable(
+                'dig %s %s at %s failed: %s' % (rdtype, name, where, err)
+            )
+        raise CheckFailed('dig %s %s at %s failed: %s' % (rdtype, name, where, err))
+    return _addrs(proc.stdout, rdtype)
+
+
+def _addrs(text, rdtype):
+    if rdtype == 'A':
+        pattern = r'\d+\.\d+\.\d+\.\d+'
+    else:
+        pattern = r'(?i)[0-9a-f:]*:[0-9a-f:]*'
+    return [
+        line.strip() for line in text.splitlines()
+        if re.fullmatch(pattern, line.strip())
+    ]
 
 
 def _resolve(host, kind):
@@ -133,22 +159,59 @@ def _resolve(host, kind):
                 '%s: %s (%s) returned %s, expected %s'
                 % (host, name, server, got, PUBLIC_A)
             )
-    local = _dig(host, None)
-    if local and local != [PUBLIC_A]:
+    for label, server in HOUSE_RESOLVERS:
+        _expect_house(host, label, server)
+    stub = _dig(host, None)
+    if stub != [PUBLIC_A]:
+        got = ', '.join(stub) if stub else 'no A'
         raise CheckFailed(
-            '%s: local resolver returned %s, expected %s'
-            % (host, ', '.join(local), PUBLIC_A)
+            '%s: local resolver returned %s, expected %s' % (host, got, PUBLIC_A)
         )
-    if local:
-        print('%s: DNS A %s at both authoritative servers' % (host, PUBLIC_A))
-    else:
-        # A negative cache on the laptop resolver is not the zone. The
-        # connection uses the authoritative address with this name as SNI.
-        print(
-            '%s: local resolver has no A; using authoritative %s'
-            % (host, PUBLIC_A)
-        )
+    print('%s: DNS A %s at authorities, house resolvers, and the stub' % (host, PUBLIC_A))
     return PUBLIC_A
+
+
+def _expect_house(host, label, server):
+    # PF refuses the laptop's wg2 path to 10.20.0.1:53. Ask triggerfish,
+    # which owns that listener, instead of treating the refusal as NXDOMAIN.
+    # A non-recursive query is REFUSED with an empty answer; that is not
+    # a missing record. These queries leave RD on.
+    for rdtype, want in (('A', PUBLIC_A), ('AAAA', PUBLIC_AAAA)):
+        try:
+            addrs = _dig(host, server, rdtype)
+            via = server
+        except ResolverUnreachable:
+            if server != '10.20.0.1':
+                raise
+            addrs = _dig_on_router(host, server, rdtype)
+            via = 'triggerfish %s' % server
+        if addrs != [want]:
+            got = ', '.join(addrs) if addrs else 'no ' + rdtype
+            raise CheckFailed(
+                '%s: %s unbound (%s) returned %s, expected %s'
+                % (host, label, via, got, want)
+            )
+        print('%s: %s unbound %s %s %s' % (host, label, via, rdtype, want))
+
+
+def _dig_on_router(name, server, rdtype):
+    proc = subprocess.run(
+        [
+            'ssh', '-b', '10.99.0.2',
+            '-o', 'BatchMode=yes',
+            '-o', 'HostKeyAlias=triggerfish.lan',
+            '-o', 'ConnectTimeout=10',
+            'paul@10.99.0.1',
+            'dig', '+time=3', '+tries=1', '+short', rdtype, name, '@' + server,
+        ],
+        check=False, capture_output=True, text=True,
+    )
+    if proc.returncode != 0:
+        err = (proc.stderr + proc.stdout).strip() or 'ssh dig failed'
+        raise CheckFailed(
+            'dig %s %s at %s on triggerfish failed: %s' % (rdtype, name, server, err)
+        )
+    return _addrs(proc.stdout, rdtype)
 
 
 def _connect(host, ip):
