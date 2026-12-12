@@ -48,15 +48,19 @@ spec:
           imagePullPolicy: IfNotPresent
           # Overlayfs returns EXDEV ("invalid cross-device link") when
           # home_term renames a directory that exists only in the image
-          # layer, such as ~/.config/fish/conf.d. The entrypoint then exits
-          # before ttyd. Creating and removing a file copies each directory
-          # onto the writable layer, where that rename works. -xdev skips
-          # the emptyDir mounted at ~/.ssh.
+          # layer. Copying a file into the directory does not make that
+          # rename succeed. home_term replaces these two directories with
+          # symlinks, so remove the real directories first. The entrypoint
+          # then reaches ttyd.
           command:
             - /bin/sh
             - -c
             - |
-              find /home/paul -xdev -type d -exec sh -c 'd=$1; touch "$d/.write-upper" && rm -f "$d/.write-upper"' sh {} \;
+              for d in /home/paul/.config/fish/conf.d /home/paul/.config/gitsyncer; do
+                if [ -d "$d" ] && [ ! -L "$d" ]; then
+                  rm -rf "$d"
+                fi
+              done
               exec /usr/local/bin/term-entrypoint
           ports:
             - name: http
