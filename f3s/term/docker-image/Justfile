@@ -1,0 +1,47 @@
+# term image. Dockerfile (not Containerfile): that is the name keybr and the
+# other f3s images use. The base digest is pinned in the Dockerfile.
+#
+# Tag is the build date plus a revision. Bump REVISION for every rebuild,
+# including a base-digest change. Never reuse a tag that has been pushed.
+DATE := "20261212"
+REVISION := "1"
+TAG := DATE + "-" + REVISION
+# The registry NodePort refuses the laptop: push through a port-forward
+# (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
+# 35011 is this recipe's default so it does not collide with keybr's 35001.
+# Override with `just PORT=35000 f3s`. The name in the registry is
+# registry.lan.buetow.org:30001/term:<tag>.
+PORT := "35011"
+LOCAL := "localhost:" + PORT + "/term:" + TAG
+
+# Context is a temp copy of gonf/ with secrets, the local conf binary, plan
+# output, and tests removed. The repo root is not the context: packages/ is
+# about 4G and must not be sent to the builder. The Dockerfile bind-mounts
+# gonf/ and does not COPY it, so those files never enter a layer.
+build:
+    #!/bin/bash
+    set -euo pipefail
+    root="$(cd "{{justfile_directory()}}/../../.." && pwd)"
+    ctx=$(mktemp -d)
+    trap 'rm -rf "$ctx"' EXIT
+    mkdir -p "$ctx/gonf"
+    tar -C "$root/gonf" \
+        --exclude=secrets \
+        --exclude=./gonf \
+        --exclude=plan.jsonl \
+        --exclude='*_test.go' \
+        -cf - . | tar -C "$ctx/gonf" -xf -
+    test -f "$ctx/gonf/go.mod"
+    test -f "$ctx/gonf/cmd/gonf/main.go"
+    test ! -e "$ctx/gonf/secrets"
+    test ! -e "$ctx/gonf/gonf"
+    test ! -e "$ctx/gonf/plan.jsonl"
+    podman build --format docker --platform linux/amd64 --ssh default \
+        -f "{{justfile_directory()}}/Dockerfile" \
+        -t "{{LOCAL}}" \
+        "$ctx"
+
+push:
+    podman push --tls-verify=false {{LOCAL}}
+
+f3s: build push
