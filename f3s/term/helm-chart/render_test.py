@@ -12,8 +12,8 @@ import yaml
 CHART = Path(__file__).resolve().parent
 TEMPLATES = CHART / 'templates'
 IMAGE = (
-    'registry.lan.buetow.org:30001/term:20261212-2'
-    '@sha256:61f9589faa789bea983cdd6d3400f659a90a1353315848c36b293ed9ce5bc580'
+    'registry.lan.buetow.org:30001/term:20261212-3'
+    '@sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501'
 )
 COPY = 'cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519'
 CHOWN_DIR = re.compile(r'chown\s+-R\s+1000:1000\s+/home/paul/\.ssh(?!/)')
@@ -177,6 +177,47 @@ class TermChart(unittest.TestCase):
             secret_volumes & mounted,
             'term container mounts the lab SSH secret',
         )
+
+    def test_term_sudo_stays_unprivileged(self):
+        # sudo is setuid. Denying escalation makes `sudo -n` fail. The
+        # container still must not be privileged or reach the host.
+        ctx = self.term.get('securityContext') or {}
+        self.assertIsNot(ctx.get('privileged'), True)
+        self.assertIsNot(ctx.get('allowPrivilegeEscalation'), False)
+        caps = ctx.get('capabilities') or {}
+        self.assertFalse(caps.get('add'))
+        self.assertIsNot(self.pod.get('hostNetwork'), True)
+        for vol in self.pod.get('volumes') or []:
+            self.assertNotIn('hostPath', vol)
+
+    def test_protonbridge_relay_and_password_mount(self):
+        relays = [
+            c for c in self.pod.get('containers') or []
+            if c.get('name') == 'protonbridge-relay'
+        ]
+        self.assertEqual(len(relays), 1)
+        relay = relays[0]
+        # Same pin as the term container: socat is in that image.
+        self.assertEqual(relay['image'], self.term['image'])
+        text = command_text(relay)
+        self.assertIn('bind=127.0.0.1', text)
+        self.assertIn('protonbridge.services.svc.cluster.local:1143', text)
+        self.assertIn('protonbridge.services.svc.cluster.local:1025', text)
+        self.assertNotIn('insecure', text)
+        relay_mounts = relay.get('volumeMounts') or []
+        self.assertEqual(relay_mounts, [])
+        mounts = [
+            m for m in self.term.get('volumeMounts') or []
+            if m.get('mountPath') == '/run/secrets/protonbridge'
+        ]
+        self.assertEqual(len(mounts), 1)
+        self.assertIs(mounts[0].get('readOnly'), True)
+        vol = next(v for v in self.pod['volumes'] if v['name'] == mounts[0]['name'])
+        secret = vol['secret']
+        self.assertEqual(secret['secretName'], 'term-protonbridge')
+        self.assertEqual(secret['defaultMode'], 0o444)
+        self.assertEqual(secret['items'][0]['key'], 'password')
+        self.assertEqual(secret['items'][0]['path'], 'password')
 
     def test_term_writable_emptydir(self):
         mounts = [

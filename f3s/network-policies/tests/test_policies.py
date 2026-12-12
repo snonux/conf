@@ -220,6 +220,17 @@ class Policies(unittest.TestCase):
                 self.assert_path({'ip': address}, namespace, labels, 10250, True)
             self.assert_path(self.unrelated, namespace, labels, 10250, False)
 
+    def test_term_reaches_protonbridge_mail_ports(self):
+        # The term pod's loopback relay is the only ordinary pod admitted.
+        # 1143/1025 are Service ports; the policy matches the pod ports.
+        term = pod('services', {'app': 'term'})
+        for port in (143, 25):
+            self.assert_path(term, 'services', {'app': 'protonbridge'}, port, True)
+            self.assert_path(term, 'services', {'app': 'protonbridge'}, port, False, 'UDP')
+        self.assert_path(term, 'services', {'app': 'protonbridge'}, 1143, False)
+        self.assert_path(self.unrelated, 'services', {'app': 'protonbridge'}, 143, False)
+        self.assert_path(self.unrelated, 'services', {'app': 'protonbridge'}, 25, False)
+
     def test_nodeport_destinations_do_not_allow_ordinary_pods(self):
         for namespace, labels, ports in [('infra', {'app': 'docker-registry'}, [5000]),
                                           ('services', {'app': 'protonbridge'}, [25, 143]),

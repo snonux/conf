@@ -752,6 +752,13 @@ spec:
         cidr: 10.20.0.121/32
     - ipBlock:
         cidr: 10.20.0.122/32
+    # term's aerc dials 127.0.0.1 because the Bridge certificate names only
+    # that address. A sidecar in the term pod relays those ports to this
+    # Service, so the packets arrive from app: term on the socat pod ports
+    # (Service 1143/1025 -> 143/25).
+    - podSelector:
+        matchLabels:
+          app: term
     ports:
     - protocol: TCP
       port: 143

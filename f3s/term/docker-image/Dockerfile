@@ -115,6 +115,19 @@ if [ "$shell" != /usr/bin/fish ]; then
     echo "term: paul shell is ${shell}, want /usr/bin/fish" >&2
     exit 1
 fi
+# pkg_term writes passwordless sudo. A wrong mode makes sudo ignore the
+# drop-in, and a password prompt would hang a later pod check.
+visudo -cf /etc/sudoers.d/paul
+mode=$(stat -c %a /etc/sudoers.d/paul)
+if [ "$mode" != 440 ]; then
+    echo "term: /etc/sudoers.d/paul mode is ${mode}, want 440" >&2
+    exit 1
+fi
+root_id=$(runuser -u paul -- sudo -n id -u)
+if [ "$root_id" != 0 ]; then
+    echo "term: sudo -n id -u printed ${root_id}, want 0" >&2
+    exit 1
+fi
 chmod 755 /usr/local/bin/term-entrypoint
 rm -rf /tmp/conf-gonf /tmp/root-gocache /tmp/root-gomod /root/go /root/.cache/go-build
 dnf clean all
@@ -134,7 +147,9 @@ ENV PATH="/home/paul/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/s
 # does not install a C toolchain. SDL2 stays in the image so the binary can
 # load its shared library; gcc and the headers are the build half of that.
 USER root
-RUN dnf install -y gcc pkgconf-pkg-config SDL2 SDL2-devel \
+# socat is the term pod's loopback relay to Proton Bridge. The Bridge
+# certificate names only 127.0.0.1, so aerc cannot dial the Service name.
+RUN dnf install -y gcc pkgconf-pkg-config SDL2 SDL2-devel socat \
     && dnf clean all \
     && rm -rf /var/cache/dnf /var/cache/libdnf5
 

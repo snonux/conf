@@ -4,7 +4,7 @@
 # Tag is the build date plus a revision. Bump REVISION for every rebuild,
 # including a base-digest change. Never reuse a tag that has been pushed.
 DATE := "20261212"
-REVISION := "2"
+REVISION := "3"
 TAG := DATE + "-" + REVISION
 # The registry NodePort refuses the laptop: push through a port-forward
 # (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).

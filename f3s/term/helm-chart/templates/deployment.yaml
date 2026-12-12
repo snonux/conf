@@ -40,11 +40,14 @@ spec:
               mountPath: /home/paul/.ssh
       containers:
         - name: term
-          # Tag 20261212-2. The image has no ~/.config/fish/conf.d, so
+          # Tag 20261212-3. The image has no ~/.config/fish/conf.d, so
           # home_term can create that symlink without a rename. The
           # entrypoint expects the dotfiles mount below, runs home_term,
           # and execs ttyd -W -i 0.0.0.0 -p 7681 fish as user paul (uid 1000).
-          image: registry.lan.buetow.org:30001/term:20261212-2@sha256:61f9589faa789bea983cdd6d3400f659a90a1353315848c36b293ed9ce5bc580
+          # sudo in the image is setuid. Leave allowPrivilegeEscalation
+          # unset (the default allows setuid). Do not set it false, and do
+          # not set privileged, add capabilities, or mount a hostPath.
+          image: registry.lan.buetow.org:30001/term:20261212-3@sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -68,6 +71,41 @@ spec:
             - name: home-ssh
               mountPath: /home/paul/.ssh
               readOnly: false
+            # Bridge password. Root-owned mounts are not mode 0600 for uid
+            # 1000, so this is 0444 and read-only. home_aerc_term reads it
+            # with cat; the bytes are not in the image or in git.
+            - name: protonbridge-password
+              mountPath: /run/secrets/protonbridge
+              readOnly: true
+        # The Bridge certificate names only 127.0.0.1. This sidecar listens
+        # on the pod loopback and forwards to the in-cluster Service, so
+        # aerc's STARTTLS check still matches the pinned name. socat is in
+        # the term image. The image line is pinned with the term container.
+        - name: protonbridge-relay
+          image: registry.lan.buetow.org:30001/term:20261212-3@sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501
+          imagePullPolicy: IfNotPresent
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              socat TCP-LISTEN:1143,bind=127.0.0.1,fork,reuseaddr TCP:protonbridge.services.svc.cluster.local:1143 &
+              imap=$!
+              socat TCP-LISTEN:1025,bind=127.0.0.1,fork,reuseaddr TCP:protonbridge.services.svc.cluster.local:1025 &
+              smtp=$!
+              # Exit when either listener dies so the container restarts.
+              # wait on both would stay up after the first one exits.
+              while kill -0 "$imap" && kill -0 "$smtp"; do
+                sleep 5
+              done
+              exit 1
+          resources:
+            requests:
+              memory: 32Mi
+              cpu: 10m
+            limits:
+              memory: 64Mi
+              cpu: 100m
       volumes:
         - name: dotfiles
           secret:
@@ -90,3 +128,11 @@ spec:
                 mode: 0600
         - name: home-ssh
           emptyDir: {}
+        - name: protonbridge-password
+          secret:
+            secretName: term-protonbridge
+            defaultMode: 0444
+            items:
+              - key: password
+                path: password
+                mode: 0444

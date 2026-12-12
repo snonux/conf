@@ -14,7 +14,7 @@ For https://term.f3s.buetow.org and https://term.f3s.lan.buetow.org:
 - The basic-auth password comes from foostore and is never printed.
   GET /token, then a /ws upgrade (subprotocol tty) and ttyd's init JSON
   frame. Fish's terminal probes are answered, then the script waits for
-  a prompt and runs the tool and dotfiles checks.
+  a prompt and runs the tool, passwordless-sudo, and dotfiles checks.
 
 Exit status is non-zero on any failure. --bad-password skips foostore
 and sends a dummy password, which must fail at GET /token.
@@ -60,6 +60,7 @@ WS_GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 SHELL_CMD = (
     b'command -v tmux hx gofumpt; '
     b'git -C ~/git/dotfiles rev-parse HEAD; '
+    b'sudo -n true && sudo -n id -u; '
     b'echo TERM_E2E_DONE\r'
 )
 
@@ -522,6 +523,7 @@ def _check_shell_output(host, plain, forgejo):
     before = plain[:done.start()]
     paths = {}
     head = None
+    sudo_root = False
     for line in before.splitlines():
         line = line.strip()
         name = line.rsplit('/', 1)[-1]
@@ -529,6 +531,9 @@ def _check_shell_output(host, plain, forgejo):
             paths[name] = line
         if re.fullmatch(r'[0-9a-f]{40}', line):
             head = line
+        # sudo -n id -u. A password prompt never prints this line.
+        if line == '0':
+            sudo_root = True
     missing = [name for name in ('tmux', 'hx', 'gofumpt') if name not in paths]
     if missing:
         raise CheckFailed(
@@ -541,7 +546,9 @@ def _check_shell_output(host, plain, forgejo):
         raise CheckFailed(
             '%s: dotfiles HEAD %s != Forgejo master %s' % (host, head, forgejo)
         )
-    print('%s: fish prompt, tools on PATH, dotfiles %s' % (host, head))
+    if not sudo_root:
+        raise CheckFailed('%s: sudo -n id -u did not print 0' % host)
+    print('%s: fish prompt, tools on PATH, sudo uid 0, dotfiles %s' % (host, head))
 
 
 def _shell(host, ip, auth, token, forgejo):

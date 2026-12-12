@@ -76,6 +76,9 @@ a service-proxy GET to its direct 9090 endpoint was denied during this inventory
 
 NodePort destinations use **pod ports**: registry 5000 (30001), Forgejo SSH 2222
 (30222), Anki 8080 (30800), Bridge IMAP 143 (30143) and SMTP 25 (30025).
+The term pod is also admitted to Bridge ports 143 and 25. Its aerc still
+dials 127.0.0.1, because the Bridge certificate names only that address,
+and a sidecar relays those loopback ports to the Service.
 These Services currently use `externalTrafficPolicy: Cluster`. Conntrack showed
 frontend WG sources 192.168.2.110/.111 connecting to registry/SSH/Anki on all
 three nodes, and node/CNI sources after translation. Existing probes/clients must

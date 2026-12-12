@@ -185,14 +185,19 @@ install -m 0755 "$tmp/ttyd" "$dest"
 "$dest" --version | grep -qx "$want"
 `
 
-// Term installs the terminal toolchain, user paul, and pinned ttyd (Fedora).
+// Term installs the terminal toolchain, user paul, passwordless sudo, and pinned ttyd (Fedora).
 //
 // Term is not in the workstation aggregate, so workstation on earth or zen
 // does not run it. It installs fish, golang, git, openssh-clients, curl,
-// helix, lazygit, task, fzf, zoxide, and the TUI subset of Fedora (ncdu,
-// aerc, htop, lynx, tig, tmux). It does not install zsh, sway, waybar,
-// qutebrowser, or the other pkg_fedora packages. Overlap with pkg_helix and
-// the other pkg_* tasks is fine: they are not planned together.
+// helix, lazygit, task, fzf, zoxide, sudo, and the TUI subset of Fedora
+// (ncdu, aerc, htop, lynx, tig, tmux). It does not install zsh, sway,
+// waybar, qutebrowser, or the other pkg_fedora packages. Overlap with
+// pkg_helix and the other pkg_* tasks is fine: they are not planned together.
+//
+// paul can sudo with no password. The drop-in is mode 0440 root:root and
+// visudo -cf must accept it. No password is set or stored. The pod that
+// runs this image stays unprivileged; sudo works because the binary is
+// setuid, so that pod must not set allowPrivilegeEscalation to false.
 //
 // paul is created with home /home/paul and login shell /usr/bin/fish.
 // WithShell and WithCreateHome apply only when the account is missing.
@@ -222,12 +227,19 @@ func (Pkg) Term() {
 		"lynx",
 		"tig",
 		"tmux",
+		"sudo",
 	)
 	User("paul",
 		WithHome("/home/paul"),
 		WithShell("/usr/bin/fish"),
 		WithCreateHome,
 		DependsOn(pkgs))
+	// 0440 root:root. sudo ignores a drop-in that is group- or world-writable.
+	sudoers := File("/etc/sudoers.d/paul",
+		WithContent("paul ALL=(ALL) NOPASSWD: ALL\n"),
+		Perm(0o440, Root),
+		DependsOn(pkgs))
+	Sh("visudo -cf /etc/sudoers.d/paul", DependsOn(sudoers))
 	dir := EnsureDir("/usr/local/bin", RootOwned)
 	Command("sh", List("-c", ttydInstall, "sh", ttydRelease, ttydSHA256, ttydVersionLine),
 		Unless("sh", List("-c", `dest=/usr/local/bin/ttyd; "$dest" --version 2>/dev/null | grep -qx "$1"`, "sh", ttydVersionLine)),
