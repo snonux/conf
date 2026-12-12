@@ -15,7 +15,11 @@ with the same login as the LAN name.
 
 Image `registry.lan.buetow.org:30001/term:20261212-1` pinned to digest
 `sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6`.
-The entrypoint expects the mounts below, runs `home_term`, and execs
+The container command copies home directories onto the writable layer
+first. Overlayfs cannot rename a directory that exists only in the image
+(`home_term` does that to `~/.config/fish/conf.d`), and that error exits
+the entrypoint before ttyd. The entrypoint then expects the mounts below,
+runs `home_term`, and execs
 `ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul (uid 1000). At start it clones
 `ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`.
 

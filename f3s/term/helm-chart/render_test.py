@@ -67,6 +67,10 @@ class TermChart(unittest.TestCase):
         self.assertEqual(resources['limits']['memory'], '2Gi')
         self.assertEqual(str(resources['limits']['cpu']), '4')
         self.assertEqual(self.term['image'], IMAGE)
+        command = command_text(self.term)
+        self.assertIn('find /home/paul -xdev -type d', command)
+        self.assertIn('exec /usr/local/bin/term-entrypoint', command)
+        self.assertNotIn('/home/paul/.ssh', command)
 
     def test_ingress_public_and_lan(self):
         ingresses = [d for d in self.docs if d.get('kind') == 'Ingress']
