@@ -60,7 +60,8 @@ conflict copy can't be merged. The old 2.x files are in `~/.task/v2-archive/`
 - Garage admin on f0: SSH port 22 (not the `*.buetow.org` default 2), and the
   `garage` CLI needs doas (`garage.toml` isn't world-readable).
 - Fallback if the vhost route ever has to go: the custom build with
-  `force_path_style` at `https://code.f3s.buetow.org/snonux/temp-taskwarrior`.
+  `force_path_style` at
+  `https://code.f3s.buetow.org:2443/snonux/temp-taskwarrior`.
 
 Related: `f3s` skill `references/workloads/garage.md`,
 `dotfiles:fish/conf.d/tasksync.fish`. Investigation record:

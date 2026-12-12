@@ -79,7 +79,7 @@ targetRevision: master
 ```
 
 ```sh
-git ls-remote https://code.f3s.buetow.org/snonux/conf.git
+git ls-remote https://code.f3s.buetow.org:2443/snonux/conf.git
 kubectl -n cicd exec deploy/argocd-repo-server -- \
   git ls-remote http://forgejo.services.svc.cluster.local/snonux/conf.git
 ```

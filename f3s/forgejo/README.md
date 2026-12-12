@@ -1,6 +1,6 @@
 # Forgejo
 
-The git forge, `https://code.f3s.buetow.org`, namespace `services`. It also
+The git forge, `https://code.f3s.buetow.org:2443`, namespace `services`. It also
 serves `snonux/conf` to ArgoCD
 (`http://forgejo.services.svc.cluster.local/snonux/conf.git`, anonymous), so
 every other Application depends on it.
@@ -70,7 +70,7 @@ same paths; no configuration was moved during the upgrade.
 ## Clone URLs
 
 ```sh
-git clone https://code.f3s.buetow.org/<user>/<repo>.git
+git clone https://code.f3s.buetow.org:2443/<user>/<repo>.git
 git clone ssh://git@code.f3s.buetow.org:2022/<user>/<repo>.git   # via relayd
 git clone ssh://git@r0.wg0.wan.buetow.org:30222/<user>/<repo>.git # wg0 mesh, direct NodePort
 ```

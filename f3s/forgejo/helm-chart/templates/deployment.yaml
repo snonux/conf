@@ -87,12 +87,14 @@ spec:
         - name: FORGEJO__database__SQLITE_TIMEOUT
           value: "60000"
 
-        # Public identity. ROOT_URL must match what relayd terminates TLS for,
-        # otherwise Forgejo generates clone URLs and redirects on the wrong host.
+        # Public identity. ROOT_URL must match what relayd terminates TLS for
+        # (including the dedicated port; the site is 2443-only in relayd, see
+        # siteHTTPSPorts in gonf/frontends/data.go), otherwise Forgejo generates
+        # clone URLs and redirects on the wrong host.
         - name: FORGEJO__server__DOMAIN
           value: "code.f3s.buetow.org"
         - name: FORGEJO__server__ROOT_URL
-          value: "https://code.f3s.buetow.org/"
+          value: "https://code.f3s.buetow.org:2443/"
         - name: FORGEJO__server__HTTP_PORT
           value: "3000"
 
