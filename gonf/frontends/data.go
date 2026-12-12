@@ -89,6 +89,7 @@ var f3sHosts = []string{
 	"garage.f3s.buetow.org",
 	"radicale.f3s.buetow.org",
 	"syncthing.f3s.buetow.org",
+	"term.f3s.buetow.org",
 	"koreader.f3s.buetow.org",
 	"filebrowser.f3s.buetow.org",
 	"eye.f3s.buetow.org",
@@ -117,9 +118,11 @@ var (
 	// siteHTTPSStatus is the status line an HTTPS check must see, for sites
 	// that answer an anonymous request with an error by design.
 	siteHTTPSStatus = map[string]string{
-		"player.f3s.buetow.org":   "HTTP/1.1 401",
-		"xplayer.f3s.buetow.org":  "HTTP/1.1 401",
-		"webdav.f3s.buetow.org":   "HTTP/1.1 401",
+		"player.f3s.buetow.org":  "HTTP/1.1 401",
+		"xplayer.f3s.buetow.org": "HTTP/1.1 401",
+		"webdav.f3s.buetow.org":  "HTTP/1.1 401",
+		// term's Traefik basicAuth rejects an anonymous request.
+		"term.f3s.buetow.org":     "HTTP/1.1 401",
 		"koreader.f3s.buetow.org": "HTTP/1.1 412",
 		"anki.f3s.buetow.org":     "HTTP/1.1 404",
 		"pkgrepo.f3s.buetow.org":  "HTTP/1.1 404",

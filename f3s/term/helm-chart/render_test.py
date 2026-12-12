@@ -68,23 +68,47 @@ class TermChart(unittest.TestCase):
         self.assertEqual(str(resources['limits']['cpu']), '4')
         self.assertEqual(self.term['image'], IMAGE)
 
-    def test_ingress_lan_only(self):
+    def test_ingress_public_and_lan(self):
         ingresses = [d for d in self.docs if d.get('kind') == 'Ingress']
-        self.assertEqual(len(ingresses), 1)
-        ing = ingresses[0]
-        hosts = []
-        tls_secrets = []
-        for tls in ing['spec'].get('tls') or []:
-            hosts.extend(tls.get('hosts') or [])
-            tls_secrets.append(tls.get('secretName'))
-        for rule in ing['spec'].get('rules') or []:
-            hosts.append(rule.get('host'))
-        self.assertEqual(set(hosts), {'term.f3s.lan.buetow.org'})
-        self.assertEqual(tls_secrets, ['f3s-lan-tls'])
-        middleware = ing['metadata']['annotations'][
-            'traefik.ingress.kubernetes.io/router.middlewares'
+        by_name = {d['metadata']['name']: d for d in ingresses}
+        self.assertEqual(set(by_name), {'term-ingress', 'term-ingress-lan'})
+
+        public = by_name['term-ingress']
+        self.assertEqual(
+            public['metadata']['annotations'][
+                'traefik.ingress.kubernetes.io/router.entrypoints'
+            ],
+            'web',
+        )
+        self.assertEqual(
+            [rule.get('host') for rule in public['spec'].get('rules') or []],
+            ['term.f3s.buetow.org'],
+        )
+        self.assertNotIn('tls', public['spec'])
+
+        lan = by_name['term-ingress-lan']
+        self.assertEqual(
+            lan['metadata']['annotations'][
+                'traefik.ingress.kubernetes.io/router.entrypoints'
+            ],
+            'websecure',
+        )
+        tls_secrets = [
+            tls.get('secretName') for tls in lan['spec'].get('tls') or []
         ]
-        self.assertIn('term-basic-auth', middleware)
+        lan_hosts = []
+        for tls in lan['spec'].get('tls') or []:
+            lan_hosts.extend(tls.get('hosts') or [])
+        for rule in lan['spec'].get('rules') or []:
+            lan_hosts.append(rule.get('host'))
+        self.assertEqual(set(lan_hosts), {'term.f3s.lan.buetow.org'})
+        self.assertEqual(tls_secrets, ['f3s-lan-tls'])
+
+        for ing in (public, lan):
+            middleware = ing['metadata']['annotations'][
+                'traefik.ingress.kubernetes.io/router.middlewares'
+            ]
+            self.assertIn('term-basic-auth', middleware)
 
     def test_init_copies_lab_key(self):
         inits = self.pod.get('initContainers') or []

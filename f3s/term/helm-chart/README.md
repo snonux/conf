@@ -1,8 +1,17 @@
 # term
 
-Web terminal on `https://term.f3s.lan.buetow.org` only (Traefik `websecure`,
-TLS secret `f3s-lan-tls` already in `services`). No public ingress and no
-OpenBSD relayd keypair. Namespace `services`, Argo CD app `term`.
+Web terminal on two names. Namespace `services`, Argo CD app `term`.
+
+- `https://term.f3s.buetow.org` is the public name. Traefik router
+  `term-ingress` listens on entrypoint `web` (plain HTTP). TLS ends at
+  relayd on the OpenBSD frontends; the name is in `f3sHosts`, so DNS,
+  the ACME certificate and the relayd route come from the frontend recipes.
+- `https://term.f3s.lan.buetow.org` is the LAN name. Traefik router
+  `term-ingress-lan` listens on entrypoint `websecure` with TLS secret
+  `f3s-lan-tls` (already in `services`).
+
+Both routers use the basicAuth middleware. The public name is a shell
+with the same login as the LAN name.
 
 Image `registry.lan.buetow.org:30001/term:20261212-1` pinned to digest
 `sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6`.
@@ -16,8 +25,8 @@ The chart only refers to these three Secrets. It does not define them, and
 their values are not written down here.
 
 1. `term-basic-auth` in `services`, key `users`: htpasswd contents for the
-   Traefik basicAuth middleware `term-basic-auth`. The LAN ingress points at
-   that middleware.
+   Traefik basicAuth middleware `term-basic-auth`. The public ingress and
+   the LAN ingress both point at that middleware.
 2. `term-dotfiles`, key `key`: a read-only Forgejo deploy key for
    `snonux/dotfiles`, mounted at `/run/secrets/dotfiles/key` (mode 0444).
    The entrypoint runs as uid 1000, so it has to be able to read that file;
