@@ -68,9 +68,12 @@ class TermChart(unittest.TestCase):
         self.assertEqual(str(resources['limits']['cpu']), '4')
         self.assertEqual(self.term['image'], IMAGE)
         command = command_text(self.term)
-        self.assertIn('rm -rf "$d"', command)
-        self.assertIn('/home/paul/.config/fish/conf.d', command)
-        self.assertIn('/home/paul/.config/gitsyncer', command)
+        self.assertIn(
+            'rmdir /home/paul/.config/fish/conf.d 2>/dev/null || true',
+            command,
+        )
+        self.assertNotIn('gitsyncer', command)
+        self.assertNotIn('find /home/paul', command)
         self.assertIn('exec /usr/local/bin/term-entrypoint', command)
 
     def test_ingress_public_and_lan(self):

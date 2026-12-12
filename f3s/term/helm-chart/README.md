@@ -15,12 +15,14 @@ with the same login as the LAN name.
 
 Image `registry.lan.buetow.org:30001/term:20261212-1` pinned to digest
 `sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6`.
-The container command removes `~/.config/fish/conf.d` and
-`~/.config/gitsyncer` when they are real directories. Overlayfs cannot
-rename those image directories, and `home_term` replaces each one with
-a symlink; the failed rename exits the entrypoint before ttyd. The
-entrypoint then expects the mounts below,
-runs `home_term`, and execs
+The container command runs `rmdir` on `~/.config/fish/conf.d` before
+the entrypoint. That directory is empty in the image, and `home_fish`
+replaces it with a symlink. containerd's overlay has no `redirect_dir`,
+so a copy-up still leaves a merged directory and the rename returns
+EXDEV, which exits the entrypoint before ttyd. `rmdir` writes a
+whiteout and `home_term` creates the symlink. The next image tag
+removes the directory during the build. The entrypoint expects the
+mounts below, runs `home_term`, and execs
 `ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul (uid 1000). At start it clones
 `ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`.
 

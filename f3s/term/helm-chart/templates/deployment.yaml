@@ -46,21 +46,18 @@ spec:
           # as user paul (uid 1000).
           image: registry.lan.buetow.org:30001/term:20261212-1@sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6
           imagePullPolicy: IfNotPresent
-          # Overlayfs returns EXDEV ("invalid cross-device link") when
-          # home_term renames a directory that exists only in the image
-          # layer. Copying a file into the directory does not make that
-          # rename succeed. home_term replaces these two directories with
-          # symlinks, so remove the real directories first. The entrypoint
-          # then reaches ttyd.
+          # k3s containerd overlay has no redirect_dir. A copy-up leaves
+          # ~/.config/fish/conf.d as a merged directory, and renaming any
+          # directory that still has a lower layer returns EXDEV. That
+          # directory is empty in this image, and it is the only image
+          # directory home_term replaces with a symlink (home_fish). rmdir
+          # writes a whiteout; home_term then creates the symlink. The next
+          # image tag removes the directory at build time.
           command:
             - /bin/sh
             - -c
             - |
-              for d in /home/paul/.config/fish/conf.d /home/paul/.config/gitsyncer; do
-                if [ -d "$d" ] && [ ! -L "$d" ]; then
-                  rm -rf "$d"
-                fi
-              done
+              rmdir /home/paul/.config/fish/conf.d 2>/dev/null || true
               exec /usr/local/bin/term-entrypoint
           ports:
             - name: http
