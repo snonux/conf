@@ -1,0 +1,32 @@
+# term
+
+Web terminal on `https://term.f3s.lan.buetow.org` only (Traefik `websecure`,
+TLS secret `f3s-lan-tls` already in `services`). No public ingress and no
+OpenBSD relayd keypair. Namespace `services`, Argo CD app `term`.
+
+Image `registry.lan.buetow.org:30001/term:20261212-1` pinned to digest
+`sha256:1387cf5864e028f8762a67a23670bf372e1ba2e694b6b64bdf1a600809812cf6`.
+The entrypoint expects the mounts below, runs `home_term`, and execs
+`ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul (uid 1000). At start it clones
+`ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`.
+
+## Secrets not in git
+
+The chart only refers to these three Secrets. It does not define them, and
+their values are not written down here.
+
+1. `term-basic-auth` in `services`, key `users`: htpasswd contents for the
+   Traefik basicAuth middleware `term-basic-auth`. The LAN ingress points at
+   that middleware.
+2. `term-dotfiles`, key `key`: a read-only Forgejo deploy key for
+   `snonux/dotfiles`, mounted at `/run/secrets/dotfiles/key` (mode 0444).
+   The entrypoint runs as uid 1000, so it has to be able to read that file;
+   it copies the key to a mode 0600 temp file because OpenSSH rejects a
+   root-owned mount. The same Secret's key `known_hosts` is mounted at
+   `/run/secrets/dotfiles/known_hosts` and must be an unhashed line for
+   `[forgejo-ssh.services.svc.cluster.local]:2222`.
+3. `term-lab-ssh`, key `id_ed25519`: a separate lab SSH key, mounted with
+   `subPath` at `/home/paul/.ssh/id_ed25519` so it does not cover the config
+   `home_ssh` installs. An init container chowns it to uid 1000 and mode
+   0600. OpenSSH will not use a root-owned key, and the entrypoint does not
+   copy this file.

@@ -187,6 +187,10 @@ spec:
         cidr: 10.20.0.121/32
     - ipBlock:
         cidr: 10.20.0.122/32
+    # term clones ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git at start.
+    - podSelector:
+        matchLabels:
+          app: term
     ports:
     - protocol: TCP
       port: 2222
@@ -446,6 +450,32 @@ spec:
     ports:
     - protocol: TCP
       port: 22000
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: term-web
+  namespace: services
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  podSelector:
+    matchLabels:
+      app: term
+  policyTypes:
+  - Ingress
+  ingress:
+  - from:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
+          app.kubernetes.io/instance: traefik-kube-system
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: TCP
+      port: 7681
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
