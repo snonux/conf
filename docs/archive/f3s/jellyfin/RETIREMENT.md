@@ -31,7 +31,7 @@ upstream and PF rule have also been removed on both frontends.
 All three applications were stopped before the held snapshot on f0:
 `zdata/enc/nfsdata@jellyfin-retirement-20261017T101941Z`, hold tag
 `jellyfin-retirement`. It also covered the Audiobookshelf retirement (see
-[Audiobookshelf](../audiobookshelf/README.md)). After the 14-day rollback
+[Audiobookshelf](../audiobookshelf/RETIREMENT.md)). After the 14-day rollback
 window, task `rf3` verified both migrations on 2026-11-02, released the hold
 and destroyed this snapshot. The snapshot no longer exists; the archive
 below remains.
@@ -50,7 +50,7 @@ from the retained archive, the backups above and git history. Update
 PV/PVC bindings through new resources rather than editing bound PV paths.
 
 Earlier deployment and library notes remain in
-[`docs/archive/f3s/jellyfin/`](../../docs/archive/f3s/jellyfin/).
+[`docs/archive/f3s/jellyfin/`](./).
 
 ## Verification
 
