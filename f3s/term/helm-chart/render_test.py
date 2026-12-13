@@ -12,8 +12,8 @@ import yaml
 CHART = Path(__file__).resolve().parent
 TEMPLATES = CHART / 'templates'
 IMAGE = (
-    'registry.lan.buetow.org:30001/term:20261213-2'
-    '@sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff'
+    'registry.lan.buetow.org:30001/term:20261213-3'
+    '@sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f'
 )
 COPY = 'cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519'
 CHOWN_DIR = re.compile(r'chown\s+-R\s+1000:1000\s+/home/paul/\.ssh(?!/)')
@@ -109,7 +109,18 @@ class TermChart(unittest.TestCase):
             middleware = ing['metadata']['annotations'][
                 'traefik.ingress.kubernetes.io/router.middlewares'
             ]
-            self.assertIn('term-basic-auth', middleware)
+            # Authentication first, then compression of the page.
+            self.assertEqual(
+                middleware,
+                'services-term-basic-auth@kubernetescrd,'
+                'services-term-compress@kubernetescrd',
+            )
+        compress = [
+            d for d in self.docs
+            if d.get('kind') == 'Middleware' and d['metadata']['name'] == 'term-compress'
+        ]
+        self.assertEqual(len(compress), 1)
+        self.assertEqual(compress[0]['spec'], {'compress': {}})
 
     def test_init_copies_lab_key(self):
         inits = self.pod.get('initContainers') or []

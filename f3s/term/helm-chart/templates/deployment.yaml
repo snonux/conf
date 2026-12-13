@@ -59,17 +59,19 @@ spec:
               mountPath: /home/paul/.ssh
       containers:
         - name: term
-          # Tag 20261213-2, built on webterm v0.2.0 (github.com/snonux/webterm).
+          # Tag 20261213-3, built on webterm v0.3.0 (github.com/snonux/webterm).
           # webterm-entrypoint copies the image's home skeleton into the
           # persistent home (newer files only), clones or fast-forwards
           # dotfiles with the mount below, runs home_term, and execs
-          # ttyd -W -i 0.0.0.0 -p 7681 fish as user paul (uid 1000). The
+          # ttyd -W -i 0.0.0.0 -p 7681 -I <webterm page> -t scrollback=10000
+          # fish as user paul (uid 1000). The page is ttyd's client plus
+          # webterm's phone and touch additions (viewport, key bar). The
           # skeleton has no ~/.config/fish/conf.d, so home_term's symlink
           # there is never overwritten by a directory.
           # sudo in the image is setuid. Leave allowPrivilegeEscalation
           # unset (the default allows setuid). Do not set it false, and do
           # not set privileged, add capabilities, or mount a hostPath.
-          image: registry.lan.buetow.org:30001/term:20261213-2@sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff
+          image: registry.lan.buetow.org:30001/term:20261213-3@sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -117,7 +119,7 @@ spec:
         # aerc's STARTTLS check still matches the pinned name. socat is in
         # the term image. The image line is pinned with the term container.
         - name: protonbridge-relay
-          image: registry.lan.buetow.org:30001/term:20261213-2@sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff
+          image: registry.lan.buetow.org:30001/term:20261213-3@sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh

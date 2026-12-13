@@ -13,8 +13,8 @@ Web terminal on two names. Namespace `services`, Argo CD app `term`.
 Both routers use the basicAuth middleware. The public name is a shell
 with the same login as the LAN name.
 
-Image `registry.lan.buetow.org:30001/term:20261213-2` pinned to digest
-`sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff`.
+Image `registry.lan.buetow.org:30001/term:20261213-3` pinned to digest
+`sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f`.
 It is built on the public webterm base image
 ([github.com/snonux/webterm](https://github.com/snonux/webterm), checkout
 `~/git/webterm`, tag `WEBTERM_REF` in `docker-image/Justfile`). webterm
@@ -28,8 +28,17 @@ that fish leaves behind, so `home_fish` creates the symlink in an image
 that has no directory to rename. The entrypoint expects the
 mounts below, clones
 `ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`,
-runs `home_term`, and execs `ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul
-(uid 1000).
+runs `home_term`, and execs `ttyd -W -i 0.0.0.0 -p 7681 -I <page>
+-t scrollback=10000 fish` as user paul (uid 1000).
+
+Since webterm v0.3.0 the page is ttyd's client plus webterm's additions
+for phones and touch: a viewport, a page height that follows the
+on-screen keyboard, a touch key bar (esc, tab, one-shot ctrl and alt,
+arrows, paste, ...), swipe scrolling in tmux/less/vim and pinch font
+size. ttyd sends a page given with `-I` uncompressed (about 740 kB), so
+both routers also use the `term-compress` Middleware after basic auth.
+`just e2e-client` in `docker-image` runs webterm's browser check
+(headless Chrome, phone emulation and desktop) against both names.
 
 paul has passwordless sudo. The webterm base (`WEBTERM_SUDO=true`) and
 `pkg_term` install sudo and write

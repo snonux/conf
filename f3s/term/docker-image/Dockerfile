@@ -57,6 +57,10 @@ ENV WEBTERM_DOTFILES_URL=ssh://git@forgejo-ssh.services.svc.cluster.local:2222/s
     WEBTERM_SETUP="GONF_DOTFILES_ROOT=/home/paul/git/dotfiles /home/paul/go/bin/gonf home_term" \
     WEBTERM_SHELL=fish
 
+# xterm.js keeps 1000 lines of scrollback by default; a long build log or
+# a phone swipe through history wants more.
+ENV WEBTERM_TTYD_ARGS="-t scrollback=10000"
+
 # The base ends as paul; the package layer needs root.
 USER root
 RUN --mount=type=bind,source=gonf,target=/src/gonf,ro <<'EOF'
