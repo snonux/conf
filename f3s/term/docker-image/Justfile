@@ -1,10 +1,14 @@
 # term image. Dockerfile (not Containerfile): that is the name keybr and the
-# other f3s images use. The base digest is pinned in the Dockerfile.
+# other f3s images use. The base is the public webterm image
+# (github.com/snonux/webterm), built here from the pinned tag WEBTERM_REF
+# of the local checkout WEBTERM_DIR with git archive, so uncommitted
+# webterm edits never reach the image. Its Fedora digest is pinned there.
+# A new WEBTERM_REF means a new REVISION.
 #
 # Tag is the build date plus a revision. Bump REVISION for every rebuild,
 # including a base-digest change. Never reuse a tag that has been pushed.
-DATE := "20261212"
-REVISION := "3"
+DATE := "20261213"
+REVISION := "2"
 TAG := DATE + "-" + REVISION
 # The registry NodePort refuses the laptop: push through a port-forward
 # (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
@@ -13,12 +17,30 @@ TAG := DATE + "-" + REVISION
 # registry.lan.buetow.org:30001/term:<tag>.
 PORT := "35011"
 LOCAL := "localhost:" + PORT + "/term:" + TAG
+WEBTERM_DIR := env_var_or_default("WEBTERM_DIR", env_var("HOME") + "/git/webterm")
+WEBTERM_REF := "v0.2.0"
+# The base with this repo's account: paul, uid 1000, fish, passwordless sudo.
+WEBTERM_BASE := "localhost/webterm-paul:" + WEBTERM_REF
+
+# Build the webterm base from WEBTERM_REF (a tag, not the worktree).
+base:
+    #!/bin/bash
+    set -euo pipefail
+    ctx=$(mktemp -d)
+    trap 'rm -rf "$ctx"' EXIT
+    git -C "{{WEBTERM_DIR}}" archive "{{WEBTERM_REF}}" | tar -C "$ctx" -xf -
+    podman build --format docker --platform linux/amd64 \
+        --build-arg WEBTERM_USER=paul \
+        --build-arg WEBTERM_UID=1000 \
+        --build-arg WEBTERM_LOGIN_SHELL=/usr/bin/fish \
+        --build-arg WEBTERM_SUDO=true \
+        -f "$ctx/image/Dockerfile" -t "{{WEBTERM_BASE}}" "$ctx"
 
 # Context is a temp copy of gonf/ with secrets, the local conf binary, plan
 # output, and tests removed. The repo root is not the context: packages/ is
 # about 4G and must not be sent to the builder. The Dockerfile bind-mounts
 # gonf/ and does not COPY it, so those files never enter a layer.
-build:
+build: base
     #!/bin/bash
     set -euo pipefail
     root="$(cd "{{justfile_directory()}}/../../.." && pwd)"
@@ -37,6 +59,7 @@ build:
     test ! -e "$ctx/gonf/gonf"
     test ! -e "$ctx/gonf/plan.jsonl"
     podman build --format docker --platform linux/amd64 --ssh default \
+        --build-arg WEBTERM_BASE="{{WEBTERM_BASE}}" \
         -f "{{justfile_directory()}}/Dockerfile" \
         -t "{{LOCAL}}" \
         "$ctx"

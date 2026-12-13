@@ -12,8 +12,8 @@ import yaml
 CHART = Path(__file__).resolve().parent
 TEMPLATES = CHART / 'templates'
 IMAGE = (
-    'registry.lan.buetow.org:30001/term:20261212-3'
-    '@sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501'
+    'registry.lan.buetow.org:30001/term:20261213-2'
+    '@sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff'
 )
 COPY = 'cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519'
 CHOWN_DIR = re.compile(r'chown\s+-R\s+1000:1000\s+/home/paul/\.ssh(?!/)')
@@ -228,6 +228,34 @@ class TermChart(unittest.TestCase):
         self.assertFalse(mounts[0].get('readOnly', False))
         vol = next(v for v in self.pod['volumes'] if v['name'] == mounts[0]['name'])
         self.assertIn('emptyDir', vol)
+
+    def test_persistent_home(self):
+        # Static hostPath PV on NFS plus a PVC, like the other f3s charts.
+        pvs = [d for d in self.docs if d.get('kind') == 'PersistentVolume']
+        self.assertEqual(len(pvs), 1)
+        pv = pvs[0]['spec']
+        self.assertEqual(pv['hostPath'],
+                         {'path': '/data/nfs/k3svolumes/term/home', 'type': 'Directory'})
+        self.assertEqual(pv['persistentVolumeReclaimPolicy'], 'Retain')
+        pvc = next(d for d in self.docs if d.get('kind') == 'PersistentVolumeClaim')
+        self.assertEqual(pvc['metadata']['name'], 'term-home-pvc')
+        self.assertEqual(pvc['spec']['storageClassName'], '')
+        vol = next(v for v in self.pod['volumes'] if v['name'] == 'home')
+        self.assertEqual(vol['persistentVolumeClaim']['claimName'], 'term-home-pvc')
+        paths = [m['mountPath'] for m in self.term['volumeMounts']]
+        # The home is mounted before the .ssh emptyDir that sits inside it.
+        self.assertLess(paths.index('/home/paul'), paths.index('/home/paul/.ssh'))
+        probe = self.term['livenessProbe']['exec']['command']
+        self.assertEqual(probe, ['test', '-f', '/home/paul/.nfs-sentinel'])
+
+    def test_nfs_sentinel_init_first(self):
+        inits = self.pod['initContainers']
+        self.assertEqual(inits[0]['name'], 'nfs-check-home')
+        self.assertEqual(inits[0]['image'], 'busybox:1.36.1')
+        self.assertIn('/mnt/.nfs-sentinel', command_text(inits[0]))
+        mount = inits[0]['volumeMounts'][0]
+        self.assertEqual((mount['name'], mount['mountPath'], mount['readOnly']),
+                         ('home', '/mnt', True))
 
     def _lab_secret_volumes(self):
         return [

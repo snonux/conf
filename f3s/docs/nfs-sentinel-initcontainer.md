@@ -65,7 +65,7 @@ Only for workload manifests this repo owns: anki-sync-server, apache,
 filebrowser, forgejo, goprecords, immich (only
 `templates/postgres.yaml`), player, xplayer, keybr, kobo-sync-server, miniflux,
 navidrome, opodsync, pkgrepo, player, radicale, registry, syncthing,
-wallabag, xplayer.
+term, wallabag, xplayer.
 
 Not covered: upstream charts wrapped by ArgoCD (prometheus, loki, tempo,
 argocd) and pihole (runs on pi2/pi3).

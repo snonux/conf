@@ -1,0 +1,33 @@
+# paul's home directory, persistent across restarts and image upgrades.
+# Static hostPath PV on the NFS share (/data/nfs/k3svolumes, mounted on
+# r0-r2), like the other f3s charts. type Directory: the directory and
+# its .nfs-sentinel must exist on the NFS server (f0) first; see README.md.
+# The image's own home files come from webterm's skeleton, copied in by the
+# entrypoint on every start (newer files only).
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: term-home-pv
+spec:
+  capacity:
+    storage: 20Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  hostPath:
+    path: /data/nfs/k3svolumes/term/home
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: term-home-pvc
+  namespace: services
+spec:
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi

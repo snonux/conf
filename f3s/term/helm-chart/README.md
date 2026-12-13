@@ -13,21 +13,59 @@ Web terminal on two names. Namespace `services`, Argo CD app `term`.
 Both routers use the basicAuth middleware. The public name is a shell
 with the same login as the LAN name.
 
-Image `registry.lan.buetow.org:30001/term:20261212-3` pinned to digest
-`sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501`.
+Image `registry.lan.buetow.org:30001/term:20261213-2` pinned to digest
+`sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff`.
+It is built on the public webterm base image
+([github.com/snonux/webterm](https://github.com/snonux/webterm), checkout
+`~/git/webterm`, tag `WEBTERM_REF` in `docker-image/Justfile`). webterm
+owns ttyd, the entrypoint (`webterm-entrypoint`), the account and the
+sudoers drop-in; `docker-image/Dockerfile` adds the homelab toolchain and
+sets the `WEBTERM_*` variables. Generic fixes go to webterm, then a new
+tag and a new image here.
+
 The build removes the empty `~/.config/fish/conf.d`
 that fish leaves behind, so `home_fish` creates the symlink in an image
 that has no directory to rename. The entrypoint expects the
-mounts below, runs `home_term`, and execs
-`ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul (uid 1000). At start it clones
-`ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`.
+mounts below, clones
+`ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git`,
+runs `home_term`, and execs `ttyd -W -i 0.0.0.0 -p 7681 fish` as user paul
+(uid 1000).
 
-paul has passwordless sudo. `pkg_term` installs sudo and writes
+paul has passwordless sudo. The webterm base (`WEBTERM_SUDO=true`) and
+`pkg_term` install sudo and write
 `/etc/sudoers.d/paul` (`paul ALL=(ALL) NOPASSWD: ALL`, mode 0440
 root:root) and checks it with `visudo -cf`. No password is stored. The
 pod is not privileged, mounts no hostPath, and adds no capabilities.
 `allowPrivilegeEscalation` stays unset on the term container: sudo is
 setuid, and setting that field false would block it.
+
+## Persistent home
+
+`/home/paul` is the PVC `term-home-pvc`, bound to the static hostPath PV
+`term-home-pv` at `/data/nfs/k3svolumes/term/home` (NFS, `Retain`), the
+same pattern as the other f3s charts. Files in the home survive pod
+restarts and image upgrades. The image keeps its own home files
+(`~/go/bin`, fish config) in webterm's skeleton
+(`/usr/local/share/webterm/home-skel`); the entrypoint copies them in with
+`cp -a -u` on every start, so a newer image still refreshes its tools.
+`~/git/dotfiles` is fast-forwarded on start (re-cloned only when
+missing); local commits that block a fast-forward are kept, with a
+warning in the pod log. `~/.ssh` stays an emptyDir inside the home, so
+the lab key is never written to NFS.
+
+The init container `nfs-check-home` refuses to start without
+`.nfs-sentinel` (see `../../docs/nfs-sentinel-initcontainer.md`), and the
+liveness probe tests the same file, so a stale NFS handle restarts the pod.
+
+First install (done 2026-12-13), on the NFS primary f0:
+
+```sh
+doas mkdir -p /data/nfs/k3svolumes/term/home
+doas touch /data/nfs/k3svolumes/term/home/.nfs-sentinel
+doas chown -R 1000:1000 /data/nfs/k3svolumes/term
+doas chmod 0750 /data/nfs/k3svolumes/term/home
+doas chmod 0644 /data/nfs/k3svolumes/term/home/.nfs-sentinel
+```
 
 ## Secrets not in git
 
@@ -75,7 +113,10 @@ earth is unchanged and still uses the laptop port-forward.
 ## End-to-end check
 
 `just e2e` in `f3s/term/docker-image` runs `f3s/term/e2e/term_e2e.py`
-against both names. For each name it checks DNS (the public name at
+against both names. It does the homelab DNS checks itself and hands the
+session checks to webterm's generic `e2e/webterm_e2e.py` (from
+`$WEBTERM_DIR`, default `~/git/webterm`), pinned to the resolved address.
+For each name it checks DNS (the public name at
 blowfish and fishfinger, and both the A and the AAAA through triggerfish
 unbound on `10.30.0.1` and `10.20.0.1`; `do-ip6: no` does not stop AAAA
 answers, and the lab listener is queried on the router when this

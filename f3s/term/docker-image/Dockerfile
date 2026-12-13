@@ -1,13 +1,14 @@
-# term: Fedora web terminal (ttyd + fish + the homelab Go tools).
-#
-# The base is Fedora 45's amd64 manifest, pinned by digest. linux/amd64 is
-# also requested in the Justfile. A newer base means a new digest here and a
-# new REVISION there; a tag is never reused.
+# term: the f3s web terminal. The generic part (ttyd, the entrypoint,
+# the user account and passwordless sudo) is the public webterm image
+# (https://github.com/snonux/webterm, ~/git/webterm). The Justfile builds
+# that base from a pinned webterm tag with WEBTERM_USER=paul and passes it
+# in as WEBTERM_BASE; this file only adds the homelab layers.
 #
 # Root compiles conf's gonf from a bind mount and runs pkg_term (task ey4):
-# packages, user paul (fish, uid 1000 on a fresh image), and the pinned ttyd.
-# The module is not copied into a layer. Go is installed first only so that
-# compile can run; pkg_term installs the same golang package and the rest.
+# the toolchain packages. The base already created paul (fish, uid 1000)
+# and the sudoers drop-in; pkg_term converges the same values. The module
+# is not copied into a layer. Go is installed first only so that compile
+# can run; pkg_term installs the same golang package and the rest.
 #
 # Paul then clones dotfiles over a Podman SSH mount (the agent socket, not a
 # key file), plants the stubs update::tools requires, and runs that function
@@ -23,73 +24,46 @@
 # The checkout, module cache, gitconfig, and GitHub known_hosts are removed
 # before the layer is committed.
 #
-# Every start, as paul, clones dotfiles from in-cluster Forgejo and applies
-# home_term with that baked binary. Changed dotfile contents apply on the
-# next start. A new gonf task needs a new image. update::tools and dnf do
-# not run on start.
+# Every start, as paul, webterm-entrypoint copies the home skeleton into
+# the persistent home (newer files only), clones dotfiles from in-cluster
+# Forgejo or fast-forwards the existing checkout, and runs home_term with
+# the baked binary (the WEBTERM_* ENV below). Changed dotfile contents
+# apply on the next start. A new gonf task needs a new image.
+# update::tools and dnf do not run on start.
 
-FROM registry.fedoraproject.org/fedora@sha256:ca742fa57dc370e20ea71d18b362d94fef383e25defe303612d5ce40ecb58160
+ARG WEBTERM_BASE
+FROM ${WEBTERM_BASE}
 
 LABEL org.opencontainers.image.title="term" \
-      org.opencontainers.image.description="Web terminal: ttyd, fish, and the homelab Go tools" \
-      org.opencontainers.image.base.name="registry.fedoraproject.org/fedora" \
-      org.opencontainers.image.base.digest="sha256:ca742fa57dc370e20ea71d18b362d94fef383e25defe303612d5ce40ecb58160"
+      org.opencontainers.image.description="f3s web terminal: webterm plus the homelab Go tools"
 
 # Local toolchain: Fedora's golang is newer than the go line in go.mod, and
 # a downloaded toolchain would be a second, unpinned Go.
 ENV GOTOOLCHAIN=local
 
-COPY <<'EOF' /usr/local/bin/term-entrypoint
-#!/bin/sh
-# Runs as paul on every start. The deploy key and known_hosts are mounted
-# read-only by the pod; they are not baked into the image. OpenSSH rejects a
-# key the user does not own or that is not mode 0600, and a Kubernetes secret
-# is often root-owned or mode 0444, so the key is copied to a 0600 file and
-# removed after the clone.
-#
-# -F /dev/null skips ~/.ssh/config. home_term installs one whose
-# "Host *.buetow.org" sets Port 2, and a later start would otherwise use it.
-# The clone URL carries port 2222 itself.
-#
-# known_hosts must contain an unhashed line for
-# [forgejo-ssh.services.svc.cluster.local]:2222. OpenSSH brackets a non-22
-# port. StrictHostKeyChecking=yes, so a missing line fails the start.
-#
-# home_term applies the clone with the gonf binary baked at build time.
-# update::tools and dnf are build steps, not start steps. A failure of the
-# clone or of home_term exits before ttyd.
-set -eu
+# Per-start setup for webterm-entrypoint. The deploy key and known_hosts
+# are mounted read-only by the pod (Secret term-dotfiles); the entrypoint
+# copies the key to a 0600 temp file and clones with -F /dev/null, because
+# home_term installs a ~/.ssh/config whose "Host *.buetow.org" sets Port 2.
+# known_hosts must hold an unhashed line for
+# [forgejo-ssh.services.svc.cluster.local]:2222 (strict host key checking).
+# The URL carries port 2222 itself. A failed clone or home_term exits
+# before ttyd; a checkout with local commits that cannot fast-forward is
+# kept and the start goes on.
+ENV WEBTERM_DOTFILES_URL=ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git \
+    WEBTERM_DOTFILES_DIR=/home/paul/git/dotfiles \
+    WEBTERM_GIT_KEY=/run/secrets/dotfiles/key \
+    WEBTERM_GIT_KNOWN_HOSTS=/run/secrets/dotfiles/known_hosts \
+    WEBTERM_SETUP="GONF_DOTFILES_ROOT=/home/paul/git/dotfiles /home/paul/go/bin/gonf home_term" \
+    WEBTERM_SHELL=fish
 
-key=/run/secrets/dotfiles/key
-hosts=/run/secrets/dotfiles/known_hosts
-if [ ! -r "$key" ] || [ ! -r "$hosts" ]; then
-    printf 'term: mount the deploy key at %s and known_hosts at %s\n' "$key" "$hosts" >&2
-    exit 1
-fi
-
-tmpkey=$(mktemp)
-trap 'rm -f "$tmpkey"' EXIT
-cp "$key" "$tmpkey"
-chmod 600 "$tmpkey"
-
-export HOME=/home/paul
-export GIT_TERMINAL_PROMPT=0
-export GIT_SSH_COMMAND="ssh -F /dev/null -i $tmpkey -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$hosts"
-
-mkdir -p /home/paul/git
-rm -rf /home/paul/git/dotfiles
-git clone ssh://git@forgejo-ssh.services.svc.cluster.local:2222/snonux/dotfiles.git /home/paul/git/dotfiles
-
-export GONF_DOTFILES_ROOT=/home/paul/git/dotfiles
-/home/paul/go/bin/gonf home_term
-
-rm -f "$tmpkey"
-trap - EXIT
-exec ttyd -W -i 0.0.0.0 -p 7681 fish
-EOF
-
+# The base ends as paul; the package layer needs root.
+USER root
 RUN --mount=type=bind,source=gonf,target=/src/gonf,ro <<'EOF'
 set -eu
+# The base sets HOME=/home/paul. Root's go and gonf must not create
+# root-owned files in paul's home, so this RUN uses root's own HOME.
+export HOME=/root
 # Fedora's golang, so the compile and pkg_term agree on the toolchain.
 # CGO_ENABLED=0: the module is pure Go, and the base image has no gcc.
 # -mod=readonly: the bind mount is read-only, so go must not rewrite go.sum.
@@ -103,11 +77,12 @@ test -x /usr/bin/fish
 test -x /usr/bin/go
 test -x /usr/bin/git
 test -x /usr/bin/ssh
+# ttyd comes from the webterm base, not from pkg_term.
 test -x /usr/local/bin/ttyd
 ttyd --version
 uid=$(id -u paul)
 if [ "$uid" != 1000 ]; then
-    echo "term: paul is uid ${uid}; the SSH mount in the next step is pinned to 1000" >&2
+    echo "term: paul is uid ${uid}; build the base with WEBTERM_UID=1000 (the SSH mount below is pinned to it)" >&2
     exit 1
 fi
 shell=$(getent passwd paul | cut -d: -f7)
@@ -128,7 +103,6 @@ if [ "$root_id" != 0 ]; then
     echo "term: sudo -n id -u printed ${root_id}, want 0" >&2
     exit 1
 fi
-chmod 755 /usr/local/bin/term-entrypoint
 rm -rf /tmp/conf-gonf /tmp/root-gocache /tmp/root-gomod /root/go /root/.cache/go-build
 dnf clean all
 rm -rf /var/cache/dnf /var/cache/libdnf5
@@ -137,8 +111,8 @@ EOF
 # PATH includes Paul's Go bin so a start that overrides the entrypoint (and
 # therefore never runs home_term) still finds the tools. fish_user_paths is
 # set later, when the cloned dotfiles' fish config runs. HOME and GOPATH are
-# set only after pkg_term creates the account: an earlier HOME=/home/paul
-# would make the root compile create that tree as root.
+# set again here for the layers below. The root RUN above overrides HOME
+# itself, so the root compile does not create that tree as root.
 ENV PATH="/home/paul/go/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin" \
     HOME=/home/paul \
     GOPATH=/home/paul/go
@@ -270,9 +244,17 @@ EOF
 
 USER paul
 # fish leaves an empty ~/.config/fish/conf.d during the tool build.
-# home_term replaces that directory with a symlink, and containerd's
-# overlay cannot rename a directory that still has a lower layer.
-# Removing it here leaves the published image with no conf.d to rename.
+# home_term replaces that path with a symlink in the (persistent) home, and
+# the entrypoint copies the skeleton over the home with cp -a -u, which
+# cannot write a directory over that symlink. So the skeleton must not
+# have conf.d.
 RUN rmdir /home/paul/.config/fish/conf.d 2>/dev/null || true
+
+# Move what the build put under /home/paul (~/go/bin tools, fish config)
+# into webterm's home skeleton. /home/paul is a persistent volume in the
+# pod; the entrypoint copies newer skeleton files into it on every start.
+USER root
+RUN webterm-freeze-home paul
+USER paul
 EXPOSE 7681
-ENTRYPOINT ["/usr/local/bin/term-entrypoint"]
+# ENTRYPOINT is webterm-entrypoint from the base.

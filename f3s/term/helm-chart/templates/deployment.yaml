@@ -24,6 +24,25 @@ spec:
       # that directory to uid 1000 (mode 0700, key mode 0600). OpenSSH will
       # not use a root-owned key. The entrypoint copies only the deploy key.
       initContainers:
+        # Refuse to start when the node has lost the NFS mount: kubelet
+        # would bind-mount the local XFS directory underneath, and paul
+        # would get an empty home (f3s/docs/nfs-sentinel-initcontainer.md).
+        - name: nfs-check-home
+          image: busybox:1.36.1
+          command:
+            - sh
+            - -c
+            - |
+              test -f /mnt/.nfs-sentinel || (
+                echo "ERROR: NFS sentinel missing at /mnt/.nfs-sentinel"
+                echo "refusing to start; node likely has NFS unmounted"
+                echo "pod would otherwise bind-mount the local-XFS shadow"
+                exit 1
+              )
+          volumeMounts:
+            - name: home
+              mountPath: /mnt
+              readOnly: true
         - name: lab-ssh-copy
           image: busybox:1.36.1
           command:
@@ -40,19 +59,31 @@ spec:
               mountPath: /home/paul/.ssh
       containers:
         - name: term
-          # Tag 20261212-3. The image has no ~/.config/fish/conf.d, so
-          # home_term can create that symlink without a rename. The
-          # entrypoint expects the dotfiles mount below, runs home_term,
-          # and execs ttyd -W -i 0.0.0.0 -p 7681 fish as user paul (uid 1000).
+          # Tag 20261213-2, built on webterm v0.2.0 (github.com/snonux/webterm).
+          # webterm-entrypoint copies the image's home skeleton into the
+          # persistent home (newer files only), clones or fast-forwards
+          # dotfiles with the mount below, runs home_term, and execs
+          # ttyd -W -i 0.0.0.0 -p 7681 fish as user paul (uid 1000). The
+          # skeleton has no ~/.config/fish/conf.d, so home_term's symlink
+          # there is never overwritten by a directory.
           # sudo in the image is setuid. Leave allowPrivilegeEscalation
           # unset (the default allows setuid). Do not set it false, and do
           # not set privileged, add capabilities, or mount a hostPath.
-          image: registry.lan.buetow.org:30001/term:20261212-3@sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501
+          image: registry.lan.buetow.org:30001/term:20261213-2@sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 7681
               protocol: TCP
+          # A stale NFS handle (NFS server restart) fails this test, and the
+          # restart re-runs nfs-check-home with fresh handles.
+          livenessProbe:
+            exec:
+              command: ["test", "-f", "/home/paul/.nfs-sentinel"]
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 3
+            timeoutSeconds: 5
           resources:
             requests:
               memory: 1Gi
@@ -65,6 +96,10 @@ spec:
           # term-lab-ssh is not in git. The init container mounts it; this
           # container mounts the writable emptyDir. See README.md.
           volumeMounts:
+            # The persistent home. The .ssh emptyDir below is mounted
+            # inside it, so the lab key never lands on NFS.
+            - name: home
+              mountPath: /home/paul
             - name: dotfiles
               mountPath: /run/secrets/dotfiles
               readOnly: true
@@ -82,7 +117,7 @@ spec:
         # aerc's STARTTLS check still matches the pinned name. socat is in
         # the term image. The image line is pinned with the term container.
         - name: protonbridge-relay
-          image: registry.lan.buetow.org:30001/term:20261212-3@sha256:40ac1d1cf4fc359c143c36e52d24a88f8798b43bf7b614d739f7003307b26501
+          image: registry.lan.buetow.org:30001/term:20261213-2@sha256:400eaca229e6973b38aa99bbbb0810aa0a30bea64dac5b299f206a14623e28ff
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
@@ -107,6 +142,9 @@ spec:
               memory: 64Mi
               cpu: 100m
       volumes:
+        - name: home
+          persistentVolumeClaim:
+            claimName: term-home-pvc
         - name: dotfiles
           secret:
             secretName: term-dotfiles
