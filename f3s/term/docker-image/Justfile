@@ -76,6 +76,10 @@ f3s: build push
 e2e *args:
     python3 "{{justfile_directory()}}/../e2e/term_e2e.py" {{args}}
 
+# Unit tests of that script's DNS logic (no network).
+e2e-test:
+    cd "{{justfile_directory()}}/../e2e" && python3 -m unittest -q test_term_e2e
+
 # Browser check of both live names: webterm's e2e/client_e2e.py (headless
 # Chrome, phone emulation and a desktop window) logged in with the
 # foostore password, which is not printed. It types into a fresh shell

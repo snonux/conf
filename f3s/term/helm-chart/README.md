@@ -126,7 +126,9 @@ against both names. It does the homelab DNS checks itself and hands the
 session checks to webterm's generic `e2e/webterm_e2e.py` (from
 `$WEBTERM_DIR`, default `~/git/webterm`), pinned to the resolved address.
 For each name it checks DNS (the public name at
-blowfish and fishfinger, and both the A and the AAAA through triggerfish
+blowfish and fishfinger, which must both publish the same frontend:
+either one may be active, because `dns-failover.ksh` alternates the role
+weekly and fails over; and both the A and the AAAA through triggerfish
 unbound on `10.30.0.1` and `10.20.0.1`; `do-ip6: no` does not stop AAAA
 answers, and the lab listener is queried on the router when this
 machine is refused), the certificate

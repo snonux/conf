@@ -7,7 +7,9 @@ address it resolved, to the generic checker of the public webterm repo
 (e2e/webterm_e2e.py in $WEBTERM_DIR, default ~/git/webterm):
 
 - DNS. The public name is queried at both authoritative masters
-  (blowfish and fishfinger) and at the machine resolver. Triggerfish
+  (blowfish and fishfinger) and at the machine resolver. Either frontend
+  may be the active one (the role alternates weekly and fails over), but
+  every source must name the same one. Triggerfish
   unbound (Wi-Fi 10.30.0.1 and lab 10.20.0.1) must return both the A
   and the AAAA. do-ip6: no only stops that unbound from using IPv6 to
   reach a forwarder; it still answers AAAA. The LAN name uses the
@@ -33,16 +35,19 @@ import sys
 USER = 'paul'
 PUBLIC_HOST = 'term.f3s.buetow.org'
 LAN_HOST = 'term.f3s.lan.buetow.org'
-# fishfinger is the frontend master (gonf/frontends/data.go). Both
-# frontends serve the zone; the A record follows the master address.
-PUBLIC_A = '46.23.94.99'
-PUBLIC_AAAA = '2a03:6000:6f67:624::99'
+# The two public frontends (gonf/frontends/data.go): name -> (A, AAAA).
+# Both serve the zone. Which one the service records point at is not
+# fixed: dns-failover.ksh alternates the active role weekly (fishfinger in
+# odd UTC weeks, blowfish in even ones) and fails over to the healthy one.
+# So either is right, as long as every DNS source names the same one.
+FRONTENDS = {
+    'blowfish': ('23.88.35.144', '2a01:4f8:c17:20f1::42'),
+    'fishfinger': ('46.23.94.99', '2a03:6000:6f67:624::99'),
+}
 # CARP VIP. Pi-hole answers every *.f3s.lan.buetow.org name with it.
 LAN_A = '10.20.0.138'
-AUTHORITIES = (
-    ('blowfish', '23.88.35.144'),
-    ('fishfinger', '46.23.94.99'),
-)
+# Each frontend is also an authoritative server for the zone.
+AUTHORITIES = tuple((name, addrs[0]) for name, addrs in sorted(FRONTENDS.items()))
 # One unbound on triggerfish. Wi-Fi clients may query 10.30.0.1. The lab
 # listener 10.20.0.1 accepts the lab LAN only; a laptop on wg2 is refused,
 # so that query is made on the router. do-ip6: no does not suppress AAAA.
@@ -135,32 +140,57 @@ def _resolve(host, kind):
             raise CheckFailed('%s: DNS returned %s, expected %s' % (host, got, LAN_A))
         print('%s: DNS A %s' % (host, LAN_A))
         return LAN_A
-    for name, server in AUTHORITIES:
-        addrs = _dig(host, server)
-        if addrs != [PUBLIC_A]:
-            got = ', '.join(addrs) if addrs else 'no A'
-            raise CheckFailed(
-                '%s: %s (%s) returned %s, expected %s'
-                % (host, name, server, got, PUBLIC_A)
-            )
+    active = _active_frontend(host)
+    want_a, want_aaaa = FRONTENDS[active]
     for label, server in HOUSE_RESOLVERS:
-        _expect_house(host, label, server)
+        _expect_house(host, label, server, want_a, want_aaaa)
     stub = _dig(host, None)
-    if stub != [PUBLIC_A]:
+    if stub != [want_a]:
         got = ', '.join(stub) if stub else 'no A'
         raise CheckFailed(
-            '%s: local resolver returned %s, expected %s' % (host, got, PUBLIC_A)
+            '%s: local resolver returned %s, expected %s (%s is active)'
+            % (host, got, want_a, active)
         )
-    print('%s: DNS A %s at authorities, house resolvers, and the stub' % (host, PUBLIC_A))
-    return PUBLIC_A
+    print('%s: DNS A %s (%s active) at authorities, house resolvers, and the stub'
+          % (host, want_a, active))
+    return want_a
 
 
-def _expect_house(host, label, server):
+def _active_frontend(host):
+    """Names the frontend both authorities publish for host.
+
+    The first authority's answer decides; it must be a frontend address,
+    and the other authority must publish the same one. A disagreement is a
+    split (one frontend promoted itself), not a normal weekly swap.
+    """
+    by_addr = {addrs[0]: name for name, addrs in FRONTENDS.items()}
+    active = None
+    for name, server in AUTHORITIES:
+        addrs = _dig(host, server)
+        got = ', '.join(addrs) if addrs else 'no A'
+        if len(addrs) != 1 or addrs[0] not in by_addr:
+            raise CheckFailed(
+                '%s: %s (%s) returned %s, which is not a frontend address'
+                % (host, name, server, got)
+            )
+        if active is None:
+            active = by_addr[addrs[0]]
+        elif by_addr[addrs[0]] != active:
+            raise CheckFailed(
+                '%s: %s (%s) returned %s, but %s is active at the other authority'
+                % (host, name, server, got, active)
+            )
+    return active
+
+
+def _expect_house(host, label, server, want_a, want_aaaa):
     # PF refuses the laptop's wg2 path to 10.20.0.1:53. Ask triggerfish,
     # which owns that listener, instead of treating the refusal as NXDOMAIN.
     # A non-recursive query is REFUSED with an empty answer; that is not
-    # a missing record. These queries leave RD on.
-    for rdtype, want in (('A', PUBLIC_A), ('AAAA', PUBLIC_AAAA)):
+    # a missing record. These queries leave RD on. Both records must be
+    # the active frontend's: a resolver still caching the other one after
+    # a role swap sends some clients to the wrong frontend.
+    for rdtype, want in (('A', want_a), ('AAAA', want_aaaa)):
         try:
             addrs = _dig(host, server, rdtype)
             via = server
