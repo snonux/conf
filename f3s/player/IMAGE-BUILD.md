@@ -1,5 +1,28 @@
 # Player image acceptance
 
+## v0.26.1 — 2026-12-13
+
+Player and xplayer run registry.lan.buetow.org:30001/player:bddcaaa8, built
+from source release v0.26.1 (bddcaaa8f073ff9fd1d2b6a8897515e5bd7cb818).
+Local podman image id (config):
+sha256:74af4a5a9fe01acb21cdb031db20db13f9127dc3b75e0557442e795a5c509ba9.
+Registry digest, from both pods' imageID:
+sha256:6f6f757ad9e4925ea93e9addd2e68fe6865183ef5737a56ee488998a38c4760f.
+The tag answered 404 before the push. `latest` was not touched. Same
+Dockerfile, CPU/memory limits and labels as the v0.26.0 build. Charts
+player 0.1.31 and xplayer 0.1.26 (conf 289559c).
+
+v0.26.1 adds a per-user `hidden_sets` table (`CREATE TABLE IF NOT EXISTS`
+on startup). Both live databases have that table. Each `media.db` was
+copied beforehand to `media.db.pre-0.26.1-20261213` (player sha256
+9d5be822f62d928e20347cbaff79bf4d54b7a7a71c6a1804938477ea263378f0, xplayer
+sha256 4c27e04e68cee31fe1132698177daa1fbd45ba9b49918fc66b697863ce7ea0cc).
+
+After the rollout both Argo apps were Synced/Healthy, both pods logged
+version=0.26.1, ran as UID 65534 with `/data` writable, and healthz/readyz
+returned 200 (bad login 401). Startup scans finished with new_media=0.
+The isolated trash-test manifest still pins `player:2ef55a75` and was not moved.
+
 ## v0.20.0 on Go 1.27.4 — 2026-12-03 (task ds4)
 
 Player and xplayer run registry.lan.buetow.org:30001/player:021e6fe-runtime20261203,
