@@ -59,7 +59,7 @@ spec:
               mountPath: /home/paul/.ssh
       containers:
         - name: term
-          # Tag 20261213-3, built on webterm v0.3.0 (github.com/snonux/webterm).
+          # Tag 20261213-4, built on webterm v0.3.1 (github.com/snonux/webterm).
           # webterm-entrypoint copies the image's home skeleton into the
           # persistent home (newer files only), clones or fast-forwards
           # dotfiles with the mount below, runs home_term, and execs
@@ -71,7 +71,7 @@ spec:
           # sudo in the image is setuid. Leave allowPrivilegeEscalation
           # unset (the default allows setuid). Do not set it false, and do
           # not set privileged, add capabilities, or mount a hostPath.
-          image: registry.lan.buetow.org:30001/term:20261213-3@sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f
+          image: registry.lan.buetow.org:30001/term:20261213-4@sha256:4c554efde85110a52da14ce2b907c7e456cc6f6be8b679076e7cee880a810b05
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -119,7 +119,7 @@ spec:
         # aerc's STARTTLS check still matches the pinned name. socat is in
         # the term image. The image line is pinned with the term container.
         - name: protonbridge-relay
-          image: registry.lan.buetow.org:30001/term:20261213-3@sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f
+          image: registry.lan.buetow.org:30001/term:20261213-4@sha256:4c554efde85110a52da14ce2b907c7e456cc6f6be8b679076e7cee880a810b05
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh

@@ -13,8 +13,8 @@ Web terminal on two names. Namespace `services`, Argo CD app `term`.
 Both routers use the basicAuth middleware. The public name is a shell
 with the same login as the LAN name.
 
-Image `registry.lan.buetow.org:30001/term:20261213-3` pinned to digest
-`sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f`.
+Image `registry.lan.buetow.org:30001/term:20261213-4` pinned to digest
+`sha256:4c554efde85110a52da14ce2b907c7e456cc6f6be8b679076e7cee880a810b05`.
 It is built on the public webterm base image
 ([github.com/snonux/webterm](https://github.com/snonux/webterm), checkout
 `~/git/webterm`, tag `WEBTERM_REF` in `docker-image/Justfile`). webterm

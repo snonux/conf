@@ -12,8 +12,8 @@ import yaml
 CHART = Path(__file__).resolve().parent
 TEMPLATES = CHART / 'templates'
 IMAGE = (
-    'registry.lan.buetow.org:30001/term:20261213-3'
-    '@sha256:da0dd597992bc81ac61464145114272f31b24eda07d4cb717893cf75d181c34f'
+    'registry.lan.buetow.org:30001/term:20261213-4'
+    '@sha256:4c554efde85110a52da14ce2b907c7e456cc6f6be8b679076e7cee880a810b05'
 )
 COPY = 'cp /run/secrets/lab-ssh/id_ed25519 /home/paul/.ssh/id_ed25519'
 CHOWN_DIR = re.compile(r'chown\s+-R\s+1000:1000\s+/home/paul/\.ssh(?!/)')
