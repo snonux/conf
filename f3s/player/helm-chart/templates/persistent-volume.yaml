@@ -135,8 +135,8 @@ spec:
     requests:
       storage: 500Gi
 ---
-# Player-owned audiobooks, musicvideos and yoga: read-only sets. The
-# podcasts folder on the share is no longer mounted (podcast support is gone).
+# Player-owned audiobooks, musicvideos and yoga: read-only sets. The former
+# podcasts folder was deleted on 2026-12-13 (podcast support is gone).
 apiVersion: v1
 kind: PersistentVolume
 metadata:

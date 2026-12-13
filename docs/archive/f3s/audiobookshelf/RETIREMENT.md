@@ -89,6 +89,10 @@ One source-data limitation remains: an MP4 fails FFprobe with invalid data and
 is not indexed. Its original is retained; the private `unindexed-files.json`
 records its path. Audiobookshelf remains retired.
 
+Update 2026-12-13: Player dropped podcast support in v0.23.0 and stopped
+mounting the Podcasts set; the `player/libraries/podcasts` tree (Headspace,
+1,166 files, 2.2G) was then deleted.
+
 Both frontend configurations validate and all services remain running.
 Authoritative DNS no longer serves the Audiobookshelf name or its www/standby
 aliases. Live and published Gogios configurations have no Audiobookshelf
