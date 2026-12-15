@@ -1451,6 +1451,99 @@ j24_refuses() {
  [[ $(cat "$base/router-state/token") == c24lab03 && $(cat "$base/router-state/status") == confirmed ]]
  rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
 }
+# Indoor camera (indoorCameraRules in camera.go, cam() in the helper):
+# lab-final alone admits DHCP with the router on igc3, the camera's NTP to
+# 10.40.0.1 and the wg2 laptops' TCP 443 to it; its dhcpd serves igc3 with
+# the camera's reservation and no pool, and its ntpd listens on 10.40.0.1.
+# The older profiles stay free of all of it. Literal PF text, not shell
+# expansions.
+# shellcheck disable=SC2016
+cam_dhcp_in='pass in log quick on $cam_if inet proto udp from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67 keep state (if-bound)'
+# shellcheck disable=SC2016
+cam_dhcp_out='pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 68 keep state (if-bound)'
+for rule in "$cam_dhcp_in" "$cam_dhcp_out"; do grep -qxF -- "$rule" "$fin/pf.conf"; done
+grep -qx 'dhcpd_interfaces=igc1 igc2 igc3' "$fin/services.conf"
+grep -qx 'host indoor-camera { hardware ethernet ec:71:db:37:aa:75; fixed-address 10.40.0.15; }' "$fin/dhcpd.conf"
+grep -qx ' deny unknown-clients;' "$fin/dhcpd.conf"
+if grep -q 'range 10[.]40[.]' "$fin/dhcpd.conf"; then exit 1; fi
+# shellcheck disable=SC2016
+cam_ntp='pass in log quick on $cam_if inet proto udp from 10.40.0.15 to 10.40.0.1 port 123 keep state (if-bound)'
+# shellcheck disable=SC2016
+cam_web='pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tagged gonf_transit keep state (if-bound)'
+cam_wg2='pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tag gonf_transit keep state (if-bound)'
+for rule in "$cam_ntp" "$cam_web" "$cam_wg2"; do grep -qxF -- "$rule" "$fin/pf.conf"; done
+# Both $cam_if permits precede the zone's quick deny.
+# shellcheck disable=SC2016
+awk -v a="$cam_ntp" -v b="$cam_web" '$0 == a {x = NR} $0 == b {y = NR}
+ $0 == "block drop in log quick on $cam_if" {z = NR} END {exit !(x && y && z && x < z && y < z)}' "$fin/pf.conf"
+grep -qx 'listen on 10.40.0.1' "$fin/ntpd.conf"
+for older in wifi-ipv6-nat66 camera-igc3 lab-igc1; do
+ if grep -F -q -e '10.40.0.15' -e 'listen on 10.40.0.1' -e '10.40.0.1 } port 67' -e 'subnet 10.40.0.0' -e 'dhcpd_interfaces=igc1 igc2 igc3' "$base/router-profiles/$older/pf.conf" "$base/router-profiles/$older/ntpd.conf" "$base/router-profiles/$older/dhcpd.conf" "$base/router-profiles/$older/services.conf"; then
+  echo "indoor camera permit leaked into $older" >&2
+  exit 1
+ fi
+done
+# Every shape outside the reviewed one refuses at stage: a wider NTP source,
+# another router port or protocol, NTP without log or quick, NTP to a lab
+# host, the web permit on port 80, untagged or from any source, the wg2
+# permit to the whole zone or from the phone, and the camera host on the
+# zone's gateway or broadcast address.
+cam_refuses() {
+ sed "$1" "$fin/pf.conf" > "$fin/pf.conf.next"; mv "$fin/pf.conf.next" "$fin/pf.conf"
+ if cmp -s "$fin/pf.conf" "$fixture/final.saved/pf.conf"; then
+  print -u2 -- "camera variant did not apply: $1"; exit 1
+ fi
+ expect_fail stage j24bad01 lab-final 180
+ grep -qE 'camera zone must stay default-deny|camera zone deny must precede every permit' "$fixture/failure.log" || { print -u2 -- "wrong refusal: $1"; cat "$fixture/failure.log" >&2; exit 1; }
+ [[ $(cat "$base/router-state/token") == c24lab03 && $(cat "$base/router-state/status") == confirmed ]]
+ rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
+}
+# shellcheck disable=SC2016
+for variant in 's@from 10.40.0.15 to 10.40.0.1 port 123@from 10.40.0.0/24 to 10.40.0.1 port 123@' \
+ 's@to 10.40.0.1 port 123@to 10.40.0.1 port 53@' 's@udp from 10.40.0.15@tcp from 10.40.0.15@' \
+ 's@pass in log quick on [$]cam_if inet proto udp@pass in quick on $cam_if inet proto udp@' \
+ 's@pass in log quick on [$]cam_if inet proto udp@pass in log on $cam_if inet proto udp@' \
+ 's@to 10.40.0.1 port 123@to 10.20.0.1 port 123@' \
+ 's@to 10.40.0.15 port 443 tagged@to 10.40.0.15 port 80 tagged@' \
+ 's@ port 443 tagged gonf_transit keep state@ port 443 keep state@' \
+ 's@from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tagged@from any to 10.40.0.15 port 443 tagged@' \
+ 's@to 10.40.0.15 port 443 tag gonf_transit@to 10.40.0.0/24 port 443 tag gonf_transit@' \
+ 's@pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15@pass in log on wg2 inet proto tcp from 10.99.0.3 to 10.40.0.15@' \
+ 's@10[.]40[.]0[.]15@10.40.0.1@g' 's@10[.]40[.]0[.]15@10.40.0.255@g' \
+ 's@from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67@from any port 68 to any port 67@' \
+ 's@from 10.40.0.1 port 67 to any port 68@from 10.40.0.1 port 67 to any port 69@' \
+ 's@pass in log quick on [$]cam_if inet proto udp from any port 68@pass in log on $cam_if inet proto udp from any port 68@' \
+ 's@from 10.40.0.1 port 67 to any port 68@from any port 67 to any port 68@'; do
+ cam_refuses "$variant"
+done
+# dhcpd serves the camera zone only by reservation: lab-final without igc3
+# in its binding, a pool in the camera subnet, the subnet without
+# "deny unknown-clients", and a reservation on the gateway or on the
+# port's aux host alias each refuse at stage.
+cam_dhcp_refuses() {
+ awk "$1" "$fin/$2" > "$fin/$2.next"; mv "$fin/$2.next" "$fin/$2"
+ if cmp -s "$fin/$2" "$fixture/final.saved/$2"; then
+  print -u2 -- "camera DHCP variant did not apply: $1"; exit 1
+ fi
+ j24_refuses "$3"
+}
+cam_dhcp_refuses '{sub(/^dhcpd_interfaces=igc1 igc2 igc3$/, "dhcpd_interfaces=igc1 igc2"); print}' services.conf 'wrong DHCP binding'
+cam_dhcp_refuses '{print} /^ option ntp-servers 10[.]40[.]0[.]1;$/ {print " range 10.40.0.100 10.40.0.110;"}' dhcpd.conf 'camera DHCP must be reservations only'
+# shellcheck disable=SC2016
+cam_dhcp_refuses 'prev ~ /^ option ntp-servers 10[.]40[.]0[.]1;$/ && /^ deny unknown-clients;$/ {prev = $0; next} {prev = $0; print}' dhcpd.conf 'camera DHCP must be reservations only'
+cam_dhcp_refuses '{sub(/fixed-address 10[.]40[.]0[.]15;/, "fixed-address 10.40.0.1;"); print}' dhcpd.conf 'camera DHCP must be reservations only'
+if grep -qx 'inet alias 10.40.0.87 255.255.255.255' "$fin/hostname.igc3"; then
+ cam_dhcp_refuses '{sub(/fixed-address 10[.]40[.]0[.]15;/, "fixed-address 10.40.0.87;"); print}' dhcpd.conf 'camera DHCP must be reservations only'
+fi
+# Control: the same permits for another camera host (an outdoor address)
+# still validate; a web permit for earth alone does not (the text shape is
+# the reviewed laptop pair).
+sed 's@10[.]40[.]0[.]15@10.40.0.11@g' "$fixture/final.saved/pf.conf" > "$fin/pf.conf"
+"$fixture/run" validate "$fin" lab-final
+sed 's@{ 10.99.0.2, 10.99.0.4 } to 10.40.0.15@10.99.0.2 to 10.40.0.15@' "$fixture/final.saved/pf.conf" > "$fin/pf.conf"
+expect_fail validate "$fin" lab-final
+grep -q 'camera zone must stay default-deny' "$fixture/failure.log"
+rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
 # l24: every stateful pass of lab-final keeps an if-bound state, so a device
 # on the camera port cannot match states created on another port. The global
 # policy stays floating (the arm snapshot restores it with the loaded rules).
@@ -1598,7 +1691,8 @@ grep -qx 'ifconfig igc1 inet 10.98.0.1 delete' "$base/operations"
 grep -q ' inet 10.20.0.1 ' "$base/interfaces/igc1"
 grep -q 'inet6 fd02:ca0b:f1cb:20::1 ' "$base/interfaces/igc1"
 grep -q ' inet 192.168.1.2 ' "$base/interfaces/igc0"
-grep -qx 'rcctl set dhcpd flags igc1 igc2' "$base/operations"
+# dhcpd also serves igc3 for the indoor camera's reservation.
+grep -qx 'rcctl set dhcpd flags igc1 igc2 igc3' "$base/operations"
 for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 pf.conf dhcpd.conf rad.conf; do cmp -s "$fin/$f" "$fixture/etc/$f"; done
 # Confirmation needs a lab-host new receipt and the VPN receipt, no recovery one.
 print '' > "$base/router-state/preexisting-connections"

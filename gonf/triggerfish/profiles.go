@@ -212,7 +212,7 @@ func profilePFWithIPv6(s routerStage, data RouterProfiles, ipv6 string) string {
 	// The aux forward (lab-final only) precedes the camera deny (aux.go).
 	rules += auxRules(s, data)
 	if cameraZoneStage(s.name) {
-		rules += cameraZoneRules()
+		rules += cameraZoneRules(s)
 	}
 	return rules + oldManagementRules(s) + pfSharedPermits() +
 		shellyControllerRules() + pfStagePermits(s, data)
@@ -375,9 +375,10 @@ pass in on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to { 10.30.0.28, 10.
 }
 
 // dhcpInterfaces lists the ports dhcpd serves in a stage: the lab port once
-// the lab has its own port (igc1), and Wi-Fi on igc2. The shared igc0 never
-// appears. services.conf, the dhcpd.conf header and ACTIVATION.txt all
-// derive from it.
+// the lab has its own port (igc1), Wi-Fi on igc2, and in lab-final the
+// camera port igc3 for the indoor camera's reservation (indoorCameraDHCP).
+// The shared igc0 never appears. services.conf, the dhcpd.conf header and
+// ACTIVATION.txt all derive from it.
 func dhcpInterfaces(s routerStage) []string {
 	interfaces := []string{}
 	if s.lab == "igc1" {
@@ -385,6 +386,9 @@ func dhcpInterfaces(s routerStage) []string {
 	}
 	if s.wifi == "igc2" {
 		interfaces = append(interfaces, "igc2")
+	}
+	if s.name == labFinalProfileName && s.camera == cameraPort {
+		interfaces = append(interfaces, cameraPort)
 	}
 	return interfaces
 }
@@ -407,10 +411,12 @@ func profileDHCP(s routerStage) string {
 	if s.wifi == "igc2" {
 		config += "subnet 10.30.0.0 netmask 255.255.255.0 {\n authoritative;\n range 10.30.0.100 10.30.0.239;\n option routers 10.30.0.1;\n option domain-name-servers 10.30.0.1;\n}\n"
 	}
-	// lab-final only, and empty until both frame MACs are known, so every
-	// current dhcpd.conf stays byte-identical.
+	// lab-final only: the OpenPaper reservations (empty until both frame
+	// MACs are known) and the camera zone with the indoor camera's
+	// reservation. The older profiles' dhcpd.conf stay byte-identical.
 	if s.name == labFinalProfileName {
 		config += openPaperReservations()
+		config += indoorCameraDHCP()
 	}
 	return config
 }

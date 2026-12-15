@@ -150,9 +150,12 @@ net.inet6.ip6.forwarding=$forward6" ]] || fail 'unexpected sysctl fragment'
  validate_prefixes "$d" "$p"
  case $p in
  wifi-ipv6-nat66|camera-igc3) grep -qx 'dhcpd_interfaces=igc2' "$d/services.conf" || fail 'wrong Wi-Fi DHCP binding';;
- lab-igc1|lab-final) grep -qx 'dhcpd_interfaces=igc1 igc2' "$d/services.conf" || fail 'wrong DHCP binding';;
+ lab-igc1) grep -qx 'dhcpd_interfaces=igc1 igc2' "$d/services.conf" || fail 'wrong DHCP binding';;
+ # lab-final also serves the indoor camera's reservation on igc3.
+ lab-final) grep -qx 'dhcpd_interfaces=igc1 igc2 igc3' "$d/services.conf" || fail 'wrong DHCP binding';;
  esac
  validate_dhcp_networks "$d"
+ validate_camera_dhcp "$d"
  pfctl -nf "$d/pf.conf"
  dhcpd -n -c "$d/dhcpd.conf"
  nat66_profile "$p" && rad -n -f "$d/rad.conf"
@@ -202,6 +205,34 @@ validate_dhcp_networks() {
      if (seen[k] != seen[1] || seen[k] !~ /^shared:/) exit 1
    }' || fail "dhcpd.conf must declare every IPv4 prefix of $i, several in one shared-network"
  done
+}
+
+# Indoor camera (2026-12-15): dhcpd may serve the camera zone only by
+# reservation. Its subnet declaration must say "deny unknown-clients" and
+# carry no pool ("range"), so an unknown device on igc3 gets no address, and
+# every fixed-address in the zone is one camera host, 10.40.0.2-254, never
+# the gateway or a /32 host alias of the port (the aux forward). Checked for
+# every profile; only lab-final declares the subnet.
+validate_camera_dhcp() {
+ typeset d=$1 hosts
+ hosts=$(awk '$1 == "inet" && $2 == "alias" && $4 == "255.255.255.255" {printf "%s ", $3}' "$d/hostname.igc3")
+ awk -v hosts="$hosts" '
+  {
+   line = $0; sub(/#.*/, "", line)
+   n = split(line, w, /[ \t{};,]+/)
+   for (k = 1; k < n; k++) if (w[k] == "fixed-address" && w[k + 1] ~ /^10[.]40[.]/) {
+    split(w[k + 1], o, ".")
+    if (o[4] < 2 || o[4] > 254 || index(" " hosts " ", " " w[k + 1] " ")) bad = 1
+   }
+  }
+  line ~ /(^|[ \t])subnet[ \t]+10[.]40[.]0[.]0[ \t]/ { inside = 1; seen = 1; depth = 0 }
+  inside {
+   if (line ~ /(^|[ \t{;])range[ \t]/) bad = 1
+   if (line ~ /deny[ \t]+unknown-clients[ \t]*;/) deny = 1
+   depth += gsub(/{/, "{", line) - gsub(/}/, "}", line)
+   if (depth <= 0 && line ~ /}/) inside = 0
+  }
+  END { exit bad || (seen && !deny) }' "$d/dhcpd.conf" || fail 'camera DHCP must be reservations only'
 }
 
 # rcctl flags do not prove dhcpd serves a port (see validate_dhcp_networks:
@@ -346,7 +377,7 @@ prefix_only_on() {
 }
 
 # g24 camera zone, checked for every profile: no permit or translation
-# reaches the zone, a dedicated camera port carries no IPv6, and camera-igc3
+# reaches the zone except the reviewed aux forward and camera permits, a dedicated camera port carries no IPv6, and camera-igc3
 # keeps its explicit deny ahead of every permit that could match the port.
 # Rules are read from pfctl's own expansion with the optimizer off (-o none):
 # macros and lists ({igc2,igc3}, $cam_if) become one rule per interface and
@@ -370,9 +401,10 @@ validate_camera() {
  awk '/(^|[^A-Za-z0-9_])tag(ged)?[ \t]+("[^"]*[^A-Za-z0-9_"][^"]*"|\047[^\047]*[^A-Za-z0-9_\047][^\047]*\047)/ {bad=1} END {exit bad}' "$d/pf.conf" || fail 'PF tag names must be single words'
  # One awk pass each: a grep pipeline under pipefail could lose a match to
  # SIGPIPE. Recorder and update permits are later, separately measured gates.
- # The only $cam_if permit in the file text is the aux forward's (ss4,
- # AUX_TEXT); its expansion is checked exactly by aux() in camera_rules.
- awk -v re="$AUX_TEXT" '/^pass / && /[$]cam_if/ && $0 !~ re {bad=1} END {exit bad}' "$d/pf.conf" || fail 'camera zone must stay default-deny'
+ # The only $cam_if permits in the file text are the aux forward's (ss4,
+ # AUX_TEXT) and a camera's NTP and web UI permits (CAM_TEXT); their
+ # expansions are checked exactly by aux() and cam() in camera_rules.
+ awk -v re="$AUX_TEXT" -v cam="$CAM_TEXT" '/^pass / && /[$]cam_if/ && $0 !~ re && $0 !~ cam {bad=1} END {exit bad}' "$d/pf.conf" || fail 'camera zone must stay default-deny'
  # An awk pattern, not shell text.
  # shellcheck disable=SC2016
  camera_rules "$port" '$1=="pass"' "$x" "$hosts" || fail 'camera zone must stay default-deny'
@@ -472,6 +504,35 @@ function aux(r, port,  f, n, t) {
  split(f[n], t, ".")
  return t[4] >= 2 && t[4] <= 254
 }
+# Indoor camera (2026-12-15, indoorCameraRules in camera.go): the reviewed
+# permits into a dedicated camera port (never the shared igc0) for one
+# camera host. The expanded shapes, each logged and if-bound: DHCP with the
+# router (inbound, quick, from any port 68 to 255.255.255.255 or 10.40.0.1
+# port 67, and outbound from 10.40.0.1 port 67 to any port 68; dhcpd itself
+# answers only reservations, validate_camera_dhcp); the camera to the
+# router ntpd on 10.40.0.1 (inbound, quick, UDP 123); a
+# wg2 laptop (10.99.0.2 earth, .4 zen) to the camera on TCP 443, inbound on
+# wg2 with the transit tag; and the same flow outbound on the port (quick,
+# carrying the tag). The camera host is one address 10.40.0.2-254, never a
+# /32 host alias of the port (those belong to the aux forward). No other source, port,
+# protocol or destination matches, so the quick denies stop the rest.
+function cam(r, port,  f, c) {
+ if (port == "igc0") return 0
+ if (r ~ /^pass in log quick on [a-z]+[0-9]+ inet proto udp from any port = 68 to (255[.]255[.]255[.]255|10[.]40[.]0[.]1) port = 67 keep state [(]if-bound[)]$/ ||
+     r ~ /^pass out log quick on [a-z]+[0-9]+ inet proto udp from 10[.]40[.]0[.]1 port = 67 to any port = 68 keep state [(]if-bound[)]$/) {
+  split(r, f, " "); return f[6] == port
+ }
+ if (r ~ /^pass in log quick on [a-z]+[0-9]+ inet proto udp from 10[.]40[.]0[.][0-9]+ to 10[.]40[.]0[.]1 port = 123 keep state [(]if-bound[)]$/) {
+  split(r, f, " "); if (f[6] != port) return 0; c = f[11]
+ } else if (r ~ /^pass out log quick on [a-z]+[0-9]+ inet proto tcp from 10[.]99[.]0[.][24] to 10[.]40[.]0[.][0-9]+ port = 443 flags S[/]SA keep state [(]if-bound[)] tagged gonf_transit$/) {
+  split(r, f, " "); if (f[6] != port) return 0; c = f[13]
+ } else if (r ~ /^pass in log on wg2 inet proto tcp from 10[.]99[.]0[.][24] to 10[.]40[.]0[.][0-9]+ port = 443 flags S[/]SA keep state [(]if-bound[)] tag gonf_transit$/) {
+  split(r, f, " "); c = f[12]
+ } else return 0
+ if (index(" " hosts " ", " " c " ")) return 0
+ split(c, f, ".")
+ return f[4] >= 2 && f[4] <= 254
+}
 '
 # us4: one shared target. The only rdr-to rules of the profiles are the aux
 # forward's (aux.go: every segment's local address forwards to the same lab
@@ -497,7 +558,13 @@ aux_one_target() {
 # validate_camera exempts only this text from its $cam_if checks; aux()
 # checks the expansion exactly.
 AUX_TEXT='^pass in log quick on [$]cam_if inet proto (tcp|udp) from 10[.]40[.]0[.]0[/]24 to [0-9.]+ port ([0-9]+|[{]( [0-9]+)+ [}]) rdr-to [0-9.]+ tag gonf_transit keep state [(]if-bound[)]$'
-# Exit 1 when an expanded rule selected by the awk pattern $2 names the zone:
+# Indoor camera: the camera's permits in the file text (indoorCameraRules in
+# camera.go), DHCP and NTP with the router and the laptops' web UI.
+# validate_camera exempts only this text from its $cam_if checks; cam()
+# checks the expansion.
+CAM_TEXT='^pass (in log quick on [$]cam_if inet proto udp from any port 68 to [{] 255[.]255[.]255[.]255, 10[.]40[.]0[.]1 [}] port 67|out log quick on [$]cam_if inet proto udp from 10[.]40[.]0[.]1 port 67 to any port 68|in log quick on [$]cam_if inet proto udp from 10[.]40[.]0[.][0-9]+ to 10[.]40[.]0[.]1 port 123|out log quick on [$]cam_if inet proto tcp from [{] 10[.]99[.]0[.]2, 10[.]99[.]0[.]4 [}] to 10[.]40[.]0[.][0-9]+ port 443 tagged gonf_transit) keep state [(]if-bound[)]$'
+# Exit 1 when an expanded rule selected by the awk pattern $2 names the zone
+# and is neither the aux forward (aux) nor a reviewed camera permit (cam):
 # its addresses, a supernet or range overlapping 10.40.0.0/24 (10.0.0.0/8),
 # a negation that admits it ("! 10.20.0.0/24"), a table that names it (by
 # contents or because its contents are runtime-mutable, like <recorders> and
@@ -508,13 +575,14 @@ AUX_TEXT='^pass in log quick on [$]cam_if inet proto (tcp|udp) from 10[.]40[.]0[
 camera_rules() {
  awk -v port="$1" -v hosts="${4:-}" "$CAMERA_AWK"'
   NR == FNR { if ($1 == "table") table_line(); next }
-  '"$2"' && zone($0, port) && !aux($0, port) {bad=1}
+  '"$2"' && zone($0, port) && !aux($0, port) && !cam($0, port) {bad=1}
   END {exit bad}' "$3" "$3"
 }
 # A quick deny ends evaluation, so a permit can reach the camera port only
 # if it comes before both denies and can match the port: no interface, a
 # negated one ("on ! igc0"), an interface group ("on igc", "on egress") or
-# the port itself. Earlier permits must name one other concrete port. Only
+# the port itself. Earlier permits must name one other concrete port, or be
+# the aux forward or a reviewed camera permit (aux, cam). Only
 # the rule header is read (l24): "pass [in|out] [log [(...)]] [quick] on IF",
 # with quoted strings removed, so a label such as "x on igc0" cannot stand in
 # for the interface of an interface-less rule.
@@ -531,7 +599,7 @@ camera_deny_first() {
   }
   $0 == "block drop in log quick on " port " all" && !in_ {in_ = NR}
   $0 == "block drop out log quick on " port " all" && !out {out = NR}
-  $1 == "pass" && !(in_ && out) && !concrete($0) && !aux($0, port) {bad = 1}
+  $1 == "pass" && !(in_ && out) && !concrete($0) && !aux($0, port) && !cam($0, port) {bad = 1}
   END {exit bad || !in_ || !out}' "$2"
 }
 # l24: with floating states, PF looks a packet up in the state table before
@@ -824,7 +892,7 @@ persist_candidate() {
   install -m 600 "$d/$f" "/etc/$f.gonf-next"
   mv -f "/etc/$f.gonf-next" "/etc/$f"
  done
- # Every stageable profile serves DHCP (igc2, and igc1 after b24).
+ # Every stageable profile serves DHCP (igc2, igc1 after b24, igc3 in lab-final).
  install -m 600 "$d/dhcpd.conf" /etc/dhcpd.conf.gonf-next
  mv -f /etc/dhcpd.conf.gonf-next /etc/dhcpd.conf
  install -m 600 "$d/unbound.conf" /var/unbound/etc/unbound.conf.gonf-next
@@ -849,7 +917,8 @@ persist_candidate() {
  rcctl set ntpd flags ""
  case $(cat "$STATE/profile") in
  wifi-ipv6-nat66|camera-igc3) rcctl enable dhcpd; rcctl set dhcpd flags igc2;;
- lab-igc1|lab-final) rcctl enable dhcpd; rcctl set dhcpd flags igc1 igc2;;
+ lab-igc1) rcctl enable dhcpd; rcctl set dhcpd flags igc1 igc2;;
+ lab-final) rcctl enable dhcpd; rcctl set dhcpd flags igc1 igc2 igc3;;
  esac
 }
 

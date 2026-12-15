@@ -1229,3 +1229,63 @@ activated and then restored: the laptop's ethernet default route had stolen
 the new rule. Activate still drops the SSH session that delivers it
 (`pfctl -f`); the trial is confirmed only after a fresh status read says
 `confirmed`.
+
+## Indoor camera on igc3: DHCP reservation, NTP and web UI (lab-final only, 2026-12-15)
+
+The first camera on the camera port is the indoor Reolink FE-P fisheye
+(MAC `ec:71:db:37:aa:75`, read from its DHCP discovers on igc3), powered by
+a PoE injector. By user decision it keeps DHCP on, and the router gives it a
+fixed address, so the address is set in gonf and not in the camera's
+settings. Only `lab-final` changes (`camera.go`: `indoorCamera`,
+`indoorCameraRules`, `indoorCameraDHCP`). `wifi-ipv6-nat66`, `camera-igc3`
+and `lab-igc1` keep their bytes:
+
+- `dhcpd.conf` declares `10.40.0.0/24` with `option routers` and
+  `option ntp-servers 10.40.0.1`, `deny unknown-clients` and no pool, plus
+  `host indoor-camera { hardware ethernet ec:71:db:37:aa:75; fixed-address 10.40.0.15; }`.
+  `services.conf` binds dhcpd to `igc1 igc2 igc3`. Before igc3's /32 aux alias,
+  igc3's first address is `10.40.0.1`, so dhcpd binds it.
+- `ntpd.conf` also listens on `10.40.0.1`.
+- `pf.conf` adds these lines between the g24 header comment and the quick
+  camera deny:
+
+```
+pass in log quick on $cam_if inet proto udp from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67 keep state (if-bound)
+pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 68 keep state (if-bound)
+pass in log quick on $cam_if inet proto udp from 10.40.0.15 to 10.40.0.1 port 123 keep state (if-bound)
+pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tagged gonf_transit keep state (if-bound)
+pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tag gonf_transit keep state (if-bound)
+```
+
+The camera gets no internet, DNS, NAT or RTSP access. The only flows it can
+start are DHCP and NTP with the router. The recorder permit (TCP 554) waits
+for the recorder decision (IQ `openbsdrouter-plan` DEPLOYMENT.md, l24). The
+laptops reach the web UI through a `10.40.0.15/32` route that
+wireguardmeshgenerator adds to earth's and zen's wg2 configs; the router's
+`hostname.wg2` does not change.
+
+Helper (`router-rollback`): until now `validate_camera` refused every
+permit into the zone except the aux forward. `cam()` now admits exactly the
+expanded shapes above for one camera host 10.40.0.2–254 that is no /32 host
+alias of the port. It requires a dedicated camera port, logging and if-bound
+states, `quick` on the camera port, and the transit tag on both sides of the
+web flow. `CAM_TEXT` admits the matching file text. `camera_rules` and
+`camera_deny_first` exempt `cam()` like `aux()`. `validate_camera_dhcp`
+refuses a pool or a missing `deny unknown-clients` in the camera subnet, and
+any `fixed-address` in the zone on the gateway, the broadcast address or an
+aux alias. `lab-final` must bind dhcpd to `igc1 igc2 igc3`, and
+`persist_candidate` sets those rc flags.
+
+Fixtures (`checks/rollback.ksh`) assert the rendered lines, the
+reservation, the binding and the ntpd listener in `lab-final`, and their
+absence from the older profiles. They also refuse a wider NTP source,
+another router port or protocol, a missing `log` or `quick`, NTP to a lab
+host, web on port 80, an untagged or any-source web permit, a wg2 permit to
+the whole zone or from the phone, the camera host on `.1` or `.255`, DHCP to
+`any` or to port 69, and DHCP from any source port 67. On the DHCP side they
+refuse a `lab-final` binding without igc3, a pool, a subnet without
+`deny unknown-clients`, and a reservation on `.1` or on the aux alias. Two
+controls: the same permits for an outdoor address validate, and a web
+permit for earth alone refuses, because the reviewed text shape is the
+laptop pair. The j24 activation fixture expects
+`rcctl set dhcpd flags igc1 igc2 igc3`.

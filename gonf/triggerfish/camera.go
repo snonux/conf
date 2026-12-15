@@ -46,6 +46,57 @@ func cameraZoneStage(name string) bool {
 	return name == cameraProfileName || labPortStage(name)
 }
 
+// indoorCamera is the Reolink FE-P fisheye on igc3 (2026-12-15), wired
+// over a PoE injector. It keeps DHCP on (the factory default) and dhcpd
+// hands it this address by its MAC (indoorCameraDHCP), so the address
+// lives in gonf, not in the camera's settings. It is not an <outdoor>
+// camera, so it sits outside .11-.14, and away from the aux host alias .87.
+// The MAC was read from its DHCP discovers on igc3 (tcpdump, 2026-12-15).
+const (
+	indoorCamera    = "10.40.0.15"
+	indoorCameraMAC = "ec:71:db:37:aa:75"
+)
+
+// indoorCameraRules are lab-final's only permits into the camera zone, the
+// shapes router-rollback's cam() admits (validate_camera): DHCP with the
+// router's dhcpd (from any port 68, as a client has no address yet; dhcpd
+// only answers the reserved MAC), the camera to the router's ntpd on
+// 10.40.0.1 (ntpd.conf listens there in lab-final, labFiles), and the wg2
+// laptops (earth, zen) to its web UI on TCP 443. Every $cam_if rule is
+// quick and comes before the zone's quick deny; the outbound web one also
+// needs the transit tag, which only the wg2 ingress permit below sets for
+// these sources (anti-spoofing admits 10.99.0.0/24 only on wg2). No
+// internet, DNS, NAT, RTSP or camera-initiated flow to any other host: the
+// recorder permit (TCP 554) waits for the recorder decision. ifBoundStates
+// appends (if-bound); do not write it here.
+func indoorCameraRules() string {
+	return fmt.Sprintf(`# Indoor camera %[1]s (DHCP reservation): DHCP and NTP with the router,
+# its web UI from the wg2 laptops (earth, zen), logged; the quick rules
+# precede the deny below.
+pass in log quick on $cam_if inet proto udp from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67 keep state
+pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 68 keep state
+pass in log quick on $cam_if inet proto udp from %[1]s to 10.40.0.1 port 123 keep state
+pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port 443 tagged gonf_transit keep state
+pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port 443 tag gonf_transit keep state
+`, indoorCamera)
+}
+
+// indoorCameraDHCP declares the camera zone for dhcpd on igc3 in lab-final:
+// no pool, unknown clients get nothing, and the one reservation. The
+// gateway and NTP server are the router; there is no DNS server, since the
+// zone has no DNS permit. router-rollback (validate_camera_dhcp) refuses a
+// pool or a missing "deny unknown-clients" in this subnet.
+func indoorCameraDHCP() string {
+	return fmt.Sprintf(`# Indoor camera on igc3: reservations only, no pool.
+subnet 10.40.0.0 netmask 255.255.255.0 {
+ option routers 10.40.0.1;
+ option ntp-servers 10.40.0.1;
+ deny unknown-clients;
+}
+host indoor-camera { hardware ethernet %s; fixed-address %s; }
+`, indoorCameraMAC, indoorCamera)
+}
+
 // cameraZoneRules denies the camera port in both directions, logged. The
 // catch-all "block return log all" already denies it; the quick rules keep
 // the zone closed against non-quick permits without an interface, such as
@@ -54,12 +105,24 @@ func cameraZoneStage(name string) bool {
 // lines (or replace them), with an if-bound state like every lab-final rule
 // (l24, ifBoundStates). <outdoor> is the static allocation (no DHCP);
 // <recorders> and <camera_updates> stay empty and unreferenced, so no NAT,
-// internet, router service, lab or Wi-Fi path reaches the zone.
-func cameraZoneRules() string {
-	return `# g24 camera zone on $cam_if (uncabled): default deny both ways, logged.
+// internet, lab or Wi-Fi path reaches the zone. lab-final alone inserts the
+// indoor camera's permits (indoorCameraRules) between the header comment and
+// the deny: after the header, so the fixtures that cut or insert lines at
+// "# g24 camera zone on" keep them, and before the quick deny, which would
+// otherwise end evaluation. camera-igc3 and lab-igc1 keep their bytes.
+func cameraZoneRules(s routerStage) string {
+	rules := `# g24 camera zone on $cam_if: default deny both ways, logged.
 # Static allocation <outdoor>, no DHCP, NAT, internet, router service or IPv6.
 # Recorder and update permits belong to the later measured camera gate.
-block drop in log quick on $cam_if
+`
+	if s.name != labFinalProfileName {
+		rules = strings.Replace(rules, "$cam_if:", "$cam_if (uncabled):", 1)
+	} else {
+		rules = strings.Replace(rules, "no DHCP, NAT, internet, router service or IPv6.",
+			"no NAT, internet or IPv6; DHCP and\n# NTP with the router only for the indoor camera's reservation below.", 1)
+		rules += indoorCameraRules()
+	}
+	return rules + `block drop in log quick on $cam_if
 block drop out log quick on $cam_if
 `
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"strings"
 )
 
 // c24: the lab gets its own router port once the human b24 cable move has
@@ -55,14 +56,21 @@ func labPortStage(name string) bool {
 // lab's local-only IPv6 policy on igc1 and adds the uplink SLAAC line to
 // igc0), the lab DHCP on igc1 from dhcpInterfaces and profileDHCP, the
 // explicit camera deny from cameraZoneStage. Apart from the notes,
-// lab-final differs by if-bound states (l24, ifBoundStage) and by the
-// OpenPaper frame permit. openPaperFrameRules adds that rule only for
-// lab-final, and ifBoundStates then rewrites its "keep state".
+// lab-final differs by if-bound states (l24, ifBoundStage), by the
+// OpenPaper frame permit, and by the indoor camera: its DHCP, NTP and web
+// UI permits (indoorCameraRules, rendered inside cameraZoneRules), dhcpd on
+// igc3 with its reservation (dhcpInterfaces, indoorCameraDHCP) and ntpd
+// also listening on 10.40.0.1. openPaperFrameRules and cameraZoneRules add their
+// rules only for lab-final, and ifBoundStates then rewrites their "keep state".
 func labFiles(s routerStage, data RouterProfiles) map[string]string {
 	files := cameraFiles(s, data)
 	files["ACTIVATION.txt"] = labActivation(s)
 	if s.name == labFinalProfileName {
 		files["ACTIVATION.txt"] = labFinalActivation(s)
+		// The indoor camera's clock (indoorCameraRules): ntpd answers on
+		// the camera gateway too. The older profiles keep their bytes.
+		files["ntpd.conf"] = strings.Replace(files["ntpd.conf"],
+			"listen on 10.30.0.1\n", "listen on 10.30.0.1\nlisten on 10.40.0.1\n", 1)
 	}
 	if ifBoundStage(s.name) {
 		files["pf.conf"] = ifBoundStates(files["pf.conf"])
@@ -162,7 +170,10 @@ func labFinalActivation(s routerStage) string {
 	return fmt.Sprintf(`J24 FINAL: %s (lab-igc1 without the igc1 recovery subnet)
 Wiring: ISP CPE alone on igc0 (192.168.1.2/24 only, SLAAC for NAT66), lab
 switch on %s (10.20.0.1/24 and the lab ULA, local-only), Wi-Fi AP on %s
-(10.30.0.1/24, NAT66), cameras %s (uncabled, default deny).
+(10.30.0.1/24, NAT66), cameras %s (default deny; dhcpd serves only the
+indoor camera's reservation %s there, which may use router NTP on
+10.40.0.1, where ntpd listens, and the wg2 laptops may reach its web UI on
+TCP 443).
 Differences from lab-igc1: no 10.98.0.1 on igc1, no wg2 or igc1 permit and no
 anti-spoofing line for 10.98.0.0/24, a plain lab DHCP subnet (no recovery
 subnet, no shared-network), and a logged TCP/80 permit from the two reserved
@@ -174,5 +185,5 @@ l24: every PF pass rule keeps if-bound states (global policy still floating),
 so a device on %s cannot match states of other ports.
 Confirmation needs a fresh new receipt from a lab host and the VPN receipt. A timed or boot restore returns the snapshot: the running profile before the
 trial (lab-igc1 with recovery the first time, floating lab-final for l24). Activate only through router-rollback.
-`, s.name, s.lab, s.wifi, s.camera, "DHCP: "+dhcpState(s), s.camera)
+`, s.name, s.lab, s.wifi, s.camera, indoorCamera, "DHCP: "+dhcpState(s), s.camera)
 }
