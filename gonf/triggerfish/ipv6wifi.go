@@ -6,7 +6,8 @@ import (
 )
 
 // o34 Wi-Fi internet IPv6 through NAT66. Design and acceptance criteria live
-// in IQ topics/infra/openbsdrouter-plan/IPV6-WIFI.md. The Vivacom CPE answers
+// in IQ topics/infra/f3s/network/router/ipv6-wifi.md. The
+// Vivacom CPE answers
 // DHCPv6 IA_PD with NoPrefixAvail, so there is no routed prefix for Wi-Fi:
 // triggerfish takes its own SLAAC address from the CPE LAN /64 and Wi-Fi gets
 // a ULA /64 translated to that address. Unsolicited inbound IPv6 has nothing
@@ -189,7 +190,8 @@ func ipv6Activation(s routerStage) string {
 	stage := "uplink plus Wi-Fi ULA " + wifiULAPrefix + ", rad on " + s.wifi + " only, IPv6 forwarding, NAT66 to <" + nat66EgressTable + ">"
 	return fmt.Sprintf(`O34 CANDIDATE: %s (wiring of wifi-first: lab/camera igc0, Wi-Fi %s)
 Stage: %s.
-Design: IQ openbsdrouter-plan/IPV6-WIFI.md. Activate only through
+Design: IQ topics/infra/f3s/network/router/ipv6-wifi.md.
+Activate only through
 router-rollback as a timed trial, uplink stage first, then NAT66 on top of it.
 NAT66 requires triggerfish_nat66_egress installed; without it the egress table
 stays empty and translated traffic is dropped (fails closed).

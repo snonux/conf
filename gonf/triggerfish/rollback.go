@@ -196,7 +196,8 @@ func trialCommand(action string, profile bool) {
 // wifi-ipv6-nat66 -> camera-igc3 -> lab-igc1 -> lab-final (j24's lab-final is
 // live). The list must match router-rollback's profile_ok and its wiring
 // table. g74 pruned the historical shared-wire stages, wifi-ipv6-uplink and
-// the wg2 vpn-bootstrap trial (IQ openbsdrouter-plan CLEANUP.md item 10a).
+// the wg2 vpn-bootstrap trial (IQ
+// topics/infra/f3s/network/router/cleanup.md item 10a).
 func migrationProfiles() []string {
 	return []string{ipv6NAT66ProfileName, cameraProfileName, labProfileName, labFinalProfileName}
 }

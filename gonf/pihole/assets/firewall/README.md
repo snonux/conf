@@ -48,4 +48,4 @@ helper in c74; this directory was `network-migration/` (file `firewall.nft`)
 until f74. The full shared-wire record, with its receipts under
 `524-pis-20261107/`, is in conf history
 (`git log -- gonf/pihole/assets/network-migration/README.md`) and in IQ
-`topics/infra/openbsdrouter-plan/HANDOFF.md`.
+`topics/infra/f3s/network/router/history/handoff.md`.

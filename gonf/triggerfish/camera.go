@@ -6,8 +6,9 @@ import (
 )
 
 // g24: the outdoor camera zone gets its own router port before any camera
-// exists. Plan and acceptance live in IQ topics/infra/openbsdrouter-plan
-// (PLAN.md §8 and §13, MIGRATION.md Stage C). The profile is the live
+// exists. Plan and acceptance live in IQ
+// topics/infra/f3s/network/router/history
+// (plan.md §8 and §13, migration.md Stage C). The profile is the live
 // wifi-ipv6-nat66 profile (Wi-Fi NAT66 and the p34 Shelly TCP443 permits
 // included) with 10.40.0.1/24 and its connected route moved from the shared
 // igc0 to igc3, which stays uncabled until the human camera gate (m24).

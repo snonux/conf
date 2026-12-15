@@ -9,8 +9,9 @@ import (
 
 // c24: the lab gets its own router port once the human b24 cable move has
 // put the ISP CPE directly on igc0 and the lab switch only on igc1. Plan and
-// acceptance live in IQ topics/infra/openbsdrouter-plan (MIGRATION.md
-// Stage B, CUTOVER-B24-C24.md). The profile is the live camera-igc3 profile
+// acceptance live in IQ topics/infra/f3s/network/router/history
+// (migration.md Stage B, cutover-b24-c24.md). The profile is the live
+// camera-igc3 profile
 // (Wi-Fi NAT66 on igc2, p34 Shelly TCP443, n44 Syncthing, the camera zone on
 // igc3) with 10.20.0.1/24, the lab ULA and their connected routes moved from
 // igc0 to igc1, next to the retained recovery 10.98.0.1. igc0 keeps the

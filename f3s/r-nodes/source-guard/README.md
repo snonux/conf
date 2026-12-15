@@ -119,7 +119,8 @@ Flannel's interface comes from
 (`flannel-iface: enp0s5`) on r0-r2, owned by gonf `rnodes_k3s_flannel_iface`
 (`f3s/r-nodes/k3s/60-flannel-iface.yaml`). n14's network-migration helper
 first wrote it as `60-network-migration.yaml`; task 484 adopted it under the
-new name and removed the old file (IQ `openbsdrouter-plan/CLEANUP.md` item 1).
+new name and removed the old file (IQ
+`topics/infra/f3s/network/router/cleanup.md` item 1).
 No alternate selector is in the routine k3s template. After a change that
 touches it, verify the VXLAN local address, FDB endpoints, quorum,
 cross-node pod TCP/DNS, Services, ingress and NFS on each node: Node Ready

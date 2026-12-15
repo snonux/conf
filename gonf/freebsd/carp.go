@@ -319,7 +319,8 @@ func (Carp) DescRcConf() string {
 // it together with the runtime address, because CARP authenticates the
 // vhid's whole address set and members with different sets both go MASTER.
 // The runtime removal is an operator procedure with the BACKUP fenced
-// first (IQ topics/infra/openbsdrouter-plan/RETIREMENT-I24.md), not this task.
+// first (IQ topics/infra/f3s/network/router/history/retirement-i24.md), not
+// this task.
 //
 // The same line on the other interface (re0 or vm-public) is removed by its
 // exact content too: two alias0 lines would create the vhid twice at boot.

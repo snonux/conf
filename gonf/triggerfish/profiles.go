@@ -122,7 +122,8 @@ func RenderProfiles(data RouterProfiles) (map[string]map[string]string, error) {
 // callers (ipv6Files and the stages built on it) add the IPv6, NAT66 and
 // stage-specific notes, ACTIVATION.txt included. g74 pruned the historical
 // shared-wire stages (shared-igc0 ... final, wifi-ipv6-uplink) that used
-// this function alone (IQ openbsdrouter-plan CLEANUP.md item 10a).
+// this function alone (IQ topics/infra/f3s/network/router/cleanup.md
+// item 10a).
 func profileFiles(s routerStage, data RouterProfiles) map[string]string {
 	files := map[string]string{
 		"hostname.igc0": "inet 192.168.1.2 255.255.255.0\n",

@@ -6,7 +6,7 @@ This file is the dated record of every guarded change since the 2026-11-05
 bootstrap. Statements below about retained old addresses, the `10.98.0.0/24`
 recovery subnet, `192.168.11.2`, the k34 tunnel or the laptop's recovery
 routes refer to their date. Those items are retired. The accepted deployment
-is described in IQ `topics/infra/openbsdrouter-plan/DEPLOYMENT.md`.
+is described in IQ `topics/infra/f3s/network/router/deployment.md`.
 **g74 (2026-11-13):** the historical stage profiles (`shared-igc0`,
 `wifi-prepare`, `wifi-first`, `post-rack`, `post-ap`, `final`,
 `wifi-ipv6-uplink`) and the wg2 `vpn-bootstrap` trial
@@ -554,7 +554,8 @@ Live 2026-11-09, under `live-rollout.lock`: trial `g24-camera-20261109-a`
 and VPN. A real reboot canary (`g24-camera-boot-20261109-b`) restored at boot
 and brought the zone up on igc3 through netstart, then the plain profile was
 reapplied and confirmed (`g24-camera-final-20261109-c`). IQ
-`openbsdrouter-plan/NEXT-SESSION.md` holds the receipts.
+`topics/infra/f3s/network/router/history/next-session.md`
+holds the receipts.
 
 ## i44 hygiene: real-state comments, netstart policy lines, wiring checks
 
@@ -610,7 +611,7 @@ checks passed. It was confirmed with fresh old/new proofs via pi0 and VPN. No
 reboot: no boot-time input of the live profile changed (hostname files,
 sysctl, rc and the boot hook are byte-identical), and the six profiles with
 the new policy lines are not live. Receipts: IQ
-`openbsdrouter-plan/NEXT-SESSION.md`.
+`topics/infra/f3s/network/router/history/next-session.md`.
 
 ## n44 Syncthing NodePort for the laptop (TCP32200)
 
@@ -788,7 +789,8 @@ the CPE. The lab keeps its L2 traffic, recovery `10.98.0.1` stays on igc1
 and wg2 terminates on the router, so management survives, but the lab has
 no gateway (internet, DNS via the router, wg0 public peers, Wi-Fi Shelly
 pairs) until a fixed retry or the user's separate reverse cable action. The
-cutover packet (IQ `openbsdrouter-plan/CUTOVER-B24-C24.md`) holds the
+cutover packet (IQ
+`topics/infra/f3s/network/router/history/cutover-b24-c24.md`) holds the
 sequence, the proofs and the fallback.
 
 Fixtures in `checks/rollback.ksh` loop over every rendered profile
@@ -861,7 +863,8 @@ on 192.168.1.250`). The JetKVMs' ISP leases are in REBINDING (ciaddr set,
 no requested-address option), which OpenBSD dhcpd ignores whatever the
 setting, so `authoritative;` is not rendered (comment in `labDHCPNetwork`).
 Private receipts: `~/.local/state/conf/h24-20261109/`; acceptance record in
-IQ `openbsdrouter-plan/NEXT-SESSION.md` (h24 section).
+IQ `topics/infra/f3s/network/router/history/next-session.md`
+(h24 section).
 
 ## j24: temporary router and recovery settings retired (2026-11-11)
 
@@ -915,7 +918,7 @@ path, and the router's igc1 recovery subnet last.
 Two review notes on the camera zone, done before m24 cables igc3. Recorder
 access and camera update permits are not part of this step: they wait for
 the recorder identity, camera details and update policy (IQ
-`openbsdrouter-plan`, task l24).
+`topics/infra/f3s/network/router.md`, task l24).
 
 - **If-bound states in lab-final** (g24 review N2). PF looks a packet up in
   the state table before it evaluates any rule. With floating states a device
@@ -1272,7 +1275,8 @@ drifted. After a factory reset the camera needs the 9000 setup again first
 
 The camera gets no internet, DNS, NAT or RTSP access. The only flows it can
 start are DHCP and NTP with the router. The recorder permit (TCP 554) waits
-for the recorder decision (IQ `openbsdrouter-plan` DEPLOYMENT.md, l24). The
+for the recorder decision (IQ
+`topics/infra/f3s/network/router/deployment.md`, l24). The
 laptops reach the web UI through a `10.40.0.15/32` route that
 wireguardmeshgenerator adds to earth's and zen's wg2 configs; the router's
 `hostname.wg2` does not change.
