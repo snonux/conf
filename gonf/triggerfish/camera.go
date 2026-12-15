@@ -62,7 +62,12 @@ const (
 // router's dhcpd (from any port 68, as a client has no address yet; dhcpd
 // only answers the reserved MAC), the camera to the router's ntpd on
 // 10.40.0.1 (ntpd.conf listens there in lab-final, labFiles), and the wg2
-// laptops (earth, zen) to its web UI on TCP 443. Every $cam_if rule is
+// laptops (earth, zen) to its web UI on TCP 80 and 443 and to Reolink's
+// own Baichuan port 9000. Current Reolink firmware ships with every open
+// port but 9000 closed (seen 2026-12-15 as a RST from the camera on 443);
+// the first setup (admin password, enabling HTTP/HTTPS) goes over 9000,
+// e.g. with reolink_aio from the laptop. The plain legs are only the igc3
+// cable; wg2 carries them encrypted to the router. Every $cam_if rule is
 // quick and comes before the zone's quick deny; the outbound web one also
 // needs the transit tag, which only the wg2 ingress permit below sets for
 // these sources (anti-spoofing admits 10.99.0.0/24 only on wg2). No
@@ -76,8 +81,8 @@ func indoorCameraRules() string {
 pass in log quick on $cam_if inet proto udp from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67 keep state
 pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 68 keep state
 pass in log quick on $cam_if inet proto udp from %[1]s to 10.40.0.1 port 123 keep state
-pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port 443 tagged gonf_transit keep state
-pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port 443 tag gonf_transit keep state
+pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port { 80, 443, 9000 } tagged gonf_transit keep state
+pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port { 80, 443, 9000 } tag gonf_transit keep state
 `, indoorCamera)
 }
 

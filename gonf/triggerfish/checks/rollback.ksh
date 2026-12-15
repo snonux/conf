@@ -1453,7 +1453,7 @@ j24_refuses() {
 }
 # Indoor camera (indoorCameraRules in camera.go, cam() in the helper):
 # lab-final alone admits DHCP with the router on igc3, the camera's NTP to
-# 10.40.0.1 and the wg2 laptops' TCP 443 to it; its dhcpd serves igc3 with
+# 10.40.0.1 and the wg2 laptops' TCP 80/443/9000 to it; its dhcpd serves igc3 with
 # the camera's reservation and no pool, and its ntpd listens on 10.40.0.1.
 # The older profiles stay free of all of it. Literal PF text, not shell
 # expansions.
@@ -1469,8 +1469,8 @@ if grep -q 'range 10[.]40[.]' "$fin/dhcpd.conf"; then exit 1; fi
 # shellcheck disable=SC2016
 cam_ntp='pass in log quick on $cam_if inet proto udp from 10.40.0.15 to 10.40.0.1 port 123 keep state (if-bound)'
 # shellcheck disable=SC2016
-cam_web='pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tagged gonf_transit keep state (if-bound)'
-cam_wg2='pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tag gonf_transit keep state (if-bound)'
+cam_web='pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tagged gonf_transit keep state (if-bound)'
+cam_wg2='pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tag gonf_transit keep state (if-bound)'
 for rule in "$cam_ntp" "$cam_web" "$cam_wg2"; do grep -qxF -- "$rule" "$fin/pf.conf"; done
 # Both $cam_if permits precede the zone's quick deny.
 # shellcheck disable=SC2016
@@ -1485,7 +1485,7 @@ for older in wifi-ipv6-nat66 camera-igc3 lab-igc1; do
 done
 # Every shape outside the reviewed one refuses at stage: a wider NTP source,
 # another router port or protocol, NTP without log or quick, NTP to a lab
-# host, the web permit on port 80, untagged or from any source, the wg2
+# host, a web permit on another port, untagged or from any source, the wg2
 # permit to the whole zone or from the phone, and the camera host on the
 # zone's gateway or broadcast address.
 cam_refuses() {
@@ -1504,10 +1504,10 @@ for variant in 's@from 10.40.0.15 to 10.40.0.1 port 123@from 10.40.0.0/24 to 10.
  's@pass in log quick on [$]cam_if inet proto udp@pass in quick on $cam_if inet proto udp@' \
  's@pass in log quick on [$]cam_if inet proto udp@pass in log on $cam_if inet proto udp@' \
  's@to 10.40.0.1 port 123@to 10.20.0.1 port 123@' \
- 's@to 10.40.0.15 port 443 tagged@to 10.40.0.15 port 80 tagged@' \
- 's@ port 443 tagged gonf_transit keep state@ port 443 keep state@' \
- 's@from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tagged@from any to 10.40.0.15 port 443 tagged@' \
- 's@to 10.40.0.15 port 443 tag gonf_transit@to 10.40.0.0/24 port 443 tag gonf_transit@' \
+ 's@to 10.40.0.15 port { 80, 443, 9000 } tagged@to 10.40.0.15 port { 80, 443, 8000 } tagged@' \
+ 's@ port { 80, 443, 9000 } tagged gonf_transit keep state@ port { 80, 443, 9000 } keep state@' \
+ 's@from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tagged@from any to 10.40.0.15 port { 80, 443, 9000 } tagged@' \
+ 's@to 10.40.0.15 port { 80, 443, 9000 } tag gonf_transit@to 10.40.0.0/24 port { 80, 443, 9000 } tag gonf_transit@' \
  's@pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15@pass in log on wg2 inet proto tcp from 10.99.0.3 to 10.40.0.15@' \
  's@10[.]40[.]0[.]15@10.40.0.1@g' 's@10[.]40[.]0[.]15@10.40.0.255@g' \
  's@from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67@from any port 68 to any port 67@' \

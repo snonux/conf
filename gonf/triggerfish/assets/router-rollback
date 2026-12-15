@@ -511,7 +511,8 @@ function aux(r, port,  f, n, t) {
 # port 67, and outbound from 10.40.0.1 port 67 to any port 68; dhcpd itself
 # answers only reservations, validate_camera_dhcp); the camera to the
 # router ntpd on 10.40.0.1 (inbound, quick, UDP 123); a
-# wg2 laptop (10.99.0.2 earth, .4 zen) to the camera on TCP 443, inbound on
+# wg2 laptop (10.99.0.2 earth, .4 zen) to the camera on TCP 80, 443 or 9000 (web
+# UI and the Reolink Baichuan setup port), inbound on
 # wg2 with the transit tag; and the same flow outbound on the port (quick,
 # carrying the tag). The camera host is one address 10.40.0.2-254, never a
 # /32 host alias of the port (those belong to the aux forward). No other source, port,
@@ -524,9 +525,9 @@ function cam(r, port,  f, c) {
  }
  if (r ~ /^pass in log quick on [a-z]+[0-9]+ inet proto udp from 10[.]40[.]0[.][0-9]+ to 10[.]40[.]0[.]1 port = 123 keep state [(]if-bound[)]$/) {
   split(r, f, " "); if (f[6] != port) return 0; c = f[11]
- } else if (r ~ /^pass out log quick on [a-z]+[0-9]+ inet proto tcp from 10[.]99[.]0[.][24] to 10[.]40[.]0[.][0-9]+ port = 443 flags S[/]SA keep state [(]if-bound[)] tagged gonf_transit$/) {
+ } else if (r ~ /^pass out log quick on [a-z]+[0-9]+ inet proto tcp from 10[.]99[.]0[.][24] to 10[.]40[.]0[.][0-9]+ port = (80|443|9000) flags S[/]SA keep state [(]if-bound[)] tagged gonf_transit$/) {
   split(r, f, " "); if (f[6] != port) return 0; c = f[13]
- } else if (r ~ /^pass in log on wg2 inet proto tcp from 10[.]99[.]0[.][24] to 10[.]40[.]0[.][0-9]+ port = 443 flags S[/]SA keep state [(]if-bound[)] tag gonf_transit$/) {
+ } else if (r ~ /^pass in log on wg2 inet proto tcp from 10[.]99[.]0[.][24] to 10[.]40[.]0[.][0-9]+ port = (80|443|9000) flags S[/]SA keep state [(]if-bound[)] tag gonf_transit$/) {
   split(r, f, " "); c = f[12]
  } else return 0
  if (index(" " hosts " ", " " c " ")) return 0
@@ -562,7 +563,7 @@ AUX_TEXT='^pass in log quick on [$]cam_if inet proto (tcp|udp) from 10[.]40[.]0[
 # camera.go), DHCP and NTP with the router and the laptops' web UI.
 # validate_camera exempts only this text from its $cam_if checks; cam()
 # checks the expansion.
-CAM_TEXT='^pass (in log quick on [$]cam_if inet proto udp from any port 68 to [{] 255[.]255[.]255[.]255, 10[.]40[.]0[.]1 [}] port 67|out log quick on [$]cam_if inet proto udp from 10[.]40[.]0[.]1 port 67 to any port 68|in log quick on [$]cam_if inet proto udp from 10[.]40[.]0[.][0-9]+ to 10[.]40[.]0[.]1 port 123|out log quick on [$]cam_if inet proto tcp from [{] 10[.]99[.]0[.]2, 10[.]99[.]0[.]4 [}] to 10[.]40[.]0[.][0-9]+ port 443 tagged gonf_transit) keep state [(]if-bound[)]$'
+CAM_TEXT='^pass (in log quick on [$]cam_if inet proto udp from any port 68 to [{] 255[.]255[.]255[.]255, 10[.]40[.]0[.]1 [}] port 67|out log quick on [$]cam_if inet proto udp from 10[.]40[.]0[.]1 port 67 to any port 68|in log quick on [$]cam_if inet proto udp from 10[.]40[.]0[.][0-9]+ to 10[.]40[.]0[.]1 port 123|out log quick on [$]cam_if inet proto tcp from [{] 10[.]99[.]0[.]2, 10[.]99[.]0[.]4 [}] to 10[.]40[.]0[.][0-9]+ port [{] 80, 443, 9000 [}] tagged gonf_transit) keep state [(]if-bound[)]$'
 # Exit 1 when an expanded rule selected by the awk pattern $2 names the zone
 # and is neither the aux forward (aux) nor a reviewed camera permit (cam):
 # its addresses, a supernet or range overlapping 10.40.0.0/24 (10.0.0.0/8),
