@@ -1,0 +1,10 @@
+# Managed by gonf (motioneye_upload).
+[Unit]
+Description=Copy motionEye's new pictures to S3 every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target

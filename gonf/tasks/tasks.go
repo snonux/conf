@@ -132,7 +132,7 @@ func Register() {
 	AggregatePrefix("rocky_kernel_audit", "Install the Rocky Pi kernel CVE audit")
 	AggregatePrefix("pihole", "Install the Pi-hole Docker deployment on pi2/pi3")
 	AggregatePrefix("camera_incam0", "Keep the indoor camera incam0's own settings as declared (from earth/zen)")
-	AggregatePrefix("motioneye", "Install motionEye (Docker) and its picture pruner on pi2")
+	AggregatePrefix("motioneye", "Install motionEye (Docker), its picture pruner and its S3 uploader on pi2")
 	AggregatePrefix("rnodes")
 	AggregatePrefix("freebsd")
 	AggregatePrefix("garage", "Install all Garage configuration")

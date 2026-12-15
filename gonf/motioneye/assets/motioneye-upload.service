@@ -1,0 +1,12 @@
+# Managed by gonf (motioneye_upload).
+[Unit]
+Description=Copy motionEye's new pictures to S3 (org-buetow-motioneye)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/sysconfig/motioneye-upload
+ExecStart=/usr/local/sbin/motioneye-upload
+Nice=10
+IOSchedulingClass=idle

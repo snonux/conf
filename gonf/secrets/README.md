@@ -10,7 +10,7 @@ api.SetSecretProvider(secret.NewSnapshot(secret.NewFallback(vault, secret.FilePr
 `vault` is foostore (KeePass). References in its `foostore.Items` table come
 from the vault; everything else comes from files below this directory.
 
-| Logical path | Vault entry (Password field) | File fallback / legacy copy |
+| Logical path | Vault entry (Password field unless noted) | File fallback / legacy copy |
 |---|---|---|
 | `paths.GarageSecret("rpc_secret")` | `Infra/garage-rpc` | `gonf/secrets/garage/rpc_secret` |
 | `garage.MetricsTokenSecret()` (`garage/metrics_token`) | `Infra/garage-metrics` | none; enrolled out of Git on 2026-10-24 (cn3) |
@@ -26,6 +26,10 @@ from the vault; everything else comes from files below this directory.
 | `paths.FrontendSecret("etc/foostats/ip-hmac.key")` | `Infra/foostats-ip-hmac` | none; task an3 preparation, provision only during an approved rollout |
 | `paths.FrontendSecret("gogios/allowed-sources")` (`frontends.gogiosAllowedSourcesSecret`, read by `frontends_relayd`) | (none) | `gonf/secrets/frontends/gogios/allowed-sources`: the home's public egress addresses, one IPv4/IPv6 address or prefix per line, `#` comments (task or4). relayd passes the Gogios report names only from them. Required. When the home address changes, edit it and apply `frontends_relayd` |
 | `paths.FrontendSecret("etc/check_syncthing/api.key")` | `Infra/syncthing-api-key` | `gonf/secrets/frontends/etc/check_syncthing/api.key`, the `<apikey>` from Syncthing's `config.xml` (task 504); migrated to the vault the same day |
+| `paths.PiSecret("motioneye/{relay_secret,client_secret,admin.argon2,viewer.argon2}")` (`motioneye_compose`) | `Infra/motioneye-pi2-{relay-secret,client-secret,admin-argon2,viewer-argon2}` | none; values motionEye generated itself on pi2 (2026-12-15) |
+| `paths.PiSecret("motioneye/incam0.password")` (`motioneye_compose`), `paths.CameraSecret("incam0/motioneye")` (`camera_incam0_config`) | `Infra/incam0-motioneye` | none; the camera's guest user motioneye |
+| `paths.CameraSecret("incam0/admin")` (`camera_incam0_config`) | `Infra/incam0-admin` | none |
+| `paths.PiSecret("motioneye/s3.access_key_id")` and `paths.PiSecret("motioneye/s3.secret_access_key")` (`motioneye_upload`) | `Infra/motioneye-pi2-s3`, UserName and Password fields | none; `terraform output -raw access_key_id` / `secret_access_key` in `~/git/terraform/s3-org-buetow-motioneye` (IAM user org-buetow-motioneye-user: put/get/list, no delete) |
 
 A frontend added later has no vault row and reads the file. Migrating another
 secret is one more table row; recipes keep the same logical path.

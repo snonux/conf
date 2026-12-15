@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Managed by gonf (motioneye_upload). Copies motionEye's pictures from pi2's
+# SD card to the S3 bucket org-buetow-motioneye (terraform module
+# s3-org-buetow-motioneye), keeping the media layout (incam0/<day>/<time>.jpg).
+#
+# Copy only, never sync: nothing is deleted on either side. The bucket
+# expires objects after 30 days, and the IAM key in /etc/sysconfig/
+# motioneye-upload cannot delete or create buckets (hence no_check_bucket).
+#
+# --max-age keeps a picture from being uploaded again after S3 expired it:
+# motionEye keeps pictures up to 30 days locally, as long as the bucket does,
+# and without the bound a file the bucket already dropped would come back for
+# another month. A week still covers a long uplink outage.
+# --min-age skips a picture motion may still be writing.
+set -euo pipefail
+
+readonly MEDIA=/home/paul/motioneye/media
+readonly BUCKET=${MOTIONEYE_UPLOAD_BUCKET:-org-buetow-motioneye}
+readonly MAX_AGE=${MOTIONEYE_UPLOAD_MAX_AGE:-7d}
+# An on-the-fly rclone remote: no rclone.conf; env_auth reads
+# AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY from the service's
+# EnvironmentFile.
+readonly REMOTE=":s3,provider=AWS,env_auth=true,region=eu-central-1,no_check_bucket=true:$BUCKET"
+
+main() {
+    [[ -d $MEDIA ]] || exit 0
+    : "${AWS_ACCESS_KEY_ID:?not set, see /etc/sysconfig/motioneye-upload}"
+    : "${AWS_SECRET_ACCESS_KEY:?not set, see /etc/sysconfig/motioneye-upload}"
+    rclone copy "$MEDIA" "$REMOTE" \
+        --min-age 1m --max-age "$MAX_AGE" \
+        --fast-list --transfers 2 \
+        --stats-one-line --stats-log-level NOTICE --stats 0
+}
+
+main "$@"

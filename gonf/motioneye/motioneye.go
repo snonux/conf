@@ -3,8 +3,10 @@
 // event, served to the frontends' relayd over wg0 as eye.f3s.buetow.org.
 //
 // The camera records video to its own SD card; motionEye keeps only pictures,
-// and motioneye-prune bounds them on pi2's SD card. The router permits pi2 to
-// the camera's RTSP port (triggerfish.cameraRecorder), firewalld admits the
+// motioneye-prune bounds them on pi2's SD card and motioneye-upload copies
+// them off the Pi to the S3 bucket org-buetow-motioneye (terraform module
+// s3-org-buetow-motioneye), which expires them after 30 days. The router
+// permits pi2 to the camera's RTSP port (triggerfish.cameraRecorder), firewalld admits the
 // frontends to port 8765 on wg0 (rocky.Mesh.Zone).
 //
 // Register with OnCluster(cluster.NameRockyPis); every task narrows to pi2.
@@ -17,7 +19,7 @@ import (
 )
 
 // Deployment owns ~paul/motioneye on pi2: the compose file, motionEye's
-// configuration and the picture pruner.
+// configuration, the picture pruner and the picture uploader.
 type Deployment struct {
 	RequiresRoot
 }
@@ -26,6 +28,8 @@ const (
 	// host is the one Pi that runs motionEye (pi3 runs the canary).
 	host = "pi2"
 	dir  = "/home/paul/motioneye"
+	// uploadEnv holds the S3 key motioneye-upload.service reads.
+	uploadEnv = "/etc/sysconfig/motioneye-upload"
 )
 
 // configData fills motion.conf.tmpl and camera-1.conf.tmpl. Every value is a
@@ -34,6 +38,13 @@ const (
 // not rewrite them), and the password of the camera's guest user motioneye.
 type configData struct {
 	RelaySecret, ClientSecret, AdminHash, ViewerHash, CameraPassword string
+}
+
+// uploadData fills motioneye-upload.env.tmpl: the access key of the IAM user
+// org-buetow-motioneye-user, which may put and get objects in the bucket but
+// not delete them.
+type uploadData struct {
+	AccessKeyID, SecretAccessKey string
 }
 
 // secret reads one value from the vault (cmd/gonf maps pis/motioneye/*).
@@ -79,16 +90,43 @@ func (Deployment) WhenPrune() TaskOption { return WhenHostnameIn(host) }
 
 // Prune installs motioneye-prune and its timer, which delete the oldest pictures when the media directory or the SD card gets too full.
 func (Deployment) Prune() {
+	timedScript("motioneye-prune")
+}
+
+// WhenUpload narrows the task to pi2.
+func (Deployment) WhenUpload() TaskOption { return WhenHostnameIn(host) }
+
+// Upload installs motioneye-upload and its timer, which copy new pictures to the S3 bucket org-buetow-motioneye every 15 minutes.
+//
+// rclone comes from EPEL. The package and the key file are declared before
+// the timer: enabling it on a Pi up longer than OnBootSec starts the service
+// at once, and that run must find both. The key file needs no restart of
+// anything, each run reads it afresh; restorecon labels it like the units.
+func (Deployment) Upload() {
+	Packages("rclone")
+	env := InstallFile(uploadEnv, paths.GonfAsset("motioneye", "motioneye-upload.env.tmpl"), RootPrivate,
+		WithTemplateData(uploadData{
+			AccessKeyID:     secret("s3.access_key_id"),
+			SecretAccessKey: secret("s3.secret_access_key"),
+		}))
+	Sh("restorecon -F "+uploadEnv, OnChange(env))
+	timedScript("motioneye-upload")
+}
+
+// timedScript installs /usr/local/sbin/<name> with <name>.service and
+// <name>.timer from the motioneye assets and enables the timer. The script
+// is syntax-checked before it replaces the old one; restorecon gives the
+// files gonf wrote the SELinux labels systemd needs to read and run them.
+func timedScript(name string) {
+	sbin := "/usr/local/sbin/" + name
+	unit := "/etc/systemd/system/" + name
 	EnsureDir("/usr/local/sbin", RootOwned)
-	script := InstallFile("/usr/local/sbin/motioneye-prune", paths.GonfAsset("motioneye", "motioneye-prune"), RootExec,
+	script := InstallFile(sbin, paths.GonfAsset("motioneye", name), RootExec,
 		WithValidation("/usr/bin/bash", List("-n", CandidatePath)))
-	service := InstallFile("/etc/systemd/system/motioneye-prune.service",
-		paths.GonfAsset("motioneye", "motioneye-prune.service"), RootOwned)
-	timer := InstallFile("/etc/systemd/system/motioneye-prune.timer",
-		paths.GonfAsset("motioneye", "motioneye-prune.timer"), RootOwned)
-	Sh("restorecon -F /usr/local/sbin/motioneye-prune /etc/systemd/system/motioneye-prune.service /etc/systemd/system/motioneye-prune.timer",
-		OnChange(script, service, timer))
+	service := InstallFile(unit+".service", paths.GonfAsset("motioneye", name+".service"), RootOwned)
+	timer := InstallFile(unit+".timer", paths.GonfAsset("motioneye", name+".timer"), RootOwned)
+	Sh("restorecon -F "+sbin+" "+unit+".service "+unit+".timer", OnChange(script, service, timer))
 	reload := Sh("systemctl daemon-reload", OnChange(service, timer))
-	Sh("systemctl enable --now motioneye-prune.timer",
-		Unless("systemctl", List("is-enabled", "--quiet", "motioneye-prune.timer")), DependsOn(reload))
+	Sh("systemctl enable --now "+name+".timer",
+		Unless("systemctl", List("is-enabled", "--quiet", name+".timer")), DependsOn(reload))
 }

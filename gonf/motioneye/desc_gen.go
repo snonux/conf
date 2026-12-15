@@ -9,3 +9,7 @@ func (Deployment) DescCompose() string {
 func (Deployment) DescPrune() string {
 	return "Installs motioneye-prune and its timer, which delete the oldest pictures when the media directory or the SD card gets too full"
 }
+
+func (Deployment) DescUpload() string {
+	return "Installs motioneye-upload and its timer, which copy new pictures to the S3 bucket org-buetow-motioneye every 15 minutes"
+}

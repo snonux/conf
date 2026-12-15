@@ -76,6 +76,10 @@ func setSecretProvider() error {
 		secret.Ref(paths.PiSecret("motioneye/admin.argon2")):    foostore.Field("Infra/motioneye-pi2-admin-argon2", "Password"),
 		secret.Ref(paths.PiSecret("motioneye/viewer.argon2")):   foostore.Field("Infra/motioneye-pi2-viewer-argon2", "Password"),
 		secret.Ref(paths.PiSecret("motioneye/incam0.password")): foostore.Field("Infra/incam0-motioneye", "Password"),
+		// The S3 key motioneye_upload copies pictures with: terraform output
+		// access_key_id / secret_access_key of s3-org-buetow-motioneye.
+		secret.Ref(paths.PiSecret("motioneye/s3.access_key_id")):     foostore.Field("Infra/motioneye-pi2-s3", "UserName"),
+		secret.Ref(paths.PiSecret("motioneye/s3.secret_access_key")): foostore.Field("Infra/motioneye-pi2-s3", "Password"),
 		// The indoor camera's own logins (gonf camera, camera_incam0_config).
 		secret.Ref(paths.CameraSecret("incam0/admin")):     foostore.Field("Infra/incam0-admin", "Password"),
 		secret.Ref(paths.CameraSecret("incam0/motioneye")): foostore.Field("Infra/incam0-motioneye", "Password"),
