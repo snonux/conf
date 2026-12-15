@@ -429,6 +429,7 @@ func gogiosChecks(server Server) map[string]gogiosCheck {
 	addShurikenChecks(checks)
 	addSyncthingChecks(checks)
 	addStatusFileChecks(checks)
+	addMotionEyeChecks(checks)
 	return checks
 }
 

@@ -61,3 +61,19 @@ func wireGuardIPv4(name string) string {
 	}
 	panic(fmt.Sprintf("frontends: %s is not a WireGuard peer", name))
 }
+
+// addMotionEyeChecks checks motionEye on pi2 (gonf motioneye) directly over
+// wg0, port 8765, which firewalld on pi2 admits from the frontends only.
+// /version/ needs no login and lists motion's version, so the string proves
+// motionEye itself answered. pi2 stays up while f3s is taken down, so, like
+// the status-file checks, it is not muted by f3s_taken_down and does not
+// depend on the (muted) wg0 ping.
+func addMotionEyeChecks(checks map[string]gogiosCheck) {
+	checks["Check motionEye pi2.wg0.wan.buetow.org"] = gogiosCheck{
+		Plugin:        gogiosPluginDir + "/check_http",
+		Args:          List("-H", wireGuardIPv4("pi2"), "-p", "8765", "-u", "/version/", "-s", "motion_version", "-4"),
+		RandomSpread:  10,
+		Retries:       2,
+		RetryInterval: 10,
+	}
+}
