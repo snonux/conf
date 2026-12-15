@@ -60,3 +60,4 @@ jetkvm-f72978d7f87aa969.lan.buetow.org. 60 IN A 10.20.0.191
 jetkvm-f72978d7f87aa969.new.lan.buetow.org. 60 IN A 10.20.0.191
 jetkvm-cee6ab4df2f88754.lan.buetow.org. 60 IN A 10.20.0.198
 jetkvm-cee6ab4df2f88754.new.lan.buetow.org. 60 IN A 10.20.0.198
+indoorcam.lan.buetow.org. 60 IN A 10.40.0.15

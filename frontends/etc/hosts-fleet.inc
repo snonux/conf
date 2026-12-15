@@ -59,6 +59,7 @@ fd02:ca0b:f1cb:20::128 pi3.lan6 pi3.lan6.buetow.org
 10.20.0.191 jetkvm-f72978d7f87aa969.new.lan jetkvm-f72978d7f87aa969.new.lan.buetow.org
 10.20.0.198 jetkvm-cee6ab4df2f88754 jetkvm-cee6ab4df2f88754.lan jetkvm-cee6ab4df2f88754.lan.buetow.org
 10.20.0.198 jetkvm-cee6ab4df2f88754.new.lan jetkvm-cee6ab4df2f88754.new.lan.buetow.org
+10.40.0.15 indoorcam indoorcam.lan indoorcam.lan.buetow.org
 192.168.2.110 blowfish.wg0.wan.buetow.org blowfish.wg0
 192.168.2.111 fishfinger.wg0.wan.buetow.org fishfinger.wg0
 192.168.2.120 r0.wg0.wan.buetow.org r0.wg0
