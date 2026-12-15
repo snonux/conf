@@ -12,6 +12,10 @@
 # and without the bound a file the bucket already dropped would come back for
 # another month. A week still covers a long uplink outage.
 # --min-age skips a picture motion may still be writing.
+#
+# Logging: -v puts one "Copied (new)" line per picture in the journal, or
+# "There was nothing to transfer"; --stats 0 drops the byte counters.
+# --config "" keeps rclone from looking for an rclone.conf it does not need.
 set -euo pipefail
 
 readonly MEDIA=/home/paul/motioneye/media
@@ -26,10 +30,10 @@ main() {
     [[ -d $MEDIA ]] || exit 0
     : "${AWS_ACCESS_KEY_ID:?not set, see /etc/sysconfig/motioneye-upload}"
     : "${AWS_SECRET_ACCESS_KEY:?not set, see /etc/sysconfig/motioneye-upload}"
-    rclone copy "$MEDIA" "$REMOTE" \
+    rclone copy "$MEDIA" "$REMOTE" --config "" \
         --min-age 1m --max-age "$MAX_AGE" \
         --fast-list --transfers 2 \
-        --stats-one-line --stats-log-level NOTICE --stats 0
+        -v --stats 0
 }
 
 main "$@"
