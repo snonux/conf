@@ -1242,7 +1242,7 @@ and `lab-igc1` keep their bytes:
 
 - `dhcpd.conf` declares `10.40.0.0/24` with `option routers` and
   `option ntp-servers 10.40.0.1`, `deny unknown-clients` and no pool, plus
-  `host indoor-camera { hardware ethernet ec:71:db:37:aa:75; fixed-address 10.40.0.15; }`.
+  `host incam0 { hardware ethernet ec:71:db:37:aa:75; fixed-address 10.40.0.15; }`.
   `services.conf` binds dhcpd to `igc1 igc2 igc3`. Before igc3's /32 aux alias,
   igc3's first address is `10.40.0.1`, so dhcpd binds it.
 - `ntpd.conf` also listens on `10.40.0.1`.
@@ -1315,6 +1315,27 @@ to the previous render:
   camera; a manual `arp -n` then showed the entry. Confirmed 19:39:56Z.
   `reolink_aio` 0.21.16 over 9000 then enabled HTTPS and RTSP on the
   camera, and `https://10.40.0.15/` answers 200 from earth over wg2. The
-  camera is named `indoorcam` (etchosts).
+  camera is named `incam0` (etchosts; first `indoorcam`, renamed the
+  same day).
 
 Receipts: `~/.local/state/conf/indoorcam-20261215/`.
+
+### Recorder permit: pi2 reads RTSP (trial c)
+
+motionEye runs in Docker on pi2 (`10.20.0.127`, gonf `motioneye`) and
+reads the camera's RTSP sub-stream. `lab-final` adds, before the quick
+camera deny (`camera.go`: `cameraRecorder`):
+
+```
+pass out log quick on $cam_if inet proto tcp from 10.20.0.127 to 10.40.0.15 port 554 tagged gonf_transit keep state (if-bound)
+pass in log on $lab_if inet proto tcp from 10.20.0.127 to 10.40.0.15 port 554 tag gonf_transit keep state (if-bound)
+```
+
+The address is a literal, not the `<recorders>` table: the helper reads a
+mutable table as naming the whole zone. `cam()` admits these two expanded
+shapes for one lab host `.2`-`.254` and port 554 only (inbound on igc1 with
+the tag, outbound on the camera port carrying it); the text check admits
+the `$cam_if` line only with a single lab address. The fixture refuses the
+whole lab, another port, an untagged permit, the router `.1` as source and
+the whole camera zone as destination. The DHCP host declaration was
+renamed `incam0` in the same trial.

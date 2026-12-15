@@ -55,6 +55,11 @@ func cameraZoneStage(name string) bool {
 const (
 	indoorCamera    = "10.40.0.15"
 	indoorCameraMAC = "ec:71:db:37:aa:75"
+	// cameraRecorder is pi2, whose motionEye container (gonf motioneye
+	// package, host network) reads the camera's RTSP sub-stream. It is a
+	// literal, not the <recorders> table: router-rollback treats a mutable
+	// table as naming the whole zone.
+	cameraRecorder = "10.20.0.127"
 )
 
 // indoorCameraRules are lab-final's only permits into the camera zone, the
@@ -71,9 +76,10 @@ const (
 // quick and comes before the zone's quick deny; the outbound web one also
 // needs the transit tag, which only the wg2 ingress permit below sets for
 // these sources (anti-spoofing admits 10.99.0.0/24 only on wg2). No
-// internet, DNS, NAT, RTSP or camera-initiated flow to any other host: the
-// recorder permit (TCP 554) waits for the recorder decision. ifBoundStates
-// appends (if-bound); do not write it here.
+// internet, DNS, NAT or camera-initiated flow to any other host. The
+// recorder pi2 (cameraRecorder) reads RTSP over TCP 554: inbound on the lab
+// port with the transit tag, outbound on the camera port carrying it.
+// ifBoundStates appends (if-bound); do not write it here.
 func indoorCameraRules() string {
 	return fmt.Sprintf(`# Indoor camera %[1]s (DHCP reservation): DHCP and NTP with the router,
 # its web UI from the wg2 laptops (earth, zen), logged; the quick rules
@@ -83,7 +89,10 @@ pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 
 pass in log quick on $cam_if inet proto udp from %[1]s to 10.40.0.1 port 123 keep state
 pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port { 80, 443, 9000 } tagged gonf_transit keep state
 pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to %[1]s port { 80, 443, 9000 } tag gonf_transit keep state
-`, indoorCamera)
+# The recorder (motionEye on pi2) reads the camera's RTSP stream over TCP.
+pass out log quick on $cam_if inet proto tcp from %[2]s to %[1]s port 554 tagged gonf_transit keep state
+pass in log on $lab_if inet proto tcp from %[2]s to %[1]s port 554 tag gonf_transit keep state
+`, indoorCamera, cameraRecorder)
 }
 
 // indoorCameraDHCP declares the camera zone for dhcpd on igc3 in lab-final:
@@ -98,7 +107,7 @@ subnet 10.40.0.0 netmask 255.255.255.0 {
  option ntp-servers 10.40.0.1;
  deny unknown-clients;
 }
-host indoor-camera { hardware ethernet %s; fixed-address %s; }
+host incam0 { hardware ethernet %s; fixed-address %s; }
 `, indoorCameraMAC, indoorCamera)
 }
 

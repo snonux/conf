@@ -172,8 +172,8 @@ Wiring: ISP CPE alone on igc0 (192.168.1.2/24 only, SLAAC for NAT66), lab
 switch on %s (10.20.0.1/24 and the lab ULA, local-only), Wi-Fi AP on %s
 (10.30.0.1/24, NAT66), cameras %s (default deny; dhcpd serves only the
 indoor camera's reservation %s there, which may use router NTP on
-10.40.0.1, where ntpd listens, and the wg2 laptops may reach its web UI on
-TCP 80 and 443 and its setup port 9000).
+10.40.0.1, where ntpd listens; the wg2 laptops may reach its web UI on
+TCP 80 and 443 and its setup port 9000, the recorder pi2 its RTSP on 554).
 Differences from lab-igc1: no 10.98.0.1 on igc1, no wg2 or igc1 permit and no
 anti-spoofing line for 10.98.0.0/24, a plain lab DHCP subnet (no recovery
 subnet, no shared-network), and a logged TCP/80 permit from the two reserved

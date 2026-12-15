@@ -1463,7 +1463,7 @@ cam_dhcp_in='pass in log quick on $cam_if inet proto udp from any port 68 to { 2
 cam_dhcp_out='pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 68 keep state (if-bound)'
 for rule in "$cam_dhcp_in" "$cam_dhcp_out"; do grep -qxF -- "$rule" "$fin/pf.conf"; done
 grep -qx 'dhcpd_interfaces=igc1 igc2 igc3' "$fin/services.conf"
-grep -qx 'host indoor-camera { hardware ethernet ec:71:db:37:aa:75; fixed-address 10.40.0.15; }' "$fin/dhcpd.conf"
+grep -qx 'host incam0 { hardware ethernet ec:71:db:37:aa:75; fixed-address 10.40.0.15; }' "$fin/dhcpd.conf"
 grep -qx ' deny unknown-clients;' "$fin/dhcpd.conf"
 if grep -q 'range 10[.]40[.]' "$fin/dhcpd.conf"; then exit 1; fi
 # shellcheck disable=SC2016
@@ -1471,7 +1471,11 @@ cam_ntp='pass in log quick on $cam_if inet proto udp from 10.40.0.15 to 10.40.0.
 # shellcheck disable=SC2016
 cam_web='pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tagged gonf_transit keep state (if-bound)'
 cam_wg2='pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tag gonf_transit keep state (if-bound)'
-for rule in "$cam_ntp" "$cam_web" "$cam_wg2"; do grep -qxF -- "$rule" "$fin/pf.conf"; done
+# shellcheck disable=SC2016
+cam_rec_out='pass out log quick on $cam_if inet proto tcp from 10.20.0.127 to 10.40.0.15 port 554 tagged gonf_transit keep state (if-bound)'
+# shellcheck disable=SC2016
+cam_rec_in='pass in log on $lab_if inet proto tcp from 10.20.0.127 to 10.40.0.15 port 554 tag gonf_transit keep state (if-bound)'
+for rule in "$cam_ntp" "$cam_web" "$cam_wg2" "$cam_rec_out" "$cam_rec_in"; do grep -qxF -- "$rule" "$fin/pf.conf"; done
 # Both $cam_if permits precede the zone's quick deny.
 # shellcheck disable=SC2016
 awk -v a="$cam_ntp" -v b="$cam_web" '$0 == a {x = NR} $0 == b {y = NR}
@@ -1487,7 +1491,8 @@ done
 # another router port or protocol, NTP without log or quick, NTP to a lab
 # host, a web permit on another port, untagged or from any source, the wg2
 # permit to the whole zone or from the phone, and the camera host on the
-# zone's gateway or broadcast address.
+# zone's gateway or broadcast address; the recorder permit from the whole
+# lab, on another port, untagged, from the router or to the whole zone.
 cam_refuses() {
  sed "$1" "$fin/pf.conf" > "$fin/pf.conf.next"; mv "$fin/pf.conf.next" "$fin/pf.conf"
  if cmp -s "$fin/pf.conf" "$fixture/final.saved/pf.conf"; then
@@ -1513,7 +1518,13 @@ for variant in 's@from 10.40.0.15 to 10.40.0.1 port 123@from 10.40.0.0/24 to 10.
  's@from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67@from any port 68 to any port 67@' \
  's@from 10.40.0.1 port 67 to any port 68@from 10.40.0.1 port 67 to any port 69@' \
  's@pass in log quick on [$]cam_if inet proto udp from any port 68@pass in log on $cam_if inet proto udp from any port 68@' \
- 's@from 10.40.0.1 port 67 to any port 68@from any port 67 to any port 68@'; do
+ 's@from 10.40.0.1 port 67 to any port 68@from any port 67 to any port 68@' \
+ 's@from 10.20.0.127 to 10.40.0.15 port 554 tagged@from 10.20.0.0/24 to 10.40.0.15 port 554 tagged@' \
+ 's@from 10.20.0.127 to 10.40.0.15 port 554 tag gonf_transit@from 10.20.0.0/24 to 10.40.0.15 port 554 tag gonf_transit@' \
+ 's@from 10.20.0.127 to 10.40.0.15 port 554 tagged@from 10.20.0.127 to 10.40.0.15 port 80 tagged@' \
+ 's@from 10.20.0.127 to 10.40.0.15 port 554 tagged gonf_transit keep state@from 10.20.0.127 to 10.40.0.15 port 554 keep state@' \
+ 's@from 10.20.0.127 to 10.40.0.15 port 554@from 10.20.0.1 to 10.40.0.15 port 554@g' \
+ 's@from 10.20.0.127 to 10.40.0.15 port 554 tag gonf_transit@from 10.20.0.127 to 10.40.0.0/24 port 554 tag gonf_transit@'; do
  cam_refuses "$variant"
 done
 # dhcpd serves the camera zone only by reservation: lab-final without igc3
