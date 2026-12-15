@@ -3,11 +3,11 @@
      zone "public" admits ssh, http, cockpit, DNS and 2222, and f3s_guard only
      filters eth0, so wg0 needs its own zone. DROP also drops ICMP, hence the
      two protocol entries. The rules admit the status file (port 8008) from
-     the frontends only. The zone alone does not stop traffic forwarded from
+     the frontends only, and on pi2 motionEye (port 8765), also from them. The zone alone does not stop traffic forwarded from
      wg0 to Docker: see the policy wgmesh-deny and wg0-firewall. -->
 <zone target="DROP">
   <short>wgmesh</short>
-  <description>WireGuard mesh: ICMP, and the status file for the frontends; everything else is dropped.</description>
+  <description>WireGuard mesh: ICMP, the status file and pi2 motionEye for the frontends; everything else is dropped.</description>
   <interface name="wg0"/>
   <protocol value="icmp"/>
   <protocol value="ipv6-icmp"/>
@@ -17,4 +17,9 @@
   <rule family="ipv4"><source address="192.168.2.111"/><port port="8008" protocol="tcp"/><accept/></rule>
   <rule family="ipv6"><source address="fd42:beef:cafe:2::110"/><port port="8008" protocol="tcp"/><accept/></rule>
   <rule family="ipv6"><source address="fd42:beef:cafe:2::111"/><port port="8008" protocol="tcp"/><accept/></rule>
+  <!-- motionEye on pi2 (gonf motioneye), behind the frontends' relayd as
+       eye.f3s.buetow.org: port 8765 from the frontends, only to pi2's own
+       wg0 address, so on pi3 these rules never match. -->
+  <rule family="ipv4"><source address="192.168.2.110"/><destination address="192.168.2.206"/><port port="8765" protocol="tcp"/><accept/></rule>
+  <rule family="ipv4"><source address="192.168.2.111"/><destination address="192.168.2.206"/><port port="8765" protocol="tcp"/><accept/></rule>
 </zone>

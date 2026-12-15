@@ -1,5 +1,10 @@
 # motionEye
 
+**Superseded 2026-12-15:** the public name `eye.f3s.buetow.org` now goes from
+the frontends' relayd to motionEye in Docker on pi2 (gonf `motioneye`, which
+watches the indoor camera incam0). This k3s deployment, which never had a
+camera, is reachable only on the LAN name below until it is retired.
+
 Camera UI: https://eye.f3s.buetow.org (LAN: https://eye.f3s.lan.buetow.org).
 Namespace `services`; ArgoCD application and deployment `motioneye`.
 

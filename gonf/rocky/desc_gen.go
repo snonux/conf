@@ -75,7 +75,7 @@ func (Mesh) DescService() string {
 }
 
 func (Mesh) DescZone() string {
-	return "Puts wg0 in a firewalld zone that drops everything except ICMP and the frontends' status reads, with a policy against forwarding"
+	return "Puts wg0 in a firewalld zone that drops everything except ICMP, the frontends' status reads and their motionEye requests to pi2, with a policy against forwarding"
 }
 
 func (PowerButton) DescUnit() string {

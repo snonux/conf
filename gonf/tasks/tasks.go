@@ -7,6 +7,7 @@ import (
 	"git.buetow.org/conf/gonf/freebsd"
 	"git.buetow.org/conf/gonf/frontends"
 	"git.buetow.org/conf/gonf/garage"
+	"git.buetow.org/conf/gonf/motioneye"
 	"git.buetow.org/conf/gonf/netbsd"
 	"git.buetow.org/conf/gonf/openbsd"
 	"git.buetow.org/conf/gonf/pihole"
@@ -78,6 +79,8 @@ func Register() {
 	RegisterOnCluster(cluster.NameRockyPis, rocky.Aux{})
 	RegisterMethods(pihole.Deployment{}, WithPrefix("pihole_"), OnCluster(cluster.NameRockyPis))
 	RegisterOnCluster(cluster.NameRockyPis, pihole.Firewall{})
+	// motionEye on pi2 only (its tasks narrow with WhenX companions).
+	RegisterMethods(motioneye.Deployment{}, WithPrefix("motioneye_"), OnCluster(cluster.NameRockyPis))
 
 	RegisterMethods(rnodes.Maintenance{}, WithPrefix("rnodes_"), OnCluster(cluster.NameRockyK3s))
 	RegisterOnCluster(cluster.NameRockyK3s, rnodes.Base{}, rnodes.K3s{}, rnodes.WireGuard{})
@@ -125,6 +128,7 @@ func Register() {
 	AggregatePrefix("rocky")
 	AggregatePrefix("rocky_kernel_audit", "Install the Rocky Pi kernel CVE audit")
 	AggregatePrefix("pihole", "Install the Pi-hole Docker deployment on pi2/pi3")
+	AggregatePrefix("motioneye", "Install motionEye (Docker) and its picture pruner on pi2")
 	AggregatePrefix("rnodes")
 	AggregatePrefix("freebsd")
 	AggregatePrefix("garage", "Install all Garage configuration")

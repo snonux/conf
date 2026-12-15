@@ -40,6 +40,11 @@ table <f3s_anki> {
   192.168.2.121
   192.168.2.122
 }
+# motionEye on pi2's wg0 address (gonf motioneye); firewalld on pi2 admits
+# only the frontends to its port 8765.
+table <f3s_eye> {
+  192.168.2.206
+}
 table <garage> {
   192.168.2.130
   192.168.2.131
@@ -124,6 +129,7 @@ relay "https4" {
     forward to <f3s_static_proxy> port 18080 check tcp
     forward to <f3s_registry> port 30001 check tcp
     forward to <f3s_anki> port 30800 check tcp
+    forward to <f3s_eye> port 8765 check tcp
     forward to <garage> port 3900 check tcp
 }
 
@@ -136,6 +142,7 @@ relay "https6" {
     forward to <f3s_static_proxy> port 18080 check tcp
     forward to <f3s_registry> port 30001 check tcp
     forward to <f3s_anki> port 30800 check tcp
+    forward to <f3s_eye> port 8765 check tcp
     forward to <garage> port 3900 check tcp
 }
 

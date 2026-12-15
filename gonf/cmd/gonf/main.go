@@ -69,6 +69,13 @@ func setSecretProvider() error {
 		secret.Ref(paths.FrontendSecret("etc/rsync/shuriken.password")): foostore.Field("Infra/rsync-shuriken", "Password"),
 		secret.Ref(paths.FrontendSecret("etc/foostats/ip-hmac.key")):    foostore.Field("Infra/foostats-ip-hmac", "Password"),
 		secret.Ref(paths.FrontendSecret("etc/check_syncthing/api.key")): foostore.Field("Infra/syncthing-api-key", "Password"),
+		// motionEye on pi2 (gonf motioneye): generated config values and the
+		// camera's guest-user password.
+		secret.Ref(paths.PiSecret("motioneye/relay_secret")):    foostore.Field("Infra/motioneye-pi2-relay-secret", "Password"),
+		secret.Ref(paths.PiSecret("motioneye/client_secret")):   foostore.Field("Infra/motioneye-pi2-client-secret", "Password"),
+		secret.Ref(paths.PiSecret("motioneye/admin.argon2")):    foostore.Field("Infra/motioneye-pi2-admin-argon2", "Password"),
+		secret.Ref(paths.PiSecret("motioneye/viewer.argon2")):   foostore.Field("Infra/motioneye-pi2-viewer-argon2", "Password"),
+		secret.Ref(paths.PiSecret("motioneye/incam0.password")): foostore.Field("Infra/incam0-motioneye", "Password"),
 	})
 	if err != nil {
 		return err

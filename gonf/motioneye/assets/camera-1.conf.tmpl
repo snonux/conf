@@ -1,0 +1,98 @@
+# Managed by gonf (motioneye_compose): incam0, the Reolink FE-P's RTSP
+# sub-stream (1024x1024). Motion detection keeps one picture per event
+# (picture_output best) and no movies; the camera records video to its
+# own SD card. motionEye deletes pictures after 30 days, motioneye-prune
+# earlier when the media directory or the SD card gets too full.
+# @enabled on
+# @id 1
+# @admin_only off
+# @storage_device custom-path
+# @network_server 
+# @network_share_name 
+# @network_smb_ver 1.0
+# @network_username 
+# @network_password 
+# @upload_enabled off
+# @upload_picture on
+# @upload_movie on
+# @upload_service ftp
+# @upload_server 
+# @upload_port 
+# @upload_method POST
+# @upload_location 
+# @upload_subfolders on
+# @upload_username 
+# @upload_password 
+# @upload_endpoint_url 
+# @upload_access_key 
+# @upload_secret_key 
+# @upload_bucket 
+# @upload_sse_c_key 
+# @clean_cloud_enabled off
+# @webcam_resolution 50
+# @webcam_server_resize off
+# @motion_detection on
+# @preserve_pictures 30
+# @manual_snapshots on
+# @preserve_movies 1
+# @manual_record off
+# @working_schedule 
+# @working_schedule_type outside
+# @lang en
+
+
+netcam_url rtsp://10.40.0.15:554/h264Preview_01_sub
+netcam_userpass motioneye:{{.CameraPassword}}
+width 1024
+height 1024
+camera_name incam0
+auto_brightness off
+framerate 5
+rotate 0
+mask_privacy 
+target_dir /var/lib/motioneye/incam0
+stream_localhost on
+stream_port 9081
+stream_maxrate 2
+stream_quality 75
+stream_motion off
+stream_auth_method 0
+text_left incam0
+text_right %Y-%m-%d\n%T
+text_scale 1
+text_changes off
+locate_motion_mode off
+locate_motion_style redbox
+threshold 20971
+threshold_maximum 0
+threshold_tune on
+noise_tune on
+noise_level 33
+lightswitch_percent 0
+despeckle_filter 
+minimum_motion_frames 3
+smart_mask_speed 0
+mask_file 
+movie_output_motion off
+picture_output_motion off
+pre_capture 1
+post_capture 1
+picture_output best
+picture_filename %Y-%m-%d/%H-%M-%S
+emulate_motion off
+event_gap 30
+snapshot_interval 0
+snapshot_filename %Y-%m-%d/%H-%M-%S
+picture_quality 80
+movie_filename %Y-%m-%d/%H-%M-%S
+movie_max_time 0
+movie_output off
+movie_passthrough off
+movie_codec mp4:h264_v4l2m2m
+movie_quality 75
+on_event_start /usr/local/lib/python3.13/dist-packages/motioneye/scripts/relayevent.sh "/etc/motioneye/motioneye.conf" start %t
+on_event_end /usr/local/lib/python3.13/dist-packages/motioneye/scripts/relayevent.sh "/etc/motioneye/motioneye.conf" stop %t
+on_movie_end /usr/local/lib/python3.13/dist-packages/motioneye/scripts/relayevent.sh "/etc/motioneye/motioneye.conf" movie_end %t %f
+on_picture_save /usr/local/lib/python3.13/dist-packages/motioneye/scripts/relayevent.sh "/etc/motioneye/motioneye.conf" picture_save %t %f
+stream_authentication 
+netcam_params keepalive = off,tolerant_check = on

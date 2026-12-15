@@ -142,6 +142,9 @@ var (
 		"f3s.buetow.org":          "f3s_static_proxy",
 		"registry.f3s.buetow.org": "f3s_registry",
 		"anki.f3s.buetow.org":     "f3s_anki",
+		// motionEye runs on pi2 (gonf motioneye), not in k3s, so eye
+		// goes straight to pi2's wg0 address and stays up while f3s is off.
+		"eye.f3s.buetow.org": "f3s_eye",
 	}
 )
 

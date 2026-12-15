@@ -1339,3 +1339,14 @@ the `$cam_if` line only with a single lab address. The fixture refuses the
 whole lab, another port, an untagged permit, the router `.1` as source and
 the whole camera zone as destination. The DHCP host declaration was
 renamed `incam0` in the same trial.
+
+Live 2026-12-15, `indoorcam-20261215-c` (conf 3bc7ad0, window 900 s): the
+fixture suite green on the router, read-only pre-checks PASS, candidate vs
+live only `dhcpd.conf` and `pf.conf`. Before it pi2's connect to the camera
+on 554 got the router's RST. Gate PASS. The step checks passed for every
+point of the change: pi2 opened TCP 554 on `10.40.0.15`, both recorder rules
+loaded, `host incam0` live, earth's 9000 connect, the camera's ARP entry,
+dhcpd and ntpd, every host's fresh SSH. Only r2's routed ping failed; its SSH
+banner answered, pi3 on the lab pings r2, and r2 failed the same ping in
+trial b, so r2's own firewall drops ICMP from wg2. Confirmed by hand at
+20:05:10Z.

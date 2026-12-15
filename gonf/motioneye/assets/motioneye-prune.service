@@ -1,0 +1,9 @@
+# Managed by gonf (motioneye_prune).
+[Unit]
+Description=Bound motionEye's pictures on the SD card (oldest first)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/motioneye-prune
+Nice=10
+IOSchedulingClass=idle

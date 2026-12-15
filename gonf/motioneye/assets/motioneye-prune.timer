@@ -1,0 +1,10 @@
+# Managed by gonf (motioneye_prune).
+[Unit]
+Description=Bound motionEye's pictures on the SD card every 15 minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+
+[Install]
+WantedBy=timers.target
