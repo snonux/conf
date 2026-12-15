@@ -1253,9 +1253,14 @@ and `lab-igc1` keep their bytes:
 pass in log quick on $cam_if inet proto udp from any port 68 to { 255.255.255.255, 10.40.0.1 } port 67 keep state (if-bound)
 pass out log quick on $cam_if inet proto udp from 10.40.0.1 port 67 to any port 68 keep state (if-bound)
 pass in log quick on $cam_if inet proto udp from 10.40.0.15 to 10.40.0.1 port 123 keep state (if-bound)
-pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tagged gonf_transit keep state (if-bound)
-pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port 443 tag gonf_transit keep state (if-bound)
+pass out log quick on $cam_if inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tagged gonf_transit keep state (if-bound)
+pass in log on wg2 inet proto tcp from { 10.99.0.2, 10.99.0.4 } to 10.40.0.15 port { 80, 443, 9000 } tag gonf_transit keep state (if-bound)
 ```
+
+Port 9000 is Reolink's own Baichuan protocol. Current Reolink firmware
+ships with HTTP, HTTPS, RTSP and ONVIF disabled; only 9000 answers. The
+first setup (enabling HTTPS and RTSP, the admin password) therefore goes
+over 9000, for example with `reolink_aio` from the laptop.
 
 The camera gets no internet, DNS, NAT or RTSP access. The only flows it can
 start are DHCP and NTP with the router. The recorder permit (TCP 554) waits
@@ -1288,4 +1293,28 @@ refuse a `lab-final` binding without igc3, a pool, a subnet without
 controls: the same permits for an outdoor address validate, and a web
 permit for earth alone refuses, because the reviewed text shape is the
 laptop pair. The j24 activation fixture expects
-`rcctl set dhcpd flags igc1 igc2 igc3`.
+`rcctl set dhcpd flags igc1 igc2 igc3`. `cam()` admits the web ports 80,
+443 and 9000, and nothing else.
+
+Live 2026-12-15, two guarded `lab-final` reapplies (window 900 s each).
+Each ran with the fixture suite green on the router, the helper equal to
+HEAD, every staged profile equal to the render, and the live files equal
+to the previous render:
+
+- `indoorcam-20261215-a` (conf 9b15799, port 443 only): candidate vs live
+  `dhcpd.conf`, `ntpd.conf`, `pf.conf`. Gate PASS, all hosts fresh SSH,
+  dhcpd on `igc1 igc2 igc3`, ntpd on `10.40.0.1.123`. dhcpd logged
+  `DHCPACK on 10.40.0.15 to ec:71:db:37:aa:75 via igc3`. The web check
+  failed: tcpdump on igc3 showed the SYN forwarded and a RST from the
+  camera's own MAC, so the camera had 443 closed. The router path was
+  proven, so the trial was confirmed by hand at 19:27:56Z.
+- `indoorcam-20261215-b` (conf e7a05ec, ports 80/443/9000): candidate vs
+  live only `pf.conf`. Gate PASS. Earth opened TCP 9000 on the camera,
+  which had re-leased `.15` after a power cycle (19:34:27Z). The script's
+  ARP check fired before any traffic had made the router resolve the
+  camera; a manual `arp -n` then showed the entry. Confirmed 19:39:56Z.
+  `reolink_aio` 0.21.16 over 9000 then enabled HTTPS and RTSP on the
+  camera, and `https://10.40.0.15/` answers 200 from earth over wg2. The
+  camera is named `indoorcam` (etchosts).
+
+Receipts: `~/.local/state/conf/indoorcam-20261215/`.
