@@ -30,17 +30,18 @@ const (
 // the service wildcard namespace. The OpenWrt AP's only management address
 // is 10.30.0.2 on the Wi-Fi segment since i74 (2026-11-13) removed
 // 192.168.1.101 from its br-lan, so its canonical name follows target and
-// openwrt.old is gone. indoorcam is the Reolink FE-P on the camera port,
-// with its DHCP reservation 10.40.0.15 on triggerfish (lab-final,
-// triggerfish.indoorCamera; 2026-12-15); it never had an old address, so it
-// is a noZone row. Only the wg2 laptops (and, later, the recorder) can reach it.
+// openwrt.old is gone. incam0 (indoor camera 0, first named indoorcam) is
+// the Reolink FE-P on the camera port, with its DHCP reservation 10.40.0.15
+// on triggerfish (lab-final, triggerfish.indoorCamera; 2026-12-15); it never
+// had an old address, so it is a noZone row. Only the wg2 laptops and the
+// recorder pi2 (triggerfish.cameraRecorder, RTSP) can reach it.
 var lanDevices = []lanHost{
 	{name: "openwrt", ip: "192.168.1.101", zone: wifiZone, target: "10.30.0.2", oldRetired: true},
 	{name: "jetkvm-46793b0d4c8d45d", ip: "192.168.1.248", zone: labZone, target: "10.20.0.151", oldRetired: true},
 	{name: "jetkvm-e10a0883debf7d4a", ip: "192.168.1.241", zone: labZone, target: "10.20.0.158", oldRetired: true},
 	{name: "jetkvm-f72978d7f87aa969", ip: "192.168.1.244", zone: labZone, target: "10.20.0.191", oldRetired: true},
 	{name: "jetkvm-cee6ab4df2f88754", ip: "192.168.1.245", zone: labZone, target: "10.20.0.198", oldRetired: true},
-	{name: "indoorcam", ip: "10.40.0.15", zone: noZone},
+	{name: "incam0", ip: "10.40.0.15", zone: noZone},
 }
 
 // nativeULA is the lab's native IPv6 prefix; every lan6 name must be in it.

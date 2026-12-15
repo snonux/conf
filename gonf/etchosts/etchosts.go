@@ -37,7 +37,7 @@ import "git.buetow.org/conf/gonf/frontends"
 type lanZone uint8
 
 const (
-	// noZone rows (indoorcam; formerly zen) keep ip as their only, canonical address.
+	// noZone rows (incam0; formerly zen) keep ip as their only, canonical address.
 	noZone lanZone = iota
 	// labZone endpoints moved to the same suffix in 10.20.0.0/24.
 	labZone
