@@ -1,0 +1,143 @@
+#!/usr/bin/python3 -I
+"""Managed by gonf (camera_incam0). Keeps the Reolink FE-P incam0's own
+settings in the state declared in /etc/incam0/desired.json, over the
+camera's HTTPS API (Reolink api.cgi). Credentials come from the root-only
+/etc/incam0/credentials.json; no password is ever printed.
+
+  incam0-config check   exit 0 if the camera matches, 1 if it drifted
+  incam0-config apply   change what drifted, then check again
+
+Only the declared keys are compared. Each item maps the camera's objects
+(Get's top-level keys, such as Ntp, or Time and Dst) to the wanted keys. A
+Set sends the current objects with the declared keys overlaid, so other
+settings stay as they are; a "partial" item sends only the declared keys
+(SetTime: the full Time object would also write back a stale clock).
+The admin password itself is not changed here: it is how the tool logs in.
+After a factory reset (empty password, HTTPS and RTSP off) the camera
+answers only on its Baichuan port 9000; set it up again with reolink_aio
+first (see conf gonf/camera).
+"""
+import json
+import ssl
+import sys
+import urllib.request
+
+CONF = '/etc/incam0'
+desired = json.load(open(f'{CONF}/desired.json'))
+creds = json.load(open(f'{CONF}/credentials.json'))
+BASE = f"https://{desired['address']}/api.cgi"
+# The camera's certificate is its own self-signed one; the path is the
+# isolated camera port of the router, reached over wg2.
+CTX = ssl._create_unverified_context()
+
+
+def call(cmd, param=None, token=None, action=0):
+    url = f'{BASE}?cmd={cmd}' + (f'&token={token}' if token else '')
+    body = json.dumps([{'cmd': cmd, 'action': action, 'param': param or {}}]).encode()
+    req = urllib.request.Request(url, data=body, headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req, timeout=20, context=CTX) as r:
+        out = json.loads(r.read())[0]
+    if out.get('code') != 0:
+        raise RuntimeError(f"{cmd}: {out.get('error', out)}")
+    return out.get('value', {})
+
+
+def login(user, password):
+    v = call('Login', {'User': {'Version': '0', 'userName': user, 'password': password}})
+    return v['Token']['name']
+
+
+def logout(token):
+    try:
+        call('Logout', token=token)
+    except Exception:  # noqa: BLE001 - best effort
+        pass
+
+
+def can_login(user, password):
+    try:
+        logout(login(user, password))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def overlay(current, want):
+    """current with want's keys set, recursively for nested objects."""
+    out = dict(current)
+    for k, v in want.items():
+        out[k] = overlay(current.get(k, {}), v) if isinstance(v, dict) else v
+    return out
+
+
+def differs(current, want, path=''):
+    """The dotted names of declared keys whose value differs."""
+    bad = []
+    for k, v in want.items():
+        if isinstance(v, dict):
+            bad += differs(current.get(k, {}), v, f'{path}{k}.')
+        elif current.get(k) != v:
+            bad.append(path + k)
+    return bad
+
+
+def settings_drift(token):
+    """[(item, current objects, drifted keys)] for every drifted item."""
+    out = []
+    for item in desired['settings']:
+        cur = call(item['get'], item.get('param', {}), token, action=1)
+        bad = differs(cur, item['value'])
+        if bad:
+            out.append((item, cur, bad))
+    return out
+
+
+def set_body(item, cur):
+    """The Set parameters: per declared object the current one with the
+    declared keys overlaid (only the declared keys if partial), plus the
+    item's param (the channel) inside each object."""
+    body = {}
+    for k, want in item['value'].items():
+        body[k] = dict(want) if item.get('partial') else overlay(cur.get(k, {}), want)
+        body[k].update(item.get('param', {}))
+    return body
+
+
+def users_drift(token):
+    """Declared extra users whose login fails or level differs."""
+    users = {u['userName']: u for u in call('GetUser', token=token)['User']}
+    out = []
+    for name, u in desired['users'].items():
+        have = users.get(name)
+        if not have or have['level'] != u['level'] or not can_login(name, creds['users'][name]):
+            out.append((name, u, have))
+    return out
+
+
+def run(mode):
+    token = login('admin', creds['admin'])
+    try:
+        drift = settings_drift(token)
+        udrift = users_drift(token)
+        for item, _, bad in drift:
+            print(f"drift {item['set']}: {', '.join(bad)}")
+        for name, _, have in udrift:
+            print(f"drift user {name}: {'missing' if not have else 'level or password'}")
+        if mode == 'check':
+            return 1 if drift or udrift else 0
+        for item, cur, _ in drift:
+            call(item['set'], set_body(item, cur), token)
+            print(f"{item['set']} done")
+        for name, u, have in udrift:
+            cmd = 'ModifyUser' if have else 'AddUser'
+            call(cmd, {'User': {'userName': name, 'password': creds['users'][name], 'level': u['level']}}, token)
+            print(f'{cmd} {name}')
+    finally:
+        logout(token)
+    return 0 if mode == 'check' else run('check')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 2 or sys.argv[1] not in ('check', 'apply'):
+        sys.exit(__doc__)
+    sys.exit(run(sys.argv[1]))

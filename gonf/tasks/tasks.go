@@ -2,6 +2,7 @@
 package tasks
 
 import (
+	"git.buetow.org/conf/gonf/camera"
 	"git.buetow.org/conf/gonf/cluster"
 	"git.buetow.org/conf/gonf/dtail"
 	"git.buetow.org/conf/gonf/freebsd"
@@ -79,6 +80,8 @@ func Register() {
 	RegisterOnCluster(cluster.NameRockyPis, rocky.Aux{})
 	RegisterMethods(pihole.Deployment{}, WithPrefix("pihole_"), OnCluster(cluster.NameRockyPis))
 	RegisterOnCluster(cluster.NameRockyPis, pihole.Firewall{})
+	// The indoor camera's own settings, applied from the wg2 laptops.
+	RegisterMethods(camera.Incam0{}, WithPrefix("camera_incam0_"))
 	// motionEye on pi2 only (its tasks narrow with WhenX companions).
 	RegisterMethods(motioneye.Deployment{}, WithPrefix("motioneye_"), OnCluster(cluster.NameRockyPis))
 
@@ -128,6 +131,7 @@ func Register() {
 	AggregatePrefix("rocky")
 	AggregatePrefix("rocky_kernel_audit", "Install the Rocky Pi kernel CVE audit")
 	AggregatePrefix("pihole", "Install the Pi-hole Docker deployment on pi2/pi3")
+	AggregatePrefix("camera_incam0", "Keep the indoor camera incam0's own settings as declared (from earth/zen)")
 	AggregatePrefix("motioneye", "Install motionEye (Docker) and its picture pruner on pi2")
 	AggregatePrefix("rnodes")
 	AggregatePrefix("freebsd")

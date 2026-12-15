@@ -76,6 +76,9 @@ func setSecretProvider() error {
 		secret.Ref(paths.PiSecret("motioneye/admin.argon2")):    foostore.Field("Infra/motioneye-pi2-admin-argon2", "Password"),
 		secret.Ref(paths.PiSecret("motioneye/viewer.argon2")):   foostore.Field("Infra/motioneye-pi2-viewer-argon2", "Password"),
 		secret.Ref(paths.PiSecret("motioneye/incam0.password")): foostore.Field("Infra/incam0-motioneye", "Password"),
+		// The indoor camera's own logins (gonf camera, camera_incam0_config).
+		secret.Ref(paths.CameraSecret("incam0/admin")):     foostore.Field("Infra/incam0-admin", "Password"),
+		secret.Ref(paths.CameraSecret("incam0/motioneye")): foostore.Field("Infra/incam0-motioneye", "Password"),
 	})
 	if err != nil {
 		return err

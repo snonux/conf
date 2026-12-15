@@ -1262,6 +1262,14 @@ ships with HTTP, HTTPS, RTSP and ONVIF disabled; only 9000 answers. The
 first setup (enabling HTTPS and RTSP, the admin password) therefore goes
 over 9000, for example with `reolink_aio` from the laptop.
 
+The camera's own settings are gonf too: `camera_incam0_config` (package
+`gonf/camera`, run on earth or zen) declares the ports (HTTPS and RTSP
+only), NTP `10.40.0.1`, Europe/Sofia with EU summer time, the name
+`incam0`, SD card recording on motion/person/vehicle events and the guest
+user `motioneye`. It compares over the HTTPS API and sets only what
+drifted. After a factory reset the camera needs the 9000 setup again first
+(admin password `Infra/incam0-admin`, HTTPS on), then this task.
+
 The camera gets no internet, DNS, NAT or RTSP access. The only flows it can
 start are DHCP and NTP with the router. The recorder permit (TCP 554) waits
 for the recorder decision (IQ `openbsdrouter-plan` DEPLOYMENT.md, l24). The

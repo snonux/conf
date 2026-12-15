@@ -116,6 +116,12 @@ func TriggerfishSecret(relativePath string) string {
 	return path.Join("triggerfish", relativePath)
 }
 
+// CameraSecret returns the logical path of an IP camera credential, such as
+// CameraSecret("incam0/admin") -> cameras/incam0/admin (gonf camera).
+func CameraSecret(relativePath string) string {
+	return path.Join("cameras", relativePath)
+}
+
 // GarageSecret returns the logical path passed to api.MustSecret or
 // api.OptionalSecret for Garage controller secrets.
 func GarageSecret(relativePath string) string {
