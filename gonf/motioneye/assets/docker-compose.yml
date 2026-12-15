@@ -1,8 +1,9 @@
 # motionEye on pi2 (~paul/motioneye/docker-compose.yml), deployed by gonf
 # (motioneye_compose). Host network: motionEye's UI on 8765 is reached by the
 # frontends' relayd over wg0 (eye.f3s.buetow.org); motion's control and
-# stream ports stay on localhost. The image is the release pinned by digest,
-# the same one f3s/motioneye used; its index carries the arm64 build.
+# stream ports stay on localhost. The image is the release pinned by digest
+# (the one the deleted k3s deployment f3s/motioneye ran); its index carries
+# the arm64 build.
 # Limits keep Pi-hole, the LAN's resolver on this Pi, responsive.
 services:
   motioneye:

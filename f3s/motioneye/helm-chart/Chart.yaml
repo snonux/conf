@@ -1,5 +1,0 @@
-apiVersion: v2
-name: motioneye
-description: motionEye network camera management
-version: 0.2.0
-appVersion: "0.44.0"
