@@ -52,14 +52,19 @@ pass in on vio0 proto udp to (vio0) port 56709 label "svc_wireguard"
 # label that hop too: destination address and port together identify the
 # service unambiguously.
 #
-# Note both address and port are needed. Traefik on the r-nodes and
-# bozohttpd on the Pis both listen on :80, so port alone cannot tell the
-# k3s cluster apart from the Raspberry Pi static sites.
+# Match each rule on the address AND the port relayd forwards to
+# (relayd.conf.tmpl). Several services share the r-nodes, so the address
+# alone cannot tell them apart. relayd reaches Traefik through its NodePort
+# 31637, not :80: a dst_traefik rule on :80 matched nothing and counted 0
+# (task j35). When a relayd forward port changes, change its rule here too,
+# or the unlabelled `pass out` above takes the traffic and no error shows.
+# The states include relayd's own `check tcp` probes, so a dst_* label counts
+# a few packets even while its backend is down.
 #
 # Counters here are per state and cover both directions, so bytes_out is
 # what the backend sent back, i.e. what was ultimately served to the client.
 pass out on wg0 proto tcp to { 192.168.2.203 192.168.2.204 } port 80    label "dst_pi_static"
-pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 80    label "dst_traefik"
+pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 31637 label "dst_traefik"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30800 label "dst_anki"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30001 label "dst_registry"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30222 label "dst_forgejo_ssh"

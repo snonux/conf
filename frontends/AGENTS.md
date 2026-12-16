@@ -8,7 +8,7 @@ renderers keep the same rules.
 ## Request flow
 
 ```
-Internet -> relayd :443 -> routing decision -> httpd :8080 (<localhost>) or f3s k3s :80 (<f3s>, 192.168.2.120-122)
+Internet -> relayd :443 -> routing decision -> httpd :8080 (<localhost>) or f3s k3s Traefik NodePort :31637 (<f3s>, 192.168.2.120-122)
 ```
 
 - relayd terminates TLS on 443 (IPv4 and IPv6) and routes on the Host header.
