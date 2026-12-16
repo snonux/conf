@@ -112,6 +112,19 @@ new findings logged as warnings against a baseline) / UNKNOWN (coverage
 broken, exit 3). Lines go to the shared log (tag `vuln-audit:`) and syslog.
 Re-baseline: delete `findings` in the state dir.
 
+## Temporary HomelabFS hold (since 2026-12-16)
+
+Until the HomelabFS project is done, because its lab runs pin these files:
+
+- standalone rocky: `kernel*`, `podman*` and `crun*` are not updated; every
+  other package is.
+- f3: no package updates at all, and no service restarts after them.
+
+Both scripts log one `HomelabFS hold` line a day. The held packages get no
+security fixes meanwhile. To end it, remove the marked blocks (and the test's
+hold lines), deploy, and delete this section. The reminder is in the homelabfs
+`ask` project, tag `updatehold`.
+
 ## Rocky pi2/pi3, r0/r1/r2 and standalone rocky
 
 systemd `unattended-upgrade-rocky.timer`: `OnBootSec=10min`, hourly

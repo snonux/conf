@@ -465,11 +465,24 @@ else
 	disable_dtail=1
 fi
 
+# TEMPORARY (2026-12-16) until the HomelabFS project is done: its zq3 lab
+# runs on standalone rocky pin the stock kernel, podman and crun, so a
+# nightly update of one of them invalidates a prepared run (a kernel also
+# needs an extra reboot). Every other package keeps updating. The held
+# packages get no security fixes meanwhile, hence the daily log line.
+# Remove this block and $hold when the project ends.
+hold=""
+if [ "$(hostname -s)" = rocky ]; then
+	hold="--exclude=kernel*,podman*,crun*"
+	log "HomelabFS hold: not updating kernel*, podman*, crun* (temporary)"
+fi
+
+# ${hold:+"$hold"}: no argument at all on the other hosts, and no globbing.
 if [ -n "$disable_dtail" ]; then
-	out=$(dnf -y upgrade --disablerepo=f3s-dtail 2>&1)
+	out=$(dnf -y upgrade ${hold:+"$hold"} --disablerepo=f3s-dtail 2>&1)
 	rc=$?
 else
-	out=$(dnf -y upgrade 2>&1)
+	out=$(dnf -y upgrade ${hold:+"$hold"} 2>&1)
 	rc=$?
 fi
 if [ "$rc" -ne 0 ]; then

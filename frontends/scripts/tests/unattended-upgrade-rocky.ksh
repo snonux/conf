@@ -478,6 +478,7 @@ reset_case fresh-day
 run_script || fail "daily path: script failed"
 expect_no_reboot "daily path"
 grep -q '^-y upgrade' "$work/dnf.log" || fail "daily path: dnf did not run"
+grep -q -e '--exclude' "$work/dnf.log" && fail "daily path: hold applied off rocky"
 [ "$(cat "$state/last-daily")" = "$(date +%F)" ] \
 	|| fail "daily path: daily stamp missing"
 
@@ -489,6 +490,9 @@ sed -i "s/^glibc $BEFORE/glibc $AFTER/" "$work/rpmdb"
 run_script || fail "standalone rocky: script failed"
 expect_no_reboot "standalone rocky"
 grep -q '^-y upgrade' "$work/dnf.log" || fail "standalone rocky: packages skipped"
+# Temporary HomelabFS hold (2026-12-16); remove with the script's block.
+grep -qxF -e '-y upgrade --exclude=kernel*,podman*,crun*' "$work/dnf.log" \
+	|| fail "standalone rocky: HomelabFS package hold missing"
 grep -q 'standalone rocky requires explicit maintenance approval' "$state/log" \
 	|| fail "standalone rocky: manual policy not logged"
 

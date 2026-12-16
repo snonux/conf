@@ -203,6 +203,19 @@ fi
 
 mkdir -p "$STAMP_DIR"
 
+# TEMPORARY (2026-12-16) until the HomelabFS project is done: its zq3 lab
+# runs on f3 pin system and package files (a python312/gettext update
+# stopped run r29 on 2026-12-06), so f3 gets no package updates and no
+# service restarts for now. The day is stamped, so this logs once a day and
+# the reboot-pending notice still runs. f0-f2 are unaffected.
+# Remove this block when the project ends.
+if [ "$host" = f3 ]; then
+	log "HomelabFS hold: package updates paused on f3 (temporary)"
+	write_stamp
+	maybe_reboot
+	exit 0
+fi
+
 disable_custom=""
 if pkgrepo_up; then
 	:
