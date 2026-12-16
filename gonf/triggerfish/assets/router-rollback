@@ -15,6 +15,8 @@ FILES='/etc/hostname.igc0 /etc/hostname.igc1 /etc/hostname.igc2 /etc/hostname.ig
 SERVICES='dhcpd unbound ntpd rad resolvd'
 # o34 NAT66 runtime dependency (triggerfish.NAT66.Egress), checked before arming.
 NAT66_EGRESS=$BASE/nat66-egress
+# b35: seconds confirm samples the Wi-Fi and camera zone counters (zones_live).
+ZONE_WINDOW=5
 
 fail() { print -u2 -- "router-rollback: $*"; exit 1; }
 atomic() { print -r -- "$2" > "$1.next"; mv -f "$1.next" "$1"; }
@@ -1340,6 +1342,59 @@ END
  atomic "$STATE/proof.$role" "$connection"
  print -- "$role connection recorded; service acceptance still required"
 }
+# b35 client-zone liveness. On 2026-12-15 a lab-final reapply was confirmed
+# while igc2 had stopped passing frames: the port said "status: active", but
+# Ipkts/Opkts were frozen, tcpdump was silent and no client resolved. The SSH
+# receipts and controller checks never cross the Wi-Fi or camera zone, so
+# confirm samples them itself. A refusal leaves the trial active-unconfirmed
+# and the deadline tick restores it. ZONE_WINDOW (top) is the sample window.
+# Received frames (Ipkts) of a port's <Link> row; empty when unreadable, so
+# callers fail closed. No early awk exit: netstat must not hit a closed pipe.
+ipkts() {
+ netstat -n -I "$1" | awk -v i="$1" '$1 == i && $3 == "<Link>" && n == "" {n = $5} END {print n}'
+}
+# The reserved host of the candidate's camera zone (lab-final's incam0,
+# 10.40.0.15), empty when the zone has no reservation and so no client the
+# router can expect (camera-igc3 and lab-igc1 render an empty zone).
+camera_host() {
+ awk '{
+   line = $0; sub(/#.*/, "", line)
+   n = split(line, w, /[ \t{};,]+/)
+   for (k = 1; k < n; k++) if (w[k] == "fixed-address" && w[k + 1] ~ /^10[.]40[.]0[.]/ && h == "") h = w[k + 1]
+  } END {print h}' "$STATE/candidate/dhcpd.conf"
+}
+# A resolved, unexpired ARP entry for host $1 on port $2. Activation flushes
+# the port's routes and deletes its addresses, which drops the old entries,
+# so a live one was resolved after activation.
+arp_live() {
+ arp -an | awk -v a="$1" -v i="$2" '$1 == a && $2 ~ /^[0-9a-f:]+$/ && $3 == i && $4 != "expired" {ok = 1} END {exit !ok}'
+}
+# Both counters are sampled across one window. Wi-Fi (igc2) has an AP and
+# many chatty clients, so it must receive frames; ARP alone is no evidence
+# there (the router rarely talks to the AP at 10.30.0.2 itself, and an entry
+# outlives a dead link by up to 20 minutes). The camera zone is checked only
+# on a dedicated port with a reserved host; an idle camera may be quiet for
+# a window, so a live ARP entry for the reservation also passes.
+zones_live() {
+ typeset w wifi camera host wb wa cb= ca=
+ w=$(wiring "$(cat "$STATE/profile")") || fail 'profile has no reviewed wiring'
+ wifi=$(print -- "$w" | awk '{print $2}')
+ camera=${w##* }
+ host=
+ [[ $camera == igc0 ]] || host=$(camera_host)
+ wb=$(ipkts "$wifi")
+ [[ -z $host ]] || cb=$(ipkts "$camera")
+ sleep "$ZONE_WINDOW"
+ wa=$(ipkts "$wifi")
+ [[ -z $host ]] || ca=$(ipkts "$camera")
+ if [[ $wb != +([0-9]) || $wa != +([0-9]) ]] || (( wa <= wb )); then
+  fail "Wi-Fi zone $wifi received no frames in ${ZONE_WINDOW}s; not confirming"
+ fi
+ [[ -n $host ]] || return 0
+ [[ $cb == +([0-9]) && $ca == +([0-9]) ]] && (( ca > cb )) && return 0
+ arp_live "$host" "$camera" ||
+  fail "camera zone $camera received no frames in ${ZONE_WINDOW}s and $host has no live ARP entry; not confirming"
+}
 confirm() {
  need_token "$1"
  pending && [[ $(cat "$STATE/status") == active-unconfirmed ]] || fail 'trial is not active'
@@ -1355,6 +1410,8 @@ confirm() {
  done
  [[ ${2:-} == services-checked ]] || fail 'controller service checks must pass before confirmation'
  dhcpd_listening || fail 'dhcpd does not listen on every DHCP port of the candidate'
+ # Last, after every cheap check: it waits ZONE_WINDOW seconds under the lock.
+ zones_live
  atomic "$STATE/status" confirmed
  rm -f "$STATE/pending"
  sync

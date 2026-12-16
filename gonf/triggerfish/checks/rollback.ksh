@@ -168,7 +168,28 @@ shutdown() {
  [[ $* == '-r now' ]] || return 1
  print 'shutdown requested' > "$BASE/reboot-requested"
 }
-netstat() { cat "$BASE/sockets"; }
+# b35: "netstat -n -I PORT" prints a link row whose Ipkts grow by 7 on each
+# read unless $BASE/frozen.PORT exists (the 2026-12-15 igc2 freeze);
+# $BASE/no-counter.PORT prints the header only. Every other call lists the
+# fixture's sockets.
+netstat() {
+ if [[ $1 == -n && ${2:-} == -I ]]; then
+  typeset n=171929624 f=$BASE/ipkts.$3
+  [[ ! -f $f ]] || n=$(cat "$f")
+  [[ -f $BASE/frozen.$3 ]] || n=$((n + 7))
+  print -- "$n" > "$f"
+  print 'Name    Mtu   Network     Address              Ipkts Ifail    Opkts Ofail Colls'
+  [[ ! -f $BASE/no-counter.$3 ]] || return 0
+  print -- "$3    1500  <Link>      64:62:66:25:ce:db $n     0 366734652     8     0"
+  print -- "$3    1500  10.30.0/24  10.30.0.1         $n     0 366734652     8     0"
+  return 0
+ fi
+ cat "$BASE/sockets"
+}
+# The ARP table is $BASE/arp, empty unless a case writes it.
+arp() { [[ $* == -an ]] || return 1; [[ ! -f $BASE/arp ]] || cat "$BASE/arp"; }
+# No real wait between the two counter samples.
+ZONE_WINDOW=0
 sh() {
  [[ $1 == "${BASE%/gonf}/netstart" && $2 == wg2 ]] || return 1
  print ' inet 10.99.0.1 netmask 0xffffff00' >> "$BASE/interfaces/wg2"
@@ -409,7 +430,21 @@ print 'tcp 0 0 192.168.1.2.22 192.168.1.236.34567 ESTABLISHED' > "$base/sockets"
 print 'tcp 0 0 10.20.0.1.22 10.20.0.250.34568 ESTABLISHED' > "$base/sockets"
 "$fixture/run" proof new trial0002 '10.20.0.250 34568 10.20.0.1 22'
 expect_fail confirm trial0002
+# b35: receipts and service checks never cross the Wi-Fi zone, so a frozen
+# igc2 (2026-12-15) or an unreadable counter refuses. The camera zone shares
+# igc0 in wifi-ipv6-nat66 and is not sampled: frozen igc0/igc3 still confirm.
+touch "$base/frozen.igc2"
+expect_fail confirm trial0002 services-checked
+grep -q 'Wi-Fi zone igc2 received no frames in 0s; not confirming' "$fixture/failure.log"
+rm "$base/frozen.igc2"
+touch "$base/no-counter.igc2"
+expect_fail confirm trial0002 services-checked
+grep -q 'Wi-Fi zone igc2 received no frames' "$fixture/failure.log"
+rm "$base/no-counter.igc2"
+[[ $(cat "$base/router-state/status") == active-unconfirmed && -f $base/router-state/pending ]]
+touch "$base/frozen.igc0" "$base/frozen.igc3"
 "$fixture/run" confirm trial0002 services-checked
+rm "$base/frozen.igc0" "$base/frozen.igc3"
 expect_fail restore
 # A reboot while pending restores files BEFORE the native rc caller reparses
 # defaults. No rc.local/firsttime late-hook or previous-boot lock is sufficient.
@@ -1417,7 +1452,10 @@ touch "$base/dhcpd-down"
 expect_fail confirm c24lab03 services-checked
 rm "$base/dhcpd-down"
 [[ $(cat "$base/router-state/status") == active-unconfirmed && -f $base/router-state/pending ]]
+# b35: lab-igc1 reserves no camera host, so a quiet igc3 is not sampled.
+touch "$base/frozen.igc3"
 "$fixture/run" confirm c24lab03 services-checked
+rm "$base/frozen.igc3"
 [[ $(cat "$base/router-state/status") == confirmed && ! -f $base/router-state/pending ]]
 expect_fail restore
 # j24 lab-final: lab-igc1 without the igc1 recovery subnet. Any recovery
@@ -1743,6 +1781,25 @@ expect_fail proof recovery j24fin02 '10.98.0.125 47243 10.98.0.1 22'
 grep -q 'profile has no recovery address; no recovery receipt' "$fixture/failure.log"
 [[ ! -e $base/router-state/proof.recovery ]]
 "$fixture/run" proof new j24fin02 '10.20.0.125 47241 10.20.0.1 22'
+# b35: lab-final reserves incam0 (10.40.0.15) on igc3. A quiet igc3 refuses
+# unless the camera holds a resolved, unexpired ARP entry on igc3; Wi-Fi
+# must pass frames whatever the camera does.
+touch "$base/frozen.igc3"
+expect_fail confirm j24fin02 services-checked
+grep -q 'camera zone igc3 received no frames in 0s and 10.40.0.15 has no live ARP entry; not confirming' "$fixture/failure.log"
+for entry in '10.40.0.15 (incomplete) igc3 expired' '10.40.0.15 ec:71:db:37:aa:75 igc3 expired' \
+ '10.40.0.15 ec:71:db:37:aa:75 igc2 14m38s' '10.40.0.16 ec:71:db:37:aa:75 igc3 14m38s'; do
+ print -- "$entry" > "$base/arp"
+ expect_fail zones_live
+ grep -q 'camera zone igc3 received no frames' "$fixture/failure.log"
+done
+print '10.40.0.15 ec:71:db:37:aa:75 igc3 14m38s' > "$base/arp"
+"$fixture/run" zones_live
+touch "$base/frozen.igc2"
+expect_fail zones_live
+grep -q 'Wi-Fi zone igc2 received no frames' "$fixture/failure.log"
+rm "$base/arp" "$base/frozen.igc2" "$base/frozen.igc3"
+[[ $(cat "$base/router-state/status") == active-unconfirmed && -f $base/router-state/pending ]]
 "$fixture/run" confirm j24fin02 services-checked
 [[ $(cat "$base/router-state/status") == confirmed && ! -f $base/router-state/pending ]]
 if grep -q ' inet 10.98.0.1 ' "$base/interfaces/igc1"; then exit 1; fi

@@ -1362,3 +1362,59 @@ dhcpd and ntpd, every host's fresh SSH. Only r2's routed ping failed; its SSH
 banner answered, pi3 on the lab pings r2, and r2 failed the same ping in
 trial b, so r2's own firewall drops ICMP from wg2. Confirmed by hand at
 20:05:10Z.
+
+## b35: confirm refuses a client zone that passes no frames
+
+Incident 2026-12-15: a `lab-final` reapply (conf 3bc7ad0) was confirmed
+at 22:05 EET while igc2 had stopped passing frames. The port still said
+`status: active`, but Ipkts/Opkts were frozen, tcpdump on igc2 was silent
+and no Wi-Fi client resolved. Wi-Fi was down from about 22:04 to 22:39,
+when an AP reboot bounced the link (IQ
+`topics/infra/f3s/network/wifi-troubleshooting.md`, "Incident
+2026-12-15"). The SSH receipts and the controller's service checks never
+cross the Wi-Fi or camera zone, so nothing caught it.
+
+`confirm` now runs `zones_live` as its last check, after the receipts,
+`services-checked` and `dhcpd_listening`:
+
+- It reads Ipkts from the `<Link>` row of `netstat -n -I PORT` for the
+  Wi-Fi port (igc2 in every profile) and waits `ZONE_WINDOW` (5) seconds
+  under the journal lock. It then reads Ipkts again. The Wi-Fi zone must
+  have received frames. A frozen or unreadable counter refuses with
+  `Wi-Fi zone igc2 received no frames in 5s; not confirming`. ARP is no
+  evidence here: the router rarely talks to the AP (10.30.0.2) over IPv4,
+  so it is often missing from `arp -an` even while Wi-Fi works, and an
+  entry stays up to 20 minutes after the link dies. On 2026-12-16 igc2
+  received about 150 frames a second.
+- The camera zone is sampled in the same window, but only on a dedicated
+  camera port whose candidate `dhcpd.conf` reserves a camera host. Today
+  that is only `lab-final` (incam0, `10.40.0.15` on igc3).
+  `wifi-ipv6-nat66` keeps the zone on the shared igc0, and `camera-igc3`
+  and `lab-igc1` render it with no client, so the camera zone is skipped
+  for them. A camera can be idle for a window, so either rising Ipkts on
+  igc3 or a resolved, unexpired ARP entry for the reservation on igc3
+  passes. Activation flushes the port's routes and deletes its addresses,
+  which drops the old entries, so a live entry was resolved after
+  activation. Otherwise it refuses with `camera zone igc3 received no
+  frames in 5s and 10.40.0.15 has no live ARP entry; not confirming`.
+
+A refusal leaves the trial `active-unconfirmed`, and the deadline tick
+restores it. While confirm holds the lock, the NAT66 egress helper skips
+that minute, as it does for any other rollback operation.
+
+Fixtures (`checks/rollback.ksh`): the `netstat -n -I` mock adds 7 to a
+port's Ipkts on each read. `frozen.PORT` holds the count, `no-counter.PORT`
+drops the row, and `arp` lists `$BASE/arp`. With `ZONE_WINDOW=0` they check
+these cases:
+
+- `wifi-ipv6-nat66` refuses a frozen igc2 and an unreadable counter. It
+  still confirms with igc0 and igc3 frozen.
+- `lab-igc1` confirms with igc3 frozen.
+- `lab-final` refuses a frozen igc3 with no ARP entry, an incomplete or
+  expired entry, the camera's entry on the wrong port, and an entry for
+  another address. It accepts a frozen igc3 when `10.40.0.15` has a live
+  entry on igc3. A frozen igc2 still refuses then.
+
+The fixture went red first (`unexpected success: confirm trial0002
+services-checked`) and green with the check wired in. Not deployed yet.
+It goes live only through the guarded `RouterTrial` flow, with approval.
