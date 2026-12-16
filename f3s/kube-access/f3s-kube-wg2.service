@@ -10,8 +10,17 @@ Description=f3s Kubernetes API through SSH over wg2
 Environment=WG2_ADDR=10.99.0.2 KUBE_TUNNEL_KEY=%h/.ssh/id_rsa
 EnvironmentFile=-%h/.config/f3s-kube-wg2.env
 ExecStart=/usr/bin/ssh -N -T -b ${WG2_ADDR} -i ${KUBE_TUNNEL_KEY} -p 22 -o BatchMode=yes -o StrictHostKeyChecking=yes -o HostKeyAlias=r0 -o ControlMaster=no -o ControlPath=none -o ExitOnForwardFailure=yes -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -L 127.0.0.1:16443:127.0.0.1:6443 root@10.20.0.120
+# Retry forever, but back off: while the cluster is powered off r0 is
+# unreachable, and a flat 10s retry restarted the unit ~3900 times a day
+# (task l35). The delay grows from 10s to 5min over 5 automatic restarts.
+# systemd counts automatic restarts since the last manual start, so a
+# long-lived unit may sit at the 5min step: after the cluster returns or a
+# tunnel drops, it reconnects within 5min; `systemctl --user restart`
+# reconnects at once and resets the counter.
 Restart=always
 RestartSec=10
+RestartSteps=5
+RestartMaxDelaySec=300
 
 [Install]
 WantedBy=default.target
