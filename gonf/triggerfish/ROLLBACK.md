@@ -1385,7 +1385,8 @@ cross the Wi-Fi or camera zone, so nothing caught it.
   evidence here: the router rarely talks to the AP (10.30.0.2) over IPv4,
   so it is often missing from `arp -an` even while Wi-Fi works, and an
   entry stays up to 20 minutes after the link dies. On 2026-12-16 igc2
-  received about 150 frames a second.
+  received 60-150 frames a second (two daytime samples; AP and client
+  broadcast/multicast keep it above zero even when idle).
 - The camera zone is sampled in the same window, but only on a dedicated
   camera port whose candidate `dhcpd.conf` reserves a camera host. Today
   that is only `lab-final` (incam0, `10.40.0.15` on igc3).
