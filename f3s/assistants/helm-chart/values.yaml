@@ -3,8 +3,8 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261218-3"
-    digest: "sha256:13639d3d9220f38e553e644a5a4ee4305a531cb1be94ceef60ba2dbe9183ef86"
+    tag: "20261218-4"
+    digest: "sha256:669952f761988d4e0d48f70e357b8444aa1a223a18670fed3cf66d6c4deb56ae"
 
   # Secret assistants-secrets (keys token, ollama-api-key,
   # openrouter-api-key) is not in git. The token is foostore
