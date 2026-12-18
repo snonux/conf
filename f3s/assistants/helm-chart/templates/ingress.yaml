@@ -1,16 +1,6 @@
-# basicAuth users live in Secret assistants-basic-auth (key users), not
-# in git. Both routers use it. It is the first door; the application
-# asks for its own token behind it (clients send that as
-# X-Assistants-Token or a cookie, so the two do not collide).
-apiVersion: traefik.io/v1alpha1
-kind: Middleware
-metadata:
-  name: assistants-basic-auth
-  namespace: services
-spec:
-  basicAuth:
-    secret: assistants-basic-auth
----
+# There is no basicAuth in front: the application's own password is the
+# one login (wrong guesses are throttled per source, which the server
+# takes from Traefik's X-Forwarded-For).
 # The server sends its page, scripts and JSON uncompressed. The
 # websocket is not affected: Traefik does not compress an upgraded
 # connection.
@@ -31,7 +21,7 @@ metadata:
   namespace: services
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
-    traefik.ingress.kubernetes.io/router.middlewares: services-assistants-basic-auth@kubernetescrd,services-assistants-compress@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: services-assistants-compress@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -53,7 +43,7 @@ metadata:
   namespace: services
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.middlewares: services-assistants-basic-auth@kubernetescrd,services-assistants-compress@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: services-assistants-compress@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:

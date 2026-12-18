@@ -15,23 +15,22 @@ https://assistants.f3s.lan.buetow.org. Namespace `services`, Deployment
 
 - `helm-chart/`: the site chart. `charts/assistants` is the generic chart,
   vendored with `just vendor` (in `docker-image/`); `templates/` adds the
-  NFS volumes, the two routers and the basic auth; `values.yaml` pins the
+  NFS volumes, the two routers; `values.yaml` pins the
   image.
 - `docker-image/Justfile`: build from a tag of the checkout, push, vendor,
   e2e.
 - `../argocd-apps/services/assistants.yaml`: the Argo CD Application.
 
-## Two doors
+## Login
 
-1. Traefik basicAuth (Secret `assistants-basic-auth`, key `users`, user
-   `paul`): foostore `pass/assistants.f3s.buetow.org.txt`.
-2. The app token (Secret `assistants-secrets`, key `token`): foostore
-   `pass/assistants.f3s.buetow.org-token.txt`. The web UI asks for it
-   once; the Android app and the terminal client send it as
-   `X-Assistants-Token`.
+One password (Secret `assistants-secrets`, key `password`): foostore
+`pass/assistants.f3s.buetow.org.txt`. The web UI asks for it once; the
+Android app and the terminal client send it as `X-Assistants-Token`.
+There is no Traefik basicAuth in front; the server throttles wrong
+guesses.
 
 `assistants-secrets` also holds `ollama-api-key` and `openrouter-api-key`.
-Neither Secret is in git.
+The Secret is not in git.
 
 ## Storage
 
