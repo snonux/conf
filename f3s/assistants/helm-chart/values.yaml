@@ -1,0 +1,73 @@
+# Values of the vendored generic chart (charts/assistants). The release
+# is named "assistants", so are its Deployment and Service.
+assistants:
+  image:
+    repository: registry.lan.buetow.org:30001/assistants
+    tag: "20261218-2"
+    digest: "sha256:88b5ebcc01d32e0cc0c7f33acfff8224374ab3f26e0f00fdfe0be453a368055e"
+
+  # Secret assistants-secrets (keys token, ollama-api-key,
+  # openrouter-api-key) is not in git. The token is foostore
+  # pass/assistants.f3s.buetow.org-token.txt.
+  secret:
+    existingSecret: assistants-secrets
+
+  persistence:
+    enabled: true
+    # Static NFS volumes (templates/persistent-volume.yaml). Their
+    # directories were created on f0 with the owners the containers run
+    # as, so no root init container has to chown them.
+    chown: false
+    home:
+      existingClaim: assistants-home-pvc
+    config:
+      existingClaim: assistants-config-pvc
+
+  # A node that lost its NFS mount would give the pod the empty local
+  # directory underneath: the bots would wake up without memory and
+  # write new state into the wrong place (f3s/docs/nfs-sentinel-initcontainer.md).
+  extraInitContainers:
+    - name: nfs-check-home
+      image: busybox:1.36.1
+      command: ["sh", "-c", "test -f /mnt/.nfs-sentinel || (echo 'ERROR: NFS sentinel missing at /mnt/.nfs-sentinel'; echo 'refusing to start; node likely has NFS unmounted'; exit 1)"]
+      volumeMounts:
+        - {name: home, mountPath: /mnt, readOnly: true}
+    - name: nfs-check-config
+      image: busybox:1.36.1
+      command: ["sh", "-c", "test -f /mnt/.nfs-sentinel || (echo 'ERROR: NFS sentinel missing at /mnt/.nfs-sentinel'; echo 'refusing to start; node likely has NFS unmounted'; exit 1)"]
+      volumeMounts:
+        - {name: config, mountPath: /mnt, readOnly: true}
+  # The same check while running: a stale NFS handle restarts the
+  # container, and the pod's next start runs the init checks again.
+  livenessProbe:
+    agent:
+      exec: {command: ["test", "-f", "/home/agent/.nfs-sentinel"]}
+      initialDelaySeconds: 30
+      periodSeconds: 30
+      failureThreshold: 3
+      timeoutSeconds: 5
+    server:
+      exec: {command: ["test", "-f", "/config/.nfs-sentinel"]}
+      initialDelaySeconds: 30
+      periodSeconds: 30
+      failureThreshold: 3
+      timeoutSeconds: 5
+
+  # The pod's own NetworkPolicy (egress to the internet and DNS only;
+  # the LAN, the pods and the API server are blocked). In: Traefik only,
+  # like the other web applications in services.
+  networkPolicy:
+    enabled: true
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+            app.kubernetes.io/instance: traefik-kube-system
+
+  # The two routers are in templates/ingress.yaml: one generic Ingress
+  # cannot be on two entrypoints.
+  ingress:
+    enabled: false

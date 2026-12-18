@@ -90,6 +90,7 @@ var f3sHosts = []string{
 	"radicale.f3s.buetow.org",
 	"syncthing.f3s.buetow.org",
 	"term.f3s.buetow.org",
+	"assistants.f3s.buetow.org",
 	"koreader.f3s.buetow.org",
 	"filebrowser.f3s.buetow.org",
 	"eye.f3s.buetow.org",
@@ -122,10 +123,12 @@ var (
 		"xplayer.f3s.buetow.org": "HTTP/1.1 401",
 		"webdav.f3s.buetow.org":  "HTTP/1.1 401",
 		// term's Traefik basicAuth rejects an anonymous request.
-		"term.f3s.buetow.org":     "HTTP/1.1 401",
-		"koreader.f3s.buetow.org": "HTTP/1.1 412",
-		"anki.f3s.buetow.org":     "HTTP/1.1 404",
-		"pkgrepo.f3s.buetow.org":  "HTTP/1.1 404",
+		"term.f3s.buetow.org": "HTTP/1.1 401",
+		// assistants: basicAuth first, the app's own token behind it.
+		"assistants.f3s.buetow.org": "HTTP/1.1 401",
+		"koreader.f3s.buetow.org":   "HTTP/1.1 412",
+		"anki.f3s.buetow.org":       "HTTP/1.1 404",
+		"pkgrepo.f3s.buetow.org":    "HTTP/1.1 404",
 		// bgtutor serves only /mcp (token required) and /healthz.
 		"bgtutor-mcp.f3s.buetow.org": "HTTP/1.1 404",
 		// relayd admits the Gogios report names only from the home egress

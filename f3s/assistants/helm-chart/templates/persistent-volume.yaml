@@ -1,0 +1,72 @@
+# Two static hostPath PVs on the NFS share (/data/nfs/k3svolumes,
+# mounted on r0-r2), like the other f3s charts. type Directory: the
+# directories and their .nfs-sentinel must exist on the NFS server (f0)
+# first; see ../README.md.
+#   home    the bots' directories (memory, chats, uploads). Owner 1000,
+#           mode 0750: written by the agent container, read by the
+#           server through group 1000.
+#   config  bot profiles, skills, prompts, usage count. Owner 1001:
+#           written by the server, read-only for the bots.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: assistants-home-pv
+spec:
+  capacity:
+    storage: 20Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: services
+    name: assistants-home-pvc
+  hostPath:
+    path: /data/nfs/k3svolumes/assistants/home
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: assistants-home-pvc
+  namespace: services
+spec:
+  storageClassName: ""
+  volumeName: assistants-home-pv
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+---
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: assistants-config-pv
+spec:
+  capacity:
+    storage: 1Gi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: services
+    name: assistants-config-pvc
+  hostPath:
+    path: /data/nfs/k3svolumes/assistants/config
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: assistants-config-pvc
+  namespace: services
+spec:
+  storageClassName: ""
+  volumeName: assistants-config-pv
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

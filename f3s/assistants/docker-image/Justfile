@@ -1,0 +1,57 @@
+# assistants image for f3s. There is no homelab layer: the image is the
+# public one (github.com/snonux/assistants, image/Dockerfile), built from
+# the pinned tag ASSISTANTS_REF of the local checkout ASSISTANTS_DIR with
+# git archive, so uncommitted edits never reach the cluster.
+#
+# Tag is the build date plus a revision. Bump REVISION for every rebuild
+# and never reuse a tag that has been pushed. DATE is a fixed string, not
+# today's date: set it by hand with REVISION.
+DATE := "20261218"
+REVISION := "2"
+TAG := DATE + "-" + REVISION
+# The registry NodePort refuses the laptop: push through a port-forward
+# (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
+# 35021 so it does not collide with term's 35011 and keybr's 35001.
+PORT := "35021"
+LOCAL := "localhost:" + PORT + "/assistants:" + TAG
+ASSISTANTS_DIR := env_var_or_default("ASSISTANTS_DIR", env_var("HOME") + "/git/assistants")
+ASSISTANTS_REF := "v0.1.1"
+
+# Build the image from ASSISTANTS_REF (a tag, not the worktree).
+build:
+    #!/bin/bash
+    set -euo pipefail
+    ctx=$(mktemp -d)
+    trap 'rm -rf "$ctx"' EXIT
+    git -C "{{ASSISTANTS_DIR}}" archive "{{ASSISTANTS_REF}}" | tar -C "$ctx" -xf -
+    podman build --format docker --platform linux/amd64 \
+        -f "$ctx/image/Dockerfile" -t "{{LOCAL}}" "$ctx"
+
+# Prints the digest to pin in ../helm-chart/values.yaml.
+push:
+    podman push --tls-verify=false --digestfile /dev/stdout {{LOCAL}}
+
+f3s: build push
+
+# Copy the generic Helm chart of ASSISTANTS_REF into the site chart.
+vendor:
+    #!/bin/bash
+    set -euo pipefail
+    dest="{{justfile_directory()}}/../helm-chart/charts/assistants"
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    git -C "{{ASSISTANTS_DIR}}" archive "{{ASSISTANTS_REF}}" deploy/helm/assistants \
+        | tar -C "$dest" --strip-components=3 -xf -
+
+# The generic e2e and security checks against the LAN name. Reads the
+# two passwords from foostore and does not print them. E2E_LAN_IP makes
+# the security test require that a bot cannot reach the LAN or the
+# Kubernetes API (the pod's NetworkPolicy).
+e2e:
+    #!/bin/bash
+    set -euo pipefail
+    rd() { foostore read --backend keepass --exact --raw --non-interactive --field Password -- "$1"; }
+    export ASSISTANTS_URL=https://assistants.f3s.lan.buetow.org ASSISTANTS_BASIC_USER=paul
+    export ASSISTANTS_BASIC_PASS="$(rd pass/assistants.f3s.buetow.org.txt)"
+    export ASSISTANTS_TOKEN="$(rd pass/assistants.f3s.buetow.org-token.txt)"
+    cd "{{ASSISTANTS_DIR}}" && E2E_LAN_IP=10.20.0.138 go test -tags e2e -count=1 -timeout 20m ./e2e/
