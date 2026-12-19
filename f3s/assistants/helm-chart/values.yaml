@@ -3,14 +3,19 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261219-2"
-    digest: "sha256:1724850d304b5586b289dff167eb050af21b71ed246cdfcad52398b792c3b903"
+    tag: "20261219-3"
+    digest: "sha256:3e09a3a01d62cf0d33bcfbd229ffae7e74d071a02df4b056e197ecb1c4900110"
 
   # Secret assistants-secrets (keys token, ollama-api-key,
   # openrouter-api-key) is not in git. The token is foostore
   # pass/assistants.f3s.buetow.org-token.txt.
   secret:
     existingSecret: assistants-secrets
+
+  # Share links are made with the public name, also when the client
+  # that makes one talks to the LAN name.
+  shares:
+    publicURL: https://assistants.f3s.buetow.org
 
   persistence:
     enabled: true
