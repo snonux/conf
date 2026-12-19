@@ -34,6 +34,12 @@ assistants:
   # The clock times of scheduled tasks ("daily at 07:30") are in this zone.
   timezone: Europe/Sofia
 
+  # Daily money cap of the LLM proxy, in US dollars. The chart default
+  # is 5; 50 is what this installation may spend on OpenRouter per UTC
+  # day. Requests and tokens keep the chart defaults.
+  limits:
+    maxCostUSD: 50
+
   persistence:
     enabled: true
     # Static NFS volumes (templates/persistent-volume.yaml). Their
