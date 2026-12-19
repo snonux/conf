@@ -3,8 +3,8 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261219-3"
-    digest: "sha256:3e09a3a01d62cf0d33bcfbd229ffae7e74d071a02df4b056e197ecb1c4900110"
+    tag: "20261219-4"
+    digest: "sha256:04a233c58f07482e3a651186637b869dfb73c67cd76d9e3e9ba34797d1d723b2"
 
   # Secret assistants-secrets (keys token, ollama-api-key,
   # openrouter-api-key) is not in git. The token is foostore
@@ -16,6 +16,9 @@ assistants:
   # that makes one talks to the LAN name.
   shares:
     publicURL: https://assistants.f3s.buetow.org
+
+  # The clock times of scheduled tasks ("daily at 07:30") are in this zone.
+  timezone: Europe/Sofia
 
   persistence:
     enabled: true
