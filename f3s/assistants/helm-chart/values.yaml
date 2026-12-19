@@ -3,12 +3,26 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261219-5"
-    digest: "sha256:ae78defbcb120091151b795b616735d61e5cf4949dfb32b29c9ad77ff8bdd389"
+    tag: "20261219-6"
+    digest: "sha256:ed6a845c365949ac83963aab17285752cc2e5523d812341ac78c50af463fbbce"
 
-  # Secret assistants-secrets (keys token, ollama-api-key,
-  # openrouter-api-key) is not in git. The token is foostore
-  # pass/assistants.f3s.buetow.org-token.txt.
+  # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
+  # a pod of its own, which only the server talks to. Its image is built
+  # and pushed beside the server's (../docker-image/Justfile, f3s-browser).
+  # The token between the two and the vault's key are keys of the Secret
+  # (browser-token, vault-key). seccomp "localhost" is the chart's default:
+  # the profile is installed on every node by the rnodes_seccomp recipe
+  # (f3s/r-nodes/assistants-browser.json).
+  browser:
+    enabled: true
+    image:
+      repository: registry.lan.buetow.org:30001/assistants-browser
+      tag: "20261219-6"
+      digest: "sha256:3c8ce32d6ac73e94a3db82d832965930941cbb6455ab68e886f35a9ac47cf029"
+
+  # Secret assistants-secrets (keys password, ollama-api-key,
+  # openrouter-api-key, browser-token, vault-key) is not in git. The
+  # password is foostore pass/assistants.f3s.buetow.org.txt.
   secret:
     existingSecret: assistants-secrets
 

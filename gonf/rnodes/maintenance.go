@@ -156,6 +156,21 @@ func (Maintenance) ImageGC() {
 		paths.RNodeAsset("k3s-image-gc.yaml"), RootPrivate)
 }
 
+// Seccomp installs the seccomp profile the browser pod of assistants runs
+// under on r0-r2, where the pod may be scheduled.
+//
+// Seccomp installs /var/lib/kubelet/seccomp/profiles/assistants-browser.json.
+// The kubelet reads a Localhost profile when a container starts, so nothing is
+// restarted; until the file is on a node, a pod that asks for it is refused
+// there. The file is the one of the assistants release
+// (deploy/seccomp/assistants-browser.json): f3s/assistants/docker-image's
+// vendor recipe copies it next to the vendored chart.
+func (Maintenance) Seccomp() {
+	EnsureDir("/var/lib/kubelet/seccomp/profiles", RootOwned)
+	InstallFile("/var/lib/kubelet/seccomp/profiles/assistants-browser.json",
+		paths.RNodeAsset("assistants-browser.json"), RootOwned)
+}
+
 // RetiredNFSCron removes the legacy per-minute check-nfs-mount.sh root cron
 // line (the timer runs it).
 //

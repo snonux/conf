@@ -7,15 +7,18 @@
 # and never reuse a tag that has been pushed. DATE is a fixed string, not
 # today's date: set it by hand with REVISION.
 DATE := "20261219"
-REVISION := "5"
+REVISION := "6"
 TAG := DATE + "-" + REVISION
 # The registry NodePort refuses the laptop: push through a port-forward
 # (kubectl -n infra port-forward svc/docker-registry-service PORT:5000).
 # 35021 so it does not collide with term's 35011 and keybr's 35001.
 PORT := "35021"
 LOCAL := "localhost:" + PORT + "/assistants:" + TAG
+# The browser pod's image (image/browser.Dockerfile: Chromium and the
+# browser daemon), from the same tag and with the same tag.
+BROWSER := "localhost:" + PORT + "/assistants-browser:" + TAG
 ASSISTANTS_DIR := env_var_or_default("ASSISTANTS_DIR", env_var("HOME") + "/git/assistants")
-ASSISTANTS_REF := "v0.4.2"
+ASSISTANTS_REF := "v0.5.0"
 
 # Build the image from ASSISTANTS_REF (a tag, not the worktree).
 build:
@@ -26,6 +29,21 @@ build:
     git -C "{{ASSISTANTS_DIR}}" archive "{{ASSISTANTS_REF}}" | tar -C "$ctx" -xf -
     podman build --format docker --platform linux/amd64 \
         -f "$ctx/image/Dockerfile" -t "{{LOCAL}}" "$ctx"
+
+# The browser image. Prints the digest to pin in ../helm-chart/values.yaml.
+browser-build:
+    #!/bin/bash
+    set -euo pipefail
+    ctx=$(mktemp -d)
+    trap 'rm -rf "$ctx"' EXIT
+    git -C "{{ASSISTANTS_DIR}}" archive "{{ASSISTANTS_REF}}" | tar -C "$ctx" -xf -
+    podman build --format docker --platform linux/amd64 \
+        -f "$ctx/image/browser.Dockerfile" -t "{{BROWSER}}" "$ctx"
+
+browser-push:
+    podman push --tls-verify=false --digestfile /dev/stdout {{BROWSER}}
+
+f3s-browser: browser-build browser-push
 
 # Prints the digest to pin in ../helm-chart/values.yaml.
 push:
@@ -42,6 +60,11 @@ vendor:
     mkdir -p "$dest"
     git -C "{{ASSISTANTS_DIR}}" archive "{{ASSISTANTS_REF}}" deploy/helm/assistants \
         | tar -C "$dest" --strip-components=3 -xf -
+    # The browser pod's seccomp profile, as the rnodes_seccomp recipe
+    # installs it on every node (f3s/r-nodes): the same file of the same tag
+    # as the chart refers to.
+    git -C "{{ASSISTANTS_DIR}}" archive "{{ASSISTANTS_REF}}" deploy/seccomp/assistants-browser.json \
+        | tar -C "{{justfile_directory()}}/../../r-nodes" --strip-components=2 -xf -
 
 # The generic e2e and security checks against the LAN name. Reads the
 # password from foostore and does not print it. E2E_LAN_IP makes the

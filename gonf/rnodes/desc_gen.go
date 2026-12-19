@@ -110,6 +110,10 @@ func (Maintenance) DescRetiredNFSCron() string {
 	return "Removes the legacy per-minute check-nfs-mount.sh root cron line (the timer runs it)"
 }
 
+func (Maintenance) DescSeccomp() string {
+	return "Installs the seccomp profile the browser pod of assistants runs under on r0-r2, where the pod may be scheduled"
+}
+
 func (NodePortGuard) DescStage() string {
 	return "Installs the NodePort candidate and guarded tools without loading rules"
 }
