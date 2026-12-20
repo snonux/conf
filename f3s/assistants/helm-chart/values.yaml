@@ -5,8 +5,8 @@ assistants:
   deviceProxyCIDR: "10.42.0.207/32"
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261222-9"
-    digest: "sha256:01f7a448dbf255dcbbb8ba64518e47d99d485b72004e60f57adf881a62f4b966"
+    tag: "20261222-10"
+    digest: "sha256:10356321f72cc2698062515fd9d3331e3aca7dd4f3f71f2e16e07c2d76b257f6"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
