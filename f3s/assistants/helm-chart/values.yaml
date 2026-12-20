@@ -3,8 +3,8 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261219-8"
-    digest: "sha256:ffdff068c34b2ff6758a3f0e1faf6d5a5fe4f1ef00cd8cf01d6928ac205991e6"
+    tag: "20261220-1"
+    digest: "sha256:804f501601f5570d3bb51067ca2aee00df0d94bdc5cbc62b5f5865ede20ec9c4"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -17,8 +17,8 @@ assistants:
     enabled: true
     image:
       repository: registry.lan.buetow.org:30001/assistants-browser
-      tag: "20261219-8"
-      digest: "sha256:962fe94e490c5dca95a38090c2f9c67a9e09e10ede2c9b4a4020f9327f49f613"
+      tag: "20261220-1"
+      digest: "sha256:6e308f1f4495bea604945bac5332366814c7ec8c9c15cef8b9af62e104e63f96"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
   # openrouter-api-key, browser-token, vault-key) is not in git. The
