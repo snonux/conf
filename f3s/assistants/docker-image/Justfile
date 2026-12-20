@@ -18,7 +18,7 @@ LOCAL := "localhost:" + PORT + "/assistants:" + TAG
 # browser daemon), from the same tag and with the same tag.
 BROWSER := "localhost:" + PORT + "/assistants-browser:" + TAG
 ASSISTANTS_DIR := env_var_or_default("ASSISTANTS_DIR", env_var("HOME") + "/git/assistants")
-ASSISTANTS_REF := "v0.5.3"
+ASSISTANTS_REF := "v0.6.0"
 
 # Build the image from ASSISTANTS_REF (a tag, not the worktree).
 build:
