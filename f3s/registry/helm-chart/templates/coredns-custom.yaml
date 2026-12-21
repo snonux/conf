@@ -21,3 +21,11 @@ data:
             fallthrough
         }
     }
+  # Resolve the approval relay directly from the zone's authoritative
+  # servers. Assistants needs the relay's IPv4 record when a recursive
+  # forwarder still has a negative cached response for that record.
+  approval-relay.server: |
+    ntfy.f3s.buetow.org:53 {
+        forward . 23.88.35.144 46.23.94.99
+        cache 30
+    }
