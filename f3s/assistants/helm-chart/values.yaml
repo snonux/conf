@@ -3,8 +3,8 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261220-1"
-    digest: "sha256:ff7c79ba5b5e3022a4a761da521aadd2abd22356931d85e9ba3da2af41b5acb2"
+    tag: "20261221-2"
+    digest: "sha256:4a4d0b56e6f5275a056f72b99bc33e433fe2867b675a604494ed3a9fcb782002"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -17,8 +17,8 @@ assistants:
     enabled: true
     image:
       repository: registry.lan.buetow.org:30001/assistants-browser
-      tag: "20261220-1"
-      digest: "sha256:76a5c0660f21fc0e6fec6c98c99c5b2e260011cd5fb281704e3323b4aea38afd"
+      tag: "20261221-2"
+      digest: "sha256:12c22175c0b29e7481d0c65e40ba38d9d2718b6b7b5e4002eedcd7ed80984c70"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
   # openrouter-api-key, browser-token, vault-key) is not in git. The
@@ -30,6 +30,9 @@ assistants:
   # that makes one talks to the LAN name.
   shares:
     publicURL: https://assistants.f3s.buetow.org
+
+  env:
+    - {name: ASSISTANTS_CONFIRM_PUSH_ORIGIN, value: "https://ntfy.f3s.buetow.org"}
 
   # The clock times of scheduled tasks ("daily at 07:30") are in this zone.
   timezone: Europe/Sofia
