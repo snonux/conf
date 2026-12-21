@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: assistants-search
+  namespace: services
+data:
+  settings.yml: |
+    use_default_settings:
+      engines:
+        keep_only: [duckduckgo]
+    search:
+      formats: [json]
+    server:
+      public_instance: false
+      limiter: false
+      image_proxy: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistants-search
+  namespace: services
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: assistants-search}
+  template:
+    metadata:
+      labels: {app: assistants-search}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 977
+        runAsGroup: 977
+        fsGroup: 977
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: searxng
+          image: docker.io/searxng/searxng@sha256:f8722f426612075bfad6877757da0c2a86f8f2b3e63afa0908f9c63297914c96
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - name: SEARXNG_SECRET
+              valueFrom:
+                secretKeyRef: {name: assistants-search, key: secret}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          resources:
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: settings, mountPath: /etc/searxng, readOnly: true}
+            - {name: cache, mountPath: /var/cache/searxng}
+            - {name: temp, mountPath: /tmp}
+      volumes:
+        - name: settings
+          configMap: {name: assistants-search}
+        - name: cache
+          emptyDir: {sizeLimit: 64Mi}
+        - name: temp
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: assistants-search
+  namespace: services
+spec:
+  selector: {app: assistants-search}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assistants-search
+  namespace: services
+spec:
+  podSelector:
+    matchLabels: {app: assistants-search}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: assistants
+              app.kubernetes.io/name: assistants
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress:
+    {{- include "assistants.egress" (dict "Values" .Values.assistants) | nindent 4 }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assistants-to-search
+  namespace: services
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: assistants
+      app.kubernetes.io/name: assistants
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: assistants-search}
+      ports:
+        - {protocol: TCP, port: 8080}
