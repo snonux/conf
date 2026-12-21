@@ -91,6 +91,7 @@ var f3sHosts = []string{
 	"syncthing.f3s.buetow.org",
 	"term.f3s.buetow.org",
 	"assistants.f3s.buetow.org",
+	"ntfy.f3s.buetow.org",
 	"koreader.f3s.buetow.org",
 	"filebrowser.f3s.buetow.org",
 	"eye.f3s.buetow.org",
@@ -126,9 +127,11 @@ var (
 		"term.f3s.buetow.org": "HTTP/1.1 401",
 		// assistants: basicAuth first, the app's own token behind it.
 		"assistants.f3s.buetow.org": "HTTP/1.1 401",
-		"koreader.f3s.buetow.org":   "HTTP/1.1 412",
-		"anki.f3s.buetow.org":       "HTTP/1.1 404",
-		"pkgrepo.f3s.buetow.org":    "HTTP/1.1 404",
+		// The push relay serves topic endpoints and /v1/health.
+		"ntfy.f3s.buetow.org":     "HTTP/1.1 404",
+		"koreader.f3s.buetow.org": "HTTP/1.1 412",
+		"anki.f3s.buetow.org":     "HTTP/1.1 404",
+		"pkgrepo.f3s.buetow.org":  "HTTP/1.1 404",
 		// bgtutor serves only /mcp (token required) and /healthz.
 		"bgtutor-mcp.f3s.buetow.org": "HTTP/1.1 404",
 		// relayd admits the Gogios report names only from the home egress

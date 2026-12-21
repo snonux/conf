@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: assistants-approval-relay
+  namespace: services
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: assistants-approval-relay}
+  template:
+    metadata:
+      labels: {app: assistants-approval-relay}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: ntfy
+          image: docker.io/binwiederhier/ntfy:v2.38.4@sha256:109bdc09ada118b9664f1c768b005501ba35a40d7989f26b51751ef5f16e542f
+          args: [serve]
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: NTFY_BASE_URL, value: "https://ntfy.f3s.buetow.org"}
+            - {name: NTFY_LISTEN_HTTP, value: ":8080"}
+            - {name: NTFY_WEB_ROOT, value: "disable"}
+            - {name: NTFY_CACHE_DURATION, value: "0s"}
+            - {name: NTFY_AUTH_FILE, value: "/state/user.db"}
+            - {name: NTFY_AUTH_DEFAULT_ACCESS, value: "deny-all"}
+            # The distributor generates random, private topic URLs.
+            # Assistants publishes only an encrypted expiry to them.
+            - {name: NTFY_AUTH_ACCESS, value: "*:up*:rw"}
+            - {name: NTFY_GLOBAL_TOPIC_LIMIT, value: "128"}
+            - {name: NTFY_BEHIND_PROXY, value: "true"}
+            - {name: NTFY_LOG_LEVEL, value: "WARN"}
+          readinessProbe:
+            httpGet: {path: /v1/health, port: http}
+          livenessProbe:
+            httpGet: {path: /v1/health, port: http}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 250m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: state, mountPath: /state}
+      volumes:
+        - name: state
+          emptyDir: {sizeLimit: 16Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: assistants-approval-relay
+  namespace: services
+spec:
+  selector: {app: assistants-approval-relay}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assistants-approval-relay
+  namespace: services
+spec:
+  podSelector:
+    matchLabels: {app: assistants-approval-relay}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: kube-system}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+              app.kubernetes.io/instance: traefik-kube-system
+      ports:
+        - {protocol: TCP, port: 8080}
+  egress: []
+---
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: assistants-approval-relay
+  namespace: services
+spec:
+  entryPoints: [web]
+  routes:
+    - kind: Rule
+      match: 'Host(`ntfy.f3s.buetow.org`) && (Path(`/v1/health`) || PathRegexp(`^/up[A-Za-z0-9_-]{12,62}(/(ws|json|sse|raw))?$`))'
+      services:
+        - {name: assistants-approval-relay, port: 8080}
