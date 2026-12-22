@@ -5,8 +5,8 @@ assistants:
   deviceProxyCIDR: "10.42.0.207/32"
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261222-5"
-    digest: "sha256:45b37b33dc3f8e197ae670186b9653b946dab5b954768c39243c9c26ae712afb"
+    tag: "20261222-6"
+    digest: "sha256:b43723668c1d7ff706042862b0a45a89a5475bc423d455bfc86b507985a3eb81"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -19,7 +19,7 @@ assistants:
     enabled: true
     image:
       repository: registry.lan.buetow.org:30001/assistants-browser
-      tag: "20261222-5"
+      tag: "20261222-6"
       digest: "sha256:7543404787a82997267379e0a9c5cdb536ca1002b8d59bd9136ccffd0c88705e"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
@@ -34,6 +34,7 @@ assistants:
     publicURL: https://assistants.f3s.buetow.org
 
   env:
+    - {name: ASSISTANTS_MAIL_SEND, value: "1"}
     - name: ASSISTANTS_MAIL_CONFIG
       valueFrom:
         secretKeyRef: {name: assistants-mail, key: config}
