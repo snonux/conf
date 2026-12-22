@@ -3,8 +3,8 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261222-1"
-    digest: "sha256:9f102cdaa1d0d7f750ebcdfe97a017b0cd9b694e2a34b1098e2111e1fa0534aa"
+    tag: "20261222-2"
+    digest: "sha256:703c70449611168e9f0691f96848fdb83ccdf092260821ce1efbdfad77f1d12a"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
