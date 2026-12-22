@@ -3,8 +3,8 @@
 assistants:
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261221-2"
-    digest: "sha256:4a4d0b56e6f5275a056f72b99bc33e433fe2867b675a604494ed3a9fcb782002"
+    tag: "20261222-1"
+    digest: "sha256:9f102cdaa1d0d7f750ebcdfe97a017b0cd9b694e2a34b1098e2111e1fa0534aa"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -33,6 +33,7 @@ assistants:
 
   env:
     - {name: ASSISTANTS_CONFIRM_PUSH_ORIGIN, value: "https://ntfy.f3s.buetow.org"}
+    - {name: ASSISTANTS_WEB_SEARCH_URL, value: "http://assistants-search.services.svc.cluster.local:8080/search"}
 
   # The clock times of scheduled tasks ("daily at 07:30") are in this zone.
   timezone: Europe/Sofia
