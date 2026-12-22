@@ -5,8 +5,8 @@ assistants:
   deviceProxyCIDR: "10.42.0.207/32"
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261222-4"
-    digest: "sha256:860b22e7715d3ef4d19a453672c32c7da3c878fbb8191c9cf2d327f77c6fe608"
+    tag: "20261222-5"
+    digest: "sha256:45b37b33dc3f8e197ae670186b9653b946dab5b954768c39243c9c26ae712afb"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -19,7 +19,7 @@ assistants:
     enabled: true
     image:
       repository: registry.lan.buetow.org:30001/assistants-browser
-      tag: "20261222-4"
+      tag: "20261222-5"
       digest: "sha256:7543404787a82997267379e0a9c5cdb536ca1002b8d59bd9136ccffd0c88705e"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
@@ -34,6 +34,9 @@ assistants:
     publicURL: https://assistants.f3s.buetow.org
 
   env:
+    - name: ASSISTANTS_MAIL_CONFIG
+      valueFrom:
+        secretKeyRef: {name: assistants-mail, key: config}
     - {name: ASSISTANTS_CONFIRM_PUSH_ORIGIN, value: "https://ntfy.f3s.buetow.org"}
     - {name: ASSISTANTS_WEB_SEARCH_URL, value: "http://assistants-search.services.svc.cluster.local:8080/search"}
 
@@ -90,7 +93,7 @@ assistants:
       failureThreshold: 3
       timeoutSeconds: 5
 
-  # The pod's own NetworkPolicy (egress to the internet and DNS only;
+  # The pod's own NetworkPolicy (egress to the internet and DNS, with explicit internal exceptions;
   # the LAN, the pods and the API server are blocked). In: Traefik only,
   # like the other web applications in services.
   networkPolicy:

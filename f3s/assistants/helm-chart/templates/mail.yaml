@@ -1,0 +1,37 @@
+# Only the server container receives the pinned Bridge configuration.
+# The Service translates 1143 to the Bridge pod's IMAP port 143.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assistants-to-mail
+  namespace: services
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: assistants
+      app.kubernetes.io/name: assistants
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: protonbridge}
+      ports:
+        - {protocol: TCP, port: 143}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mail-from-assistants
+  namespace: services
+spec:
+  podSelector:
+    matchLabels: {app: protonbridge}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/instance: assistants
+              app.kubernetes.io/name: assistants
+      ports:
+        - {protocol: TCP, port: 143}
