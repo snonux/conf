@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: opodsync-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: opodsync-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

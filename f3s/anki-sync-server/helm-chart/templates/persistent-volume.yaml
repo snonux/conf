@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: anki-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: anki-data-pvc
   capacity:
     storage: 10Gi
   volumeMode: Filesystem

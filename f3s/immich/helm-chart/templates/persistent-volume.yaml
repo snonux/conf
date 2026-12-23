@@ -4,6 +4,9 @@ kind: PersistentVolume
 metadata:
   name: immich-library-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-library-pvc
   capacity:
     storage: 500Gi
   volumeMode: Filesystem
@@ -33,6 +36,9 @@ kind: PersistentVolume
 metadata:
   name: immich-ml-cache-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-ml-cache-pvc
   capacity:
     storage: 10Gi
   volumeMode: Filesystem
@@ -62,6 +68,9 @@ kind: PersistentVolume
 metadata:
   name: immich-valkey-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-valkey-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem
@@ -91,6 +100,9 @@ kind: PersistentVolume
 metadata:
   name: immich-postgres-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-postgres-pvc
   capacity:
     storage: 20Gi
   volumeMode: Filesystem
@@ -120,6 +132,9 @@ kind: PersistentVolume
 metadata:
   name: immich-ext-albena-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-ext-albena-pvc
   capacity:
     storage: 200Gi
   volumeMode: Filesystem
@@ -149,6 +164,9 @@ kind: PersistentVolume
 metadata:
   name: immich-ext-paul-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-ext-paul-pvc
   capacity:
     storage: 200Gi
   volumeMode: Filesystem
@@ -178,6 +196,9 @@ kind: PersistentVolume
 metadata:
   name: immich-ext-videos-rw-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-ext-videos-rw-pvc
   capacity:
     storage: 500Gi
   volumeMode: Filesystem
@@ -207,6 +228,9 @@ kind: PersistentVolume
 metadata:
   name: immich-ext-videos-ro-pv
 spec:
+  claimRef:
+    namespace: services
+    name: immich-ext-videos-ro-pvc
   capacity:
     storage: 500Gi
   volumeMode: Filesystem

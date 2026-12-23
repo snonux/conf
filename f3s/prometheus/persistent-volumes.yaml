@@ -6,6 +6,9 @@ metadata:
     type: local
     app: prometheus
 spec:
+  claimRef:
+    namespace: monitoring
+    name: prometheus-prometheus-kube-prometheus-prometheus-db-prometheus-prometheus-kube-prometheus-prometheus-0
   capacity:
     storage: 10Gi
   volumeMode: Filesystem

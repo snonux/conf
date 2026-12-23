@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: wallabag-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: wallabag-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem
@@ -31,6 +34,9 @@ kind: PersistentVolume
 metadata:
   name: wallabag-images-pv
 spec:
+  claimRef:
+    namespace: services
+    name: wallabag-images-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

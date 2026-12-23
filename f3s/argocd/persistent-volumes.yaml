@@ -7,6 +7,9 @@ kind: PersistentVolume
 metadata:
   name: argocd-repo-server-pv
 spec:
+  claimRef:
+    namespace: cicd
+    name: argocd-repo-server-pvc
   capacity:
     storage: 10Gi
   volumeMode: Filesystem

@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: bgtutor-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: bgtutor-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

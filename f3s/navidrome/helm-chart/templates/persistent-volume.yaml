@@ -20,6 +20,9 @@ kind: PersistentVolume
 metadata:
   name: navidrome-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: navidrome-data-nfs-pvc
   capacity:
     storage: 10Gi
   volumeMode: Filesystem
@@ -63,6 +66,9 @@ kind: PersistentVolume
 metadata:
   name: navidrome-music-pv
 spec:
+  claimRef:
+    namespace: services
+    name: navidrome-music-pvc
   capacity:
     storage: 200Gi
   volumeMode: Filesystem

@@ -9,6 +9,9 @@ kind: PersistentVolume
 metadata:
   name: term-home-pv
 spec:
+  claimRef:
+    namespace: services
+    name: term-home-pvc
   capacity:
     storage: 20Gi
   volumeMode: Filesystem

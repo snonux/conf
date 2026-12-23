@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: koreader-sync-server-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: koreader-sync-server-data
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

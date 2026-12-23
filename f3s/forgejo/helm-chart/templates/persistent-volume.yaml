@@ -10,6 +10,9 @@ kind: PersistentVolume
 metadata:
   name: forgejo-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: forgejo-data-pvc
   capacity:
     storage: 20Gi
   volumeMode: Filesystem
@@ -29,6 +32,9 @@ kind: PersistentVolume
 metadata:
   name: forgejo-config-pv
 spec:
+  claimRef:
+    namespace: services
+    name: forgejo-config-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: pkgrepo-pv
 spec:
+  claimRef:
+    namespace: infra
+    name: pkgrepo-pvc
   capacity:
     storage: 20Gi
   volumeMode: Filesystem

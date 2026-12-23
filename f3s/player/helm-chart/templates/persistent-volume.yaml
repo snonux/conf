@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: player-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: player-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem
@@ -31,6 +34,9 @@ kind: PersistentVolume
 metadata:
   name: player-media-pv
 spec:
+  claimRef:
+    namespace: services
+    name: player-media-pvc
   capacity:
     storage: 10Gi
   volumeMode: Filesystem

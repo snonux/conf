@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: ychat-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: ychat-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

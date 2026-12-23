@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: docker-registry-pv
 spec:
+  claimRef:
+    namespace: infra
+    name: docker-registry-pvc
   capacity:
     storage: 5Gi
   volumeMode: Filesystem

@@ -7,6 +7,9 @@ kind: PersistentVolume
 metadata:
   name: bluesky-backup-pv
 spec:
+  claimRef:
+    namespace: services
+    name: bluesky-backup-pvc
   capacity:
     storage: 5Gi
   volumeMode: Filesystem

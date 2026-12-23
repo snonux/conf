@@ -17,6 +17,9 @@ kind: PersistentVolume
 metadata:
   name: beets-art-state-pv
 spec:
+  claimRef:
+    namespace: services
+    name: beets-art-state-pvc
   capacity:
     storage: 2Gi
   volumeMode: Filesystem

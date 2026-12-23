@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: miniflux-postgres-pv
 spec:
+  claimRef:
+    namespace: services
+    name: miniflux-postgres-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

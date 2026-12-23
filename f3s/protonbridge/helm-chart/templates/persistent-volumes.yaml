@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: protonbridge-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: protonbridge-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

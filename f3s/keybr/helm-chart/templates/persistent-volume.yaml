@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: keybr-data-pv
 spec:
+  claimRef:
+    namespace: services
+    name: keybr-data-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem

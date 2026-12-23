@@ -3,6 +3,9 @@ kind: PersistentVolume
 metadata:
   name: radicale-collections-pv
 spec:
+  claimRef:
+    namespace: services
+    name: radicale-collections-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem
@@ -31,6 +34,9 @@ kind: PersistentVolume
 metadata:
   name: radicale-auth-pv
 spec:
+  claimRef:
+    namespace: services
+    name: radicale-auth-pvc
   capacity:
     storage: 1Gi
   volumeMode: Filesystem
