@@ -43,6 +43,8 @@ spec:
           env:
             - name: SEARXNG_SECRET
               valueFrom:
+                # Secret assistants-search is not in git. Restore copy:
+                # foostore Infra/assistants/search-secret
                 secretKeyRef: {name: assistants-search, key: secret}
           readinessProbe:
             httpGet: {path: /healthz, port: http}

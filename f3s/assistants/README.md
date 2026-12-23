@@ -37,8 +37,49 @@ guesses.
 
 `assistants-secrets` also holds `ollama-api-key` and `openrouter-api-key`,
 and since 0.5 `browser-token` (between the server and the browser pod) and
-`vault-key` (the saved logins are encrypted with). The Secret is not in
-git; the two keys of 0.5 were generated straight into it.
+`vault-key` (the saved logins are encrypted with). The Secrets are not in
+git.
+
+## Secret restore copies
+
+The live values sit in Kubernetes Secrets in namespace `services`. If the
+cluster is lost, recreate those Secrets from foostore. Machine secrets
+live under `Infra/`; the assistants copies share the prefix
+`Infra/assistants/`. Read a Password field with:
+
+```sh
+foostore read --backend keepass --exact --raw --non-interactive --field Password -- Infra/assistants/vault-key
+```
+
+| Kubernetes Secret | Key | foostore |
+|---|---|---|
+| `assistants-secrets` | `password` | `Infra/assistants/password` (same value as `pass/assistants.f3s.buetow.org.txt`) |
+| `assistants-secrets` | `ollama-api-key` | `Infra/assistants/ollama-api-key` |
+| `assistants-secrets` | `openrouter-api-key` | `Infra/assistants/openrouter-api-key` |
+| `assistants-secrets` | `browser-token` | `Infra/assistants/browser-token` |
+| `assistants-secrets` | `vault-key` | `Infra/assistants/vault-key` |
+| `assistants-mail` | `config` | `Infra/assistants/mail-config`, field Notes |
+| `assistants-search` | `secret` | `Infra/assistants/search-secret` |
+
+The mail password inside that JSON is also `Infra/protonbridge-password`.
+Losing `vault-key` makes the saved vault logins unreadable.
+
+## Browser approval alerts on Android
+
+1. Install [ntfy from F-Droid](https://f-droid.org/packages/io.heckel.ntfy/)
+   in the same Android profile as Assistants. On GrapheneOS, grant
+   Network access to both apps.
+2. In ntfy, open **Settings → General → Default server** and enter
+   `https://ntfy.f3s.buetow.org`. Enable UnifiedPush if it is off.
+   The f3s relay uses automatically generated topics. It needs no ntfy
+   account or manual topic subscription.
+3. In Assistants, turn on **Settings → Notifications → Browser approval
+   alerts**, grant notification permission, and select ntfy. Look for
+   **Push is registered on this device**.
+
+If ntfy is down, open the waiting chat directly on Android or the web.
+The normal approval deadline still applies. Missed alerts are not
+replayed, and new alerts can be delivered once ntfy reconnects.
 
 ## Storage
 

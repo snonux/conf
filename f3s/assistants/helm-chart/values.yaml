@@ -24,8 +24,14 @@ assistants:
       digest: "sha256:7543404787a82997267379e0a9c5cdb536ca1002b8d59bd9136ccffd0c88705e"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
-  # openrouter-api-key, browser-token, vault-key) is not in git. The
-  # password is foostore pass/assistants.f3s.buetow.org.txt.
+  # openrouter-api-key, browser-token, vault-key) is not in git.
+  # Restore copies, Password field unless noted:
+  #   foostore Infra/assistants/password
+  #     (same value as the login entry pass/assistants.f3s.buetow.org.txt)
+  #   foostore Infra/assistants/ollama-api-key
+  #   foostore Infra/assistants/openrouter-api-key
+  #   foostore Infra/assistants/browser-token
+  #   foostore Infra/assistants/vault-key
   secret:
     existingSecret: assistants-secrets
 
@@ -38,6 +44,8 @@ assistants:
     - {name: ASSISTANTS_MAIL_SEND, value: "1"}
     - name: ASSISTANTS_MAIL_CONFIG
       valueFrom:
+        # Secret assistants-mail is not in git. Restore copy:
+        # foostore Infra/assistants/mail-config, field Notes.
         secretKeyRef: {name: assistants-mail, key: config}
     - {name: ASSISTANTS_CONFIRM_PUSH_ORIGIN, value: "https://ntfy.f3s.buetow.org"}
     - {name: ASSISTANTS_WEB_SEARCH_URL, value: "http://assistants-search.services.svc.cluster.local:8080/search"}
