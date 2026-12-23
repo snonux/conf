@@ -124,11 +124,30 @@ pool_iostats() {
     done
 }
 
+# sink_newest: on a zrepl receiver, print "source-host epoch" of the newest
+# replicated snapshot per source (zdata/sink/<source>/...). Per source, not
+# per dataset: datasets the source has destroyed stay in the sink for good
+# and would look like stalled replication.
+sink_newest() {
+    sinks=$(printf '%s\n' "$pools" | cut -f 1 | while read -r pool; do
+        zfs list -H -o name "$pool/sink" 2>/dev/null; done)
+    [ -n "$sinks" ] || return 0
+    # shellcheck disable=SC2086 # one word per dataset; ZFS names have no spaces
+    snaps=$(zfs list -Hp -r -t snapshot -o name,creation $sinks) || return 1
+    printf '%s\n' "$snaps" | awk -F '\t' '
+        $1 ~ /@zrepl_/ {
+            split($1, p, "/")
+            if ($2 > newest[p[3]]) newest[p[3]] = $2
+        }
+        END { for (source in newest) print source "\t" newest[source] }'
+}
+
 # Collect everything first: a failing command aborts before anything is
 # published.
 pools=$(zpool list -Hp -o name,size,allocated,free,capacity,health) || exit 1
 iostat=$(pool_iostats) || exit 1
 datasets=$(zfs list -Hp -t filesystem -o name,used,available,referenced,logicalused) || exit 1
+sink=$(sink_newest) || exit 1
 
 # family NAME TYPE HELP: print a metric family header.
 family() {
@@ -192,6 +211,11 @@ pool_health() {
     dataset_metric zfs_dataset_available_bytes "Available space in ZFS dataset in bytes" 3
     dataset_metric zfs_dataset_referenced_bytes "Referenced space in ZFS dataset in bytes" 4
     dataset_metric zfs_dataset_logicalused_bytes "Logical used space in ZFS dataset in bytes" 5
+
+    if [ -n "$sink" ]; then
+        family zfs_zrepl_sink_newest_snapshot_timestamp_seconds gauge "Creation time of the newest snapshot received from a zrepl source"
+        printf '%s\n' "$sink" | awk -F '\t' '{ printf "zfs_zrepl_sink_newest_snapshot_timestamp_seconds{source=\"%s\"} %s\n", $1, $2 }'
+    fi
 } > "$TMP_FILE" || exit 1
 
 # node_exporter runs as nobody and must read the file.
