@@ -1,0 +1,18 @@
+# The addresses of the Traefik pods under a name:
+# traefik-pods.kube-system.svc.cluster.local. A backend that must know
+# whether a request came through Traefik (assistants, for pairing phones)
+# looks the pod's present address up here, which changes with every restart.
+# Headless and for name lookups only: no traffic goes through it, and
+# k3s's own Service "traefik" stays the way in.
+apiVersion: v1
+kind: Service
+metadata:
+  name: traefik-pods
+  namespace: kube-system
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/instance: traefik-kube-system
+    app.kubernetes.io/name: traefik
+  ports:
+    - {name: web, port: 8000, targetPort: web}

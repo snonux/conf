@@ -29,6 +29,10 @@ LAN `websecure` trusts no client-supplied forwarded headers. Both entrypoints
 delete separator aliases and the RFC `Forwarded` header. No PROXY protocol
 parser is enabled. Do not broaden these trusted source ranges.
 
+The headless Service `kube-system/traefik-pods` gives the Traefik pods'
+present addresses under a name. Assistants looks them up there to tell
+requests that came through Traefik; no traffic goes through it.
+
 `web` keeps NodePort 31637 and `externalTrafficPolicy: Local`; frontend
 relayd health checks choose nodes with ready local endpoints. TLS and
 Prometheus configuration remain in the same HelmChartConfig.
