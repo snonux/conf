@@ -34,8 +34,15 @@ spec:
             # The distributor generates random, private topic URLs.
             # Assistants publishes only an encrypted expiry to them.
             - {name: NTFY_AUTH_ACCESS, value: "*:up*:rw"}
-            - {name: NTFY_GLOBAL_TOPIC_LIMIT, value: "128"}
+            # Unused topics expire; the limit only bounds memory. A few hundred
+            # invented topics must not keep a phone from registering its own.
+            - {name: NTFY_GLOBAL_TOPIC_LIMIT, value: "2048"}
             - {name: NTFY_BEHIND_PROXY, value: "true"}
+            # The request limit is per visitor. relayd puts the client into
+            # X-Real-IP and Traefik keeps it from relayd only. The default,
+            # the last X-Forwarded-For entry, is the frontend Traefik saw: one
+            # visitor, and one shared limit, for the whole internet.
+            - {name: NTFY_PROXY_FORWARDED_HEADER, value: "X-Real-IP"}
             - {name: NTFY_LOG_LEVEL, value: "WARN"}
           readinessProbe:
             httpGet: {path: /v1/health, port: http}
