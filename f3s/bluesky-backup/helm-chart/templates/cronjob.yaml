@@ -33,6 +33,9 @@ spec:
       # without a retry that fails the Job and fires KubeJobFailed. A real
       # failure (PDS or PLC unreachable twice) still fails the Job and alerts.
       backoffLimit: 1
+      # Expire finished Jobs after 3 days, like beets-art: without a TTL one
+      # stray failure keeps KubeJobFailed firing until three newer ones exist.
+      ttlSecondsAfterFinished: 259200
       template:
         metadata:
           labels:
