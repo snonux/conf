@@ -38,16 +38,18 @@ spec:
             impact: "Configuration drift detected. Running configuration may not match Git repository."
             action: "Check sync status with: argocd app get {{ $labels.name }} --core\nManual sync: argocd app sync {{ $labels.name }} --core\nCheck diff: argocd app diff {{ $labels.name }} --core"
 
-        # Alert when application sync fails repeatedly
+        # Alert when an application sync fails. A sync whose resources do not
+        # apply ends in phase Failed, one that cannot run in Error; automated
+        # sync does not retry the same revision, so one failure is the signal.
         - alert: ArgoCDApplicationSyncFailing
-          expr: increase(argocd_app_sync_total{phase="Error"}[30m]) > 3
-          for: 5m
+          expr: increase(argocd_app_sync_total{phase=~"Error|Failed"}[30m]) > 0
+          for: 0s
           labels:
             severity: critical
             component: argocd
           annotations:
-            summary: "ArgoCD application {{ $labels.name }} sync is failing repeatedly"
-            description: "ArgoCD application {{ $labels.name }} has failed to sync {{ $value }} times in the last 30 minutes."
+            summary: "ArgoCD application {{ $labels.name }} sync is failing"
+            description: "ArgoCD application {{ $labels.name }} had a failed sync in the last 30 minutes."
             impact: "Application cannot be updated. New changes are not being deployed."
             action: "Check sync errors: argocd app get {{ $labels.name }} --core\nView detailed logs: kubectl logs -n cicd -l app.kubernetes.io/name=argocd-application-controller --tail=200 | grep {{ $labels.name }}"
 

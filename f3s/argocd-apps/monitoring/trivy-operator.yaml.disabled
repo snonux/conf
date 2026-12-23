@@ -1,3 +1,6 @@
+# Disabled. Its two alert rules (critical/high CVEs, trivy_image_vulnerabilities)
+# were removed on 2026-12-23 because they could never fire without it; restore
+# f3s/prometheus/manifests/trivy-operator-alerts.yaml from git history with it.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
