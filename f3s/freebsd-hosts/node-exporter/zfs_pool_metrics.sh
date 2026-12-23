@@ -10,8 +10,7 @@
 # Until 2026-09-25 this was a hand-copied, unversioned script (owned by paul)
 # on f0-f2 only. Changes against that version (task kk2), metric names and
 # labels unchanged:
-#   - The temp file is a mktemp in the textfile directory, removed on any
-#     exit; the old fixed "$FINAL_FILE.$$" name leaked when a run was killed
+#   - The temp file is removed on any exit; the old fixed "$FINAL_FILE.$$" name leaked when a run was killed
 #     (f0 carried a stray zfs_pools.prom.<pid> from August).
 #   - A failing zpool/zfs command keeps the previous file instead of
 #     publishing a truncated one (node_textfile_mtime_seconds shows staleness).
@@ -48,11 +47,16 @@ FINAL_FILE="$TEXTFILE_DIR/zfs_pools.prom"
 
 mkdir -p "$TEXTFILE_DIR" || exit 1
 
-# The temp name must not end in .prom, or node_exporter would read it
-# half-written. Same directory as $FINAL_FILE, so the mv is an atomic rename.
-TMP_FILE=$(mktemp "$TEXTFILE_DIR/.zfs_pools.XXXXXX") || exit 1
-trap 'rm -f "$TMP_FILE"' EXIT
+# The collector directory belongs to nobody (node_exporter), who can replace
+# even root's files there: with the temp file in it, a planted symlink made
+# this root job overwrite or chmod its target (task cf5). So every write and
+# chmod happens in a root-private directory under sticky /var/tmp, on the same
+# filesystem, and only the rename touches the collector (as in
+# kernel-reboot-metrics.sh).
+PUBLISH_DIR=$(mktemp -d /var/tmp/zfs-pool-metrics.XXXXXXXX) || exit 1
+trap 'rm -rf -- "$PUBLISH_DIR"' EXIT
 trap 'exit 1' HUP INT TERM
+TMP_FILE=$PUBLISH_DIR/${FINAL_FILE##*/}
 
 # disk_of DEV: print the devstat disk behind the device path DEV
 # ("/dev/ada0p4" and "/dev/ada0p4.eli" -> "ada0"), resolving GEOM labels
@@ -190,5 +194,18 @@ pool_health() {
     dataset_metric zfs_dataset_logicalused_bytes "Logical used space in ZFS dataset in bytes" 5
 } > "$TMP_FILE" || exit 1
 
-# mktemp creates 0600; node_exporter runs as nobody and must read the file.
-chmod 0644 "$TMP_FILE" && mv "$TMP_FILE" "$FINAL_FILE"
+# node_exporter runs as nobody and must read the file.
+chmod 0644 "$TMP_FILE" || exit 1
+
+# publish: rename into the collector, relative to the entered directory, so a
+# symlink at the destination is replaced, never followed. mv must not fall
+# back to a copy, so a collector on another filesystem is refused.
+publish() (
+    cd -P "$TEXTFILE_DIR" || exit 1
+    [ "$(pwd -P)" = "$TEXTFILE_DIR" ] || exit 1
+    source_dev=$(stat -f %d "$PUBLISH_DIR") || exit 1
+    target_dev=$(stat -f %d .) || exit 1
+    [ "$source_dev" = "$target_dev" ] || exit 1
+    mv -f "$TMP_FILE" .
+)
+publish
