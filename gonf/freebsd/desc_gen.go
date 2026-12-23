@@ -18,6 +18,10 @@ func (Base) DescUptimed() string {
 	return "Installs uptimed, its config (LOG_MAXIMUM_ENTRIES=0), enables and runs it; restarts on config change"
 }
 
+func (Baseline) DescSyslogd() string {
+	return "Closes syslogd's network socket: nothing logs to the f-hosts remotely"
+}
+
 func (Carp) DescBootGate() string {
 	return "Holds CARP at boot until re0 carries the peer's advertisements, so a booting member never promotes itself on a dead wire (task 764)"
 }
@@ -57,6 +61,10 @@ func (Monitoring) DescKernelRebootMetrics() string {
 }
 
 func (Monitoring) DescPackage() string { return "Installs node_exporter" }
+
+func (Monitoring) DescSMART() string {
+	return "Installs smartmontools and an hourly job that exports the disks' SMART health and error counters"
+}
 
 func (NFS) DescStunnelPackage() string { return "Installs stunnel on f0/f1" }
 

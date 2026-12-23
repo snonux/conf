@@ -97,6 +97,23 @@ func (Monitoring) ZFSMetrics() {
 	CronAt("zfs-pool-metrics", "* * * * *", zfsMetricsCommand, DependsOn(script))
 }
 
+// OptsSMART records the textfile directory first.
+func (Monitoring) OptsSMART() TaskOptions {
+	return TaskOptions{Needs(Monitoring.NodeExporter)}
+}
+
+// SMART installs smartmontools and an hourly job that exports the disks' SMART health and error counters.
+//
+// Until 2026-12-23 nothing watched the disks: f2's ada1 logged CRC errors that
+// only the kernel log showed (task ye5). The alerts are in
+// f3s/prometheus/manifests/disk-alerts.yaml.
+func (Monitoring) SMART() {
+	pkg := Packages("smartmontools")
+	script := InstallFile("/usr/local/bin/smart_metrics.sh",
+		paths.FHostAsset("node-exporter/smart_metrics.sh"), RootExec, DependsOn(pkg))
+	CronAt("smart-metrics", "17 * * * *", "/usr/local/bin/smart_metrics.sh", DependsOn(script))
+}
+
 // OptsKernelRebootMetrics records the textfile collector before kernel monitoring.
 func (Monitoring) OptsKernelRebootMetrics() TaskOptions {
 	return TaskOptions{Needs(Monitoring.NodeExporter)}

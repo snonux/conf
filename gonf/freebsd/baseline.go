@@ -110,3 +110,13 @@ func (Baseline) DescSysctl() string {
 func (Baseline) Sysctl() {
 	sysctlsPreservingIDs(baselineSysctls, func(key string) string { return "sysctl-live-" + key }, RootOwned, WithName("sysctl-conf-baseline"))
 }
+
+// Syslogd closes syslogd's network socket: nothing logs to the f-hosts remotely.
+//
+// The default flag -s drops remote messages but still binds UDP 514 on every
+// address; -ss opens no socket at all (task ze5). syslogd is restarted only
+// when the line changed.
+func (Baseline) Syslogd() {
+	conf := File(rcConf, WithShellVar("syslogd_flags", "-ss"), RootOwned, WithName("rc-conf-syslogd"))
+	Service("syslogd", WithRestart, OnChange(conf))
+}

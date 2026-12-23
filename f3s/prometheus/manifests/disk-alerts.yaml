@@ -1,0 +1,52 @@
+# SMART alerts for the internal disks of the FreeBSD hosts (task ye5).
+# Metrics: f3s/freebsd-hosts/node-exporter/smart_metrics.sh, hourly.
+#
+# Media defects (5 reallocated, 187 uncorrectable, 197 pending, 198 offline
+# uncorrectable) were 0 on every disk on 2026-12-23, so any value alerts. CRC
+# errors (199) come from the cable or connector and never go back: f2 ada1 has
+# two old ones. Only new ones alert.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: disk-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: disk
+      interval: 5m
+      rules:
+        - alert: DiskSmartUnhealthy
+          expr: node_smart_healthy == 0
+          labels:
+            severity: critical
+            component: disk
+          annotations:
+            summary: "Disk {{ $labels.disk }} on {{ $labels.instance }} fails its SMART health check"
+            description: "Plan its replacement now. Check: smartctl -x /dev/{{ $labels.disk }}"
+        - alert: DiskMediaDefects
+          expr: node_smart_attribute_raw{id=~"5|187|197|198"} > 0
+          labels:
+            severity: warning
+            component: disk
+          annotations:
+            summary: "Disk {{ $labels.disk }} on {{ $labels.instance }} has media defects"
+            description: "{{ $labels.name }} is {{ $value }}. Check: smartctl -x /dev/{{ $labels.disk }} and zpool status"
+        - alert: DiskCrcErrorsIncreasing
+          expr: increase(node_smart_attribute_raw{id="199"}[1d]) > 0
+          labels:
+            severity: warning
+            component: disk
+          annotations:
+            summary: "Disk {{ $labels.disk }} on {{ $labels.instance }} has new transfer errors"
+            description: "CRC errors point to the SATA cable or connector. Check: smartctl -A /dev/{{ $labels.disk }}"
+        - alert: DiskSmartUnreadable
+          expr: node_smart_read_success == 0 or (time() - node_textfile_mtime_seconds{file=~".*smart.prom"} > 3 * 3600)
+          for: 2h
+          labels:
+            severity: warning
+            component: disk
+          annotations:
+            summary: "SMART data of {{ $labels.instance }} is missing or stale"
+            description: "Run /usr/local/bin/smart_metrics.sh by hand as root to see the error."
