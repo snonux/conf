@@ -22,7 +22,8 @@ added during the router migration (first on f1, 2026-11-06); since 374 and 764
 addresses came from the guarded network-migration helper, removed in d74;
 rc.conf alone carries them now.
 
-Inbound defaults to block; outbound keeps state. `lo0` stays skipped for S7.
+Inbound defaults to block; outbound keeps state. `lo0` passes
+everything except NFS connections of users other than root and stunnel (hf5).
 The current candidate trusts `10.20.0.0/24` (the old `192.168.1.0/24` left in
 task i24),
 `fd22:c702:acb7::/64`, `fd02:ca0b:f1cb:20::/64` and `fe80::/10` on the LAN

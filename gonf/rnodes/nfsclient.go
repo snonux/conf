@@ -27,7 +27,9 @@ const (
 		"/data/nfs/k3svolumes nfs4 port=2323,_netdev,hard,timeo=600,retrans=3 0 0"
 
 	// stunnelConfFormat is the client config; %s is the inventory host name
-	// (r0, r1, r2) naming its client certificate+key PEM.
+	// (r0, r1, r2) naming its client certificate+key PEM. checkHost: the CA
+	// also signs the client certificates, and "verify = 2" alone would accept
+	// any of them as the storage server (task hf5).
 	stunnelConfFormat = `cert = /etc/stunnel/%s-stunnel.pem
 CAfile = /etc/stunnel/ca-cert.pem
 client = yes
@@ -36,6 +38,7 @@ verify = 2
 [nfs-ha]
 accept = 127.0.0.1:2323
 connect = 10.20.0.138:2323
+checkHost = f3s-storage-ha.lan
 `
 )
 
