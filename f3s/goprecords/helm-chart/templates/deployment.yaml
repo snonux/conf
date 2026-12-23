@@ -17,6 +17,10 @@ spec:
       labels:
         app: goprecords
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check-stats
         image: busybox:1.36.1

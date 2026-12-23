@@ -50,6 +50,10 @@ spec:
       ttlSecondsAfterFinished: 259200
       template:
         spec:
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           restartPolicy: Never
           # Per pod, not per Job, so a retry after a long outage gets its
           # own hour.

@@ -19,6 +19,10 @@ spec:
       labels:
         app: pkgrepo
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check-pkgrepo
         image: busybox:1.36.1
@@ -38,6 +42,8 @@ spec:
           readOnly: true
       containers:
       - name: nginx
+        securityContext:
+          allowPrivilegeEscalation: false
         image: docker.io/library/nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
         # Memory from the 14-day peak working set (8Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).

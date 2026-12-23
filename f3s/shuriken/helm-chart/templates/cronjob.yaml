@@ -106,6 +106,10 @@ spec:
             # matches.
             cronjob: shuriken
         spec:
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           restartPolicy: Never
           activeDeadlineSeconds: 21600
           initContainers:

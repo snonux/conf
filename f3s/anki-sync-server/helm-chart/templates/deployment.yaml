@@ -17,6 +17,10 @@ spec:
       labels:
         app: anki-sync-server
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check-anki-data
         image: busybox:1.36.1
@@ -36,6 +40,8 @@ spec:
           readOnly: true
       containers:
       - name: anki-sync-server
+        securityContext:
+          allowPrivilegeEscalation: false
         image: registry.lan.buetow.org:30001/anki-sync-server:26.09.4-runtime20261203
         # Memory from the 14-day peak working set (16Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).

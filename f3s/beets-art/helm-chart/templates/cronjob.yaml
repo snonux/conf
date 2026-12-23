@@ -55,6 +55,10 @@ spec:
       ttlSecondsAfterFinished: 259200
       template:
         spec:
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           restartPolicy: Never
           # Cap a runaway run at 6h per POD, not per Job: a Job-level
           # deadline counts from Job creation and would kill the retry pod
@@ -81,6 +85,8 @@ spec:
             kubernetes.io/hostname: r0.lan.buetow.org
           containers:
             - name: beets
+              securityContext:
+                allowPrivilegeEscalation: false
               # Pinned version tag (linuxserver <beets>-ls<build>): :latest
               # re-pulled from ghcr whenever the image had been garbage-
               # collected from the node and failed the run on a ghcr 429

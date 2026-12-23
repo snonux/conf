@@ -16,6 +16,10 @@ spec:
       labels:
         app: koreader-sync-server
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: nfs-check-data
           image: busybox:1.36.1
@@ -35,6 +39,8 @@ spec:
               readOnly: true
       containers:
         - name: koreader-sync-server
+          securityContext:
+            allowPrivilegeEscalation: false
           image: koreader/kosync:v2.1.1
           # Memory from the 14-day peak working set (44Mi), limit well above
           # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).

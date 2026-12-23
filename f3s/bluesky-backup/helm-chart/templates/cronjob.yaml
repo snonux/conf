@@ -41,10 +41,16 @@ spec:
           labels:
             app.kubernetes.io/name: bluesky-backup
         spec:
+          automountServiceAccountToken: false
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
           restartPolicy: Never
           activeDeadlineSeconds: 1800
           containers:
             - name: backup
+              securityContext:
+                allowPrivilegeEscalation: false
               # Built from ../docker-image (just f3s); bump with its TAG.
               image: registry.lan.buetow.org:30001/goat:0.2.10-1
               imagePullPolicy: IfNotPresent

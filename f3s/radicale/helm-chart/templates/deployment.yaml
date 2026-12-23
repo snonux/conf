@@ -17,6 +17,10 @@ spec:
       labels:
         app: radicale
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check-collections
         image: busybox:1.36.1
@@ -70,6 +74,8 @@ spec:
           mountPath: /auth
       containers:
       - name: radicale
+        securityContext:
+          allowPrivilegeEscalation: false
         # Built from ../docker-image with the pinned Radicale release.
         image: registry.lan.buetow.org:30001/radicale:3.9.2
         # Memory from the 14-day peak working set (30Mi), limit well above

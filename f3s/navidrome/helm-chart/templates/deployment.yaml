@@ -25,6 +25,10 @@ spec:
         # Restart the pod when the config file (DbPath) changes.
         checksum/config: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check
         image: busybox:1.36.1
@@ -53,6 +57,8 @@ spec:
       # (.nfs-sentinel in both directories).
       containers:
       - name: navidrome
+        securityContext:
+          allowPrivilegeEscalation: false
         # 0.64 and later need the unix-excl DbPath from configmap.yaml on
         # this NFS DB; with the default DSN they stall logins (task 444, see
         # README). Pinned by digest (the multi-arch index, identical to
