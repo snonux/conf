@@ -3,11 +3,12 @@
 assistants:
   # Trust only the TLS ingress, at whatever address it has right now: this
   # is a headless Service of f3s/traefik-config, which the server looks up.
+  # Its X-Real-Ip also names the client whose wrong passwords are counted.
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261223-3"
-    digest: "sha256:da9a9b768f8d996b8767c4d8d9427a932827ab3b5ad9762ae3333d542601513f"
+    tag: "20261223-4"
+    digest: "sha256:7acde7ae1a659cef4a549f922590dfd27f39e4a96df529a597e5852724958852"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
