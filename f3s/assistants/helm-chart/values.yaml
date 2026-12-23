@@ -2,7 +2,7 @@
 # is named "assistants", so are its Deployment and Service.
 assistants:
   # Trust only the TLS ingress. Update this address when Traefik moves.
-  deviceProxyCIDR: "10.42.0.207/32"
+  deviceProxyCIDR: "10.42.0.27/32"
   image:
     repository: registry.lan.buetow.org:30001/assistants
     tag: "20261223-2"
