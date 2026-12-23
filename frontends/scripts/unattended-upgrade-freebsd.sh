@@ -4,6 +4,8 @@
 # hypervisors f0–f3 (hourly stamp-gated, Rocky on-demand pattern).
 #
 #   daily   once-per-day pkg upgrade (stamp-gated) + every-tick reboot check
+#   resume  start the bhyve guests an automatic reboot had stopped; exits at
+#           once when there is nothing to resume (cron, every 5 minutes)
 #
 # Cron-driven (per-host minute offsets). Partner ping gates reboots only
 # (not pkg) so a sibling powered off on purpose does not block patches.
@@ -24,6 +26,11 @@ LOCK=/var/run/unattended-upgrade.lock
 STAMP_DIR=/var/lib/unattended-upgrade
 STAMP=$STAMP_DIR/last-daily
 REBOOT_STAMP=$STAMP_DIR/last-reboot
+# Guests that ran before an automatic reboot, one per line. The k3s guests of
+# f0-f2 do not autostart (f3sctl decides that on a wake), so without this list
+# a reboot left the r-node off, and the next host's reboot cost etcd quorum.
+RESTART_GUESTS=$STAMP_DIR/restart-guests
+K3S_GUEST=rocky
 SERVICES=/etc/unattended-upgrade-services
 
 readonly LOOKUP_TIMEOUT=10
@@ -31,11 +38,16 @@ readonly HEALTH_TRIES=3
 readonly HEALTH_RETRY_SLEEP=2
 readonly VM_STOP_WAIT_TRIES=60
 readonly VM_STOP_WAIT_SLEEP=5
+readonly VM_START_TRIES=5
+readonly VM_START_RETRY_SLEEP=10
+# An older list belongs to a reboot somebody interrupted or powered off since.
+readonly RESTART_GUESTS_MAX_AGE_MIN=60
 
 mode=${1:-}
 case $mode in
 daily) ;;
-*) print -u2 "usage: $0 daily"; exit 64 ;;
+resume) [ -s "$RESTART_GUESTS" ] || exit 0 ;;
+*) print -u2 "usage: $0 daily|resume"; exit 64 ;;
 esac
 
 log() {
@@ -45,13 +57,14 @@ log() {
 # Reboot partners only. f3 has none (never auto-reboots).
 # Weekday stagger is offset from r0/r1/r2 so hypervisor and guest do not
 # share a reboot day (f0→%3==2, f1→0, f2→1; r-nodes use 1/2/0).
+# R_NODES are the k3s nodes on the other two hosts.
 host=$(hostname -s)
 case $host in
-f0) PARTNERS="10.20.0.131 10.20.0.132"; ALLOW_REBOOT=1; REBOOT_SLOT=2 ;;
-f1) PARTNERS="10.20.0.130 10.20.0.132"; ALLOW_REBOOT=1; REBOOT_SLOT=0 ;;
-f2) PARTNERS="10.20.0.130 10.20.0.131"; ALLOW_REBOOT=1; REBOOT_SLOT=1 ;;
-f3) PARTNERS=; ALLOW_REBOOT=0; REBOOT_SLOT= ;;
-*)  PARTNERS=; ALLOW_REBOOT=0; REBOOT_SLOT= ;;
+f0) PARTNERS="10.20.0.131 10.20.0.132"; R_NODES="10.20.0.121 10.20.0.122"; ALLOW_REBOOT=1; REBOOT_SLOT=2 ;;
+f1) PARTNERS="10.20.0.130 10.20.0.132"; R_NODES="10.20.0.120 10.20.0.122"; ALLOW_REBOOT=1; REBOOT_SLOT=0 ;;
+f2) PARTNERS="10.20.0.130 10.20.0.131"; R_NODES="10.20.0.120 10.20.0.121"; ALLOW_REBOOT=1; REBOOT_SLOT=1 ;;
+f3) PARTNERS=; R_NODES=; ALLOW_REBOOT=0; REBOOT_SLOT= ;;
+*)  PARTNERS=; R_NODES=; ALLOW_REBOOT=0; REBOOT_SLOT= ;;
 esac
 
 partners_up() {
@@ -74,6 +87,62 @@ partners_up() {
 		[ $ok -eq 1 ] || return 1
 	done
 	return 0
+}
+
+# The API servers of the other two r-nodes answer (401 to an anonymous request
+# is an answer), so etcd keeps its quorum while this host's r-node is down.
+r_nodes_up() {
+	typeset ip code
+	typeset -i attempt
+	for ip in $R_NODES; do
+		attempt=1
+		while :; do
+			code=$(curl -sk -m $LOOKUP_TIMEOUT -o /dev/null -w '%{http_code}' \
+				"https://$ip:6443/readyz" 2>/dev/null)
+			case $code in [1-5]??) break ;; esac
+			attempt=$((attempt + 1))
+			[ $attempt -le $HEALTH_TRIES ] || return 1
+			sleep $HEALTH_RETRY_SLEEP
+		done
+	done
+	return 0
+}
+
+running_guests() { vm list 2>/dev/null | awk '/Running/ { print $1 }'; }
+guest_running() { running_guests | grep -qx -- "$1"; }
+
+# Start the named guests that are not running; fails if one stays off.
+start_guests() {
+	typeset guest
+	typeset -i attempt rc=0
+	for guest in "$@"; do
+		attempt=1
+		while ! guest_running "$guest"; do
+			if [ $attempt -gt $VM_START_TRIES ]; then
+				log "WARNING: guest $guest does not start"
+				rc=1
+				break
+			fi
+			log "starting guest $guest"
+			vm start "$guest" >/dev/null 2>&1
+			attempt=$((attempt + 1))
+			sleep $VM_START_RETRY_SLEEP
+		done
+	done
+	return $rc
+}
+
+# Start what the last automatic reboot stopped. The list goes away once every
+# guest runs, so a guest somebody stops later is left alone; until then the
+# next run tries again (an encrypted guest dataset may come up late).
+resume_guests() {
+	[ -s "$RESTART_GUESTS" ] || return 0
+	if [ -n "$(find "$RESTART_GUESTS" -mmin +$RESTART_GUESTS_MAX_AGE_MIN 2>/dev/null)" ]; then
+		log "ignoring an old guest restart list: $(tr '\n' ' ' <"$RESTART_GUESTS")"
+		rm -f "$RESTART_GUESTS"
+		return 0
+	fi
+	start_guests $(cat "$RESTART_GUESTS") && rm -f "$RESTART_GUESTS"
 }
 
 # Custom FreeBSD pkg repo is k3s-backed; relayd serves "Server turned off"
@@ -123,6 +192,8 @@ write_stamp() {
 
 stop_vms_then_reboot() {
 	typeset -i attempt
+	typeset guests
+	guests=$(running_guests)
 	log "stopping bhyve guests (vm stopall) before reboot"
 	vm stopall >/dev/null 2>&1 || log "WARNING: vm stopall returned non-zero"
 	attempt=1
@@ -135,9 +206,11 @@ stop_vms_then_reboot() {
 	done
 	if vm list 2>/dev/null | grep -q Running; then
 		log "WARNING: guests still Running after wait — refusing reboot"
+		start_guests $guests
 		return 1
 	fi
 	mkdir -p "$STAMP_DIR"
+	[ -z "$guests" ] || printf '%s\n' "$guests" >"$RESTART_GUESTS"
 	printf '%s\n' "$today" >"$REBOOT_STAMP.tmp.$$" \
 		&& mv "$REBOOT_STAMP.tmp.$$" "$REBOOT_STAMP"
 	sync
@@ -170,6 +243,10 @@ maybe_reboot() {
 	if [ -n "$REBOOT_SLOT" ]; then
 		[ $(($(date +%u) % 3)) -eq "$REBOOT_SLOT" ] || return 0
 	fi
+	if guest_running "$K3S_GUEST" && ! r_nodes_up; then
+		log "reboot deferred: another r-node's API server does not answer"
+		return 0
+	fi
 	log "kernel reboot pending (installed=$(freebsd-version -k), running=$(freebsd-version -r))"
 	stop_vms_then_reboot || return 0
 }
@@ -194,6 +271,9 @@ restart_services() {
 		fi
 	done <"$SERVICES"
 }
+
+resume_guests
+[ "$mode" = resume ] && exit 0
 
 # Stamp already today → skip the update attempt, still check reboot.
 if [ "$last" = "$today" ]; then

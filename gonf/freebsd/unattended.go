@@ -68,7 +68,7 @@ func (Unattended) StampDir() {
 
 // DescCron returns the description for the hourly cron.
 func (Unattended) DescCron() string {
-	return "Root cron: unattended-upgrade-freebsd daily, per-host hourly minute"
+	return "Root cron: unattended-upgrade-freebsd daily (per-host hourly minute) and resume (every 5 minutes)"
 }
 
 // OptsCron records the script, the restart list and the stamp directory
@@ -77,8 +77,10 @@ func (Unattended) OptsCron() TaskOptions {
 	return TaskOptions{Needs(Unattended.Script, Unattended.Services, Unattended.StampDir)}
 }
 
-// Cron installs the hourly daily-mode job (stamp-gated in-script).
-// Boot catch-up is the next hourly tick (gonf Cron has no @reboot field).
+// Cron installs the hourly daily-mode job (stamp-gated in-script) and the
+// five-minute resume job, which starts the guests an automatic reboot had
+// stopped and does nothing otherwise. It polls because gonf's Cron has no
+// @reboot field; the daily mode's own boot catch-up is the next hourly tick.
 //
 // The script tees every line it prints into /var/log/unattended-upgrade.log,
 // so stdout is dropped and stderr (a failing tool's own messages) is
@@ -92,6 +94,8 @@ func (Unattended) Cron() {
 			WithCronEnv("PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin"),
 		)
 	})
+	CronAt("unattended-upgrade-freebsd-resume", "*/5 * * * *",
+		"/usr/local/sbin/unattended-upgrade-freebsd resume >/dev/null 2>>/var/log/unattended-upgrade.log")
 }
 
 // Newsyslog appends unattended-upgrade log rotation to /etc/newsyslog.conf.

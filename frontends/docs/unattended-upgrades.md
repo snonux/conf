@@ -180,11 +180,17 @@ Hourly root cron at f0 `:05`, f1 `:25`, f2 `:45`, f3 `:15`:
    names). Not partner-gated.
 3. Restart sshd node_exporter dserver wireguard uptimed (never `vm` or
    networking). Stamp on success; a failure retries next hour.
-4. Reboot check: f0-f2 only, with all sibling f-hosts pingable, on their
+4. Reboot check: f0-f2 only, with all sibling f-hosts pingable and (while
+   this host's own k3s guest runs) the other two r-nodes' API servers
+   answering, on their
    weekday (`date +%u % 3`: f0 2, f1 0, f2 1, offset from the r-nodes), at
    most once a day, after `vm stopall` has stopped every guest (else refuse),
    and with `reboot`, never `shutdown -r`. f3 never reboots (inventory
    `allow_reboot=false` and hardcoded).
+5. The guests that ran before the reboot are listed in
+   `/var/lib/unattended-upgrade/restart-guests`; the `resume` job (every 5
+   minutes) starts them after the boot, because the k3s guests do not
+   autostart. A refused reboot starts them again at once.
 
 No `freebsd-update` automation; base patches are manual, but a pending kernel
 still triggers the f0-f2 reboot. Roll out in the order f3, f1, f2, f0 (f0 is
