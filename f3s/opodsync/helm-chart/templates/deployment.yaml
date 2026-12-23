@@ -22,6 +22,10 @@ spec:
         checksum/app-config: {{ include (print $.Template.BasePath "/configmap-app.yaml") . | sha256sum }}
         checksum/nginx-config: {{ include (print $.Template.BasePath "/configmap-nginx.yaml") . | sha256sum }}
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check-data
         image: busybox:1.36.1
@@ -41,6 +45,8 @@ spec:
           readOnly: true
       containers:
       - name: opodsync
+        securityContext:
+          allowPrivilegeEscalation: false
         # Upstream versions only exist as per-arch tags; the cluster is amd64.
         image: ganeshlab/opodsync:0.6.0-amd64
         # Memory from the 14-day peak working set (32Mi), limit well above
@@ -85,6 +91,8 @@ spec:
           mountPath: /etc/opodsync
           readOnly: true
       - name: nginx-proxy
+        securityContext:
+          allowPrivilegeEscalation: false
         image: nginx:1.30.6-alpine
         # Memory from the 14-day peak working set (8Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).

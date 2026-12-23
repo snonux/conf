@@ -20,7 +20,10 @@ spec:
       labels:
         app: webdav
     spec:
+      automountServiceAccountToken: false
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         fsGroup: 65534
         seLinuxOptions:
           type: spc_t
@@ -82,6 +85,7 @@ spec:
           limits:
             memory: 256Mi
         securityContext:
+          allowPrivilegeEscalation: false
           runAsUser: 65534
           runAsGroup: 65534
         ports:

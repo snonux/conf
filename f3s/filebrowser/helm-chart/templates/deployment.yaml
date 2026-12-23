@@ -17,6 +17,7 @@ spec:
       labels:
         app: filebrowser
     spec:
+      automountServiceAccountToken: false
       initContainers:
       - name: nfs-check-data
         image: busybox:1.36.1
@@ -67,11 +68,15 @@ spec:
           mountPath: /mnt
           readOnly: true
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         runAsUser: 65534
         runAsGroup: 65534
         fsGroup: 65534
       containers:
       - name: filebrowser
+        securityContext:
+          allowPrivilegeEscalation: false
         # Own build of the snonux/filebrowser fork from the f3s registry, not
         # the upstream image: upstream was archived on 2026-09-01 with
         # published advisories left unpatched, and the fork carries the fixes.

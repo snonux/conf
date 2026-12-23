@@ -18,6 +18,7 @@ spec:
       labels:
         app: bgtutor
     spec:
+      automountServiceAccountToken: false
       # Every container runs as the cluster's NFS data-writer identity 1000:1000
       # (same as forgejo/keybr). The NFS server owns only data/vocabulary and
       # data/citizenship-progress as 1000:1000; data/, episodes/ and the

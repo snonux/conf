@@ -13,6 +13,10 @@ spec:
       labels:
         app: ipv6test
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       containers:
       - name: ipv6test
         # Built from ~/git/ipv6test/docker-image on the official

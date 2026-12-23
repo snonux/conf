@@ -20,7 +20,10 @@ spec:
       labels:
         app: forgejo
     spec:
+      automountServiceAccountToken: false
       securityContext:
+        seccompProfile:
+          type: RuntimeDefault
         # The -rootless image runs entirely as the unprivileged git user (1000).
         runAsUser: 1000
         runAsGroup: 1000
