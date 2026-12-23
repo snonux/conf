@@ -125,8 +125,6 @@ var (
 		"webdav.f3s.buetow.org":  "HTTP/1.1 401",
 		// term's Traefik basicAuth rejects an anonymous request.
 		"term.f3s.buetow.org": "HTTP/1.1 401",
-		// assistants: basicAuth first, the app's own token behind it.
-		"assistants.f3s.buetow.org": "HTTP/1.1 401",
 		// The push relay serves topic endpoints and /v1/health.
 		"ntfy.f3s.buetow.org":     "HTTP/1.1 404",
 		"koreader.f3s.buetow.org": "HTTP/1.1 412",
