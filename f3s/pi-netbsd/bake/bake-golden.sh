@@ -129,21 +129,33 @@ gunzip -kc "$BASE" > "$IMG"
 cp "$VARSRC" "$VARS"
 
 echo "== render setup.sh (inject host values + key + generated password) into a served dir =="
-SEED="$WORK/seed-$PIN"; mkdir -p "$SEED"
+# setup.sh holds the password in plaintext: private files, removed on exit
+# and as soon as the guest has run it (task of5).
+umask 077
+HTTPD=""
+SEED=$(mktemp -d "$WORK/.seed-$PIN.XXXXXX")
+remove_seed() {
+    [ -z "$HTTPD" ] || kill "$HTTPD" 2>/dev/null || true
+    HTTPD=""
+    rm -rf -- "$SEED"
+}
+trap remove_seed EXIT
+trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM
 PW=$(openssl rand -base64 9 | tr -d '/+=' | cut -c1-12)
-printf '%s\n' "$PW" > "$WORK/$PIN-cred.txt"; chmod 600 "$WORK/$PIN-cred.txt"
+rm -f -- "$WORK/$PIN-cred.txt" # an old one may have a wider mode
+printf '%s\n' "$PW" > "$WORK/$PIN-cred.txt"
 render_setup "$(cat "$PUBKEY")" "$PW" > "$SEED/setup.sh"
 
 echo "== serve setup.sh on 127.0.0.1:8000 (guest reaches it at 10.0.2.2) =="
 python3 -m http.server 8000 --bind 127.0.0.1 --directory "$SEED" >"$WORK/httpd-$PIN.log" 2>&1 &
 HTTPD=$!
-trap 'kill "$HTTPD" 2>/dev/null || true' EXIT
 until grep -q . "$WORK/httpd-$PIN.log" 2>/dev/null || curl -fsS http://127.0.0.1:8000/setup.sh -o /dev/null 2>/dev/null; do sleep 0.3; done
 
 echo "== boot + configure via qemu/expect (TCG, ~4 min) =="
 LOG="$WORK/config-$PIN.log"; : > "$LOG"
 NBIMG="$IMG" NBVARS="$VARS" NBLOG="$LOG" NBHTTP="http://10.0.2.2:8000/setup.sh" \
     LC_ALL=C LANG=C expect -f "$HERE/config.exp" || true
+remove_seed
 
 echo "== verify markers =="
 if ! grep -qa 'SETUP_OK' "$LOG" || ! grep -qa 'halt: halted' "$LOG"; then
@@ -159,5 +171,5 @@ gzip -t "$GOLDEN"
 echo
 echo "DONE: $GOLDEN"
 echo "sha256: $(sha256sum "$GOLDEN" | awk '{print $1}')"
-echo "backup password for paul/root: $PW  (also in $WORK/$PIN-cred.txt)"
+echo "backup password for paul/root: in $WORK/$PIN-cred.txt"
 echo "Next: scp \"$GOLDEN\" paul@$PIN.lan.buetow.org:/home/paul/  (see README Stage B)"

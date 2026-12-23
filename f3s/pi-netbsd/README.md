@@ -131,7 +131,7 @@ ssh paul@piN.lan.buetow.org '
   sync; sudo systemctl reboot'
 ssh paul@piN.lan.buetow.org 'sudo cat /boot/flash-evidence.txt'
 #   FLASHER-RAN mode=dryrun up=...
-#   DRYRUN-RESULT bytes=<size> rc=0
+#   DRYRUN-RESULT bytes=<size> gzip=ok
 ```
 
 `bytes=` must equal `gzip -l` of the image on earth, `rc=0`, and
