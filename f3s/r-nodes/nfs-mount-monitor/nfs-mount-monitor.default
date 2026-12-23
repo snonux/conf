@@ -6,8 +6,12 @@
 # Deploy via Gonf: ./gonf.sh cluster rocky-k3s rnodes_nfs_mount_monitor
 
 # NFS_FAIL_THRESHOLD — number of consecutive fix_mount failures before the
-# node is cordoned and rebooted.  The timer fires every 10 seconds, so the
-# default of 5 means ~50 seconds of continuously broken NFS before escalation.
-# A clean Rocky Linux VM reboot takes ~30s; the cluster is HA across r0/r1/r2
-# so losing one node for that window is safe.
+# node cordons itself and reboots. The reboot is held while another node is
+# not Ready or is cordoned, and happens once per outage: r0-r2 share one NFS
+# server, so an outage hits all three and etcd needs two of them.
 NFS_FAIL_THRESHOLD=5
+
+# STALL_GRACE_SECS — seconds of uninterrupted probe timeouts before a repair
+# tears the mount down. Keep it above the mount's 60s retransmit timeout: the
+# hard mount recovers from a shorter stall without any pod noticing.
+STALL_GRACE_SECS=90
