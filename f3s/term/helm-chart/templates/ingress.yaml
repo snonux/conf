@@ -9,6 +9,25 @@ spec:
   basicAuth:
     secret: term-basic-auth
 ---
+# The page is a shell with passwordless sudo, so a password must not be
+# guessable at network speed. This runs before basicAuth and counts every
+# request of a client: the page needs a handful and then one websocket.
+# The client is X-Real-Ip: relayd sets it on the public name and Traefik keeps
+# it only from relayd's addresses; everywhere else Traefik fills in its peer.
+# (The peer alone would put every public client into one shared bucket.)
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: term-rate-limit
+  namespace: services
+spec:
+  rateLimit:
+    average: 12
+    period: 1m
+    burst: 30
+    sourceCriterion:
+      requestHeaderName: X-Real-Ip
+---
 # webterm serves its page (ttyd's client plus the phone additions) with
 # ttyd -I, which sends about 740 kB uncompressed; ttyd's built-in page was
 # gzipped. Both routers compress after authenticating. The websocket is
@@ -30,7 +49,7 @@ metadata:
   namespace: services
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: web
-    traefik.ingress.kubernetes.io/router.middlewares: services-term-basic-auth@kubernetescrd,services-term-compress@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: services-term-rate-limit@kubernetescrd,services-term-basic-auth@kubernetescrd,services-term-compress@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
@@ -52,7 +71,7 @@ metadata:
   namespace: services
   annotations:
     traefik.ingress.kubernetes.io/router.entrypoints: websecure
-    traefik.ingress.kubernetes.io/router.middlewares: services-term-basic-auth@kubernetescrd,services-term-compress@kubernetescrd
+    traefik.ingress.kubernetes.io/router.middlewares: services-term-rate-limit@kubernetescrd,services-term-basic-auth@kubernetescrd,services-term-compress@kubernetescrd
 spec:
   ingressClassName: traefik
   tls:
