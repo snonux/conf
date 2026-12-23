@@ -79,9 +79,10 @@ table inet f3s_guard {
         # .200/.201 (via the gateways): all five ports.
         ip saddr { 192.168.2.120, 192.168.2.121, 192.168.2.122, 192.168.2.200, 192.168.2.201, 192.168.2.208 } return
         # The frontends' relayd (blowfish .110, fishfinger .111) forwards only
-        # registry 30001, Forgejo SSH 30222 and Anki 30800; Bridge 30143/30025
-        # does not admit them (its clients use a kubectl port-forward).
-        ip saddr { 192.168.2.110, 192.168.2.111 } tcp dport { 30001, 30222, 30800 } return
+        # Forgejo SSH 30222 and Anki 30800. Bridge 30143/30025 does not admit
+        # them (its clients use a kubectl port-forward), nor does the registry
+        # 30001, which has no login (task 6f5).
+        ip saddr { 192.168.2.110, 192.168.2.111 } tcp dport { 30222, 30800 } return
         # IPv6: the Services are IPv4-only and no policy admits IPv6, but
         # r0.wg0.wan.buetow.org is dual-stack and before u74 an IPv6 SYN got
         # an instant RST (no listener), so ssh/git fell back to IPv4 at once.

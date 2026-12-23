@@ -51,8 +51,9 @@ Task u74 (2026-11-13) closes the same bypass for wg0 mesh peers. New wg0
 TCP to a local address on a `cluster_nodeports` port jumps into chain
 `wg0_cluster_nodeport`, which admits exactly the wg0 ipBlocks of the receiver
 policies: the r-nodes 192.168.2.120-122 and the laptop/phone .200/.201 on all
-five ports, the frontends .110/.111 (relayd) only on 30001/30222/30800, the
-ports relayd forwards; `protonbridge-nodeport` does not admit them. Every
+five ports, the frontends .110/.111 (relayd) only on 30222/30800, the
+ports relayd forwards; `protonbridge-nodeport` and, since task 6f5
+(2026-12-23), `registry-nodeport` do not admit them. Every
 other IPv4 mesh peer (f-hosts, Pis, rocky routed through a gateway) is
 counted and dropped. IPv6 (the Services are IPv4-only, no policy admits
 IPv6) is counted and answered with a TCP reset, as before u74 when nothing

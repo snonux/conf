@@ -81,7 +81,7 @@ dials 127.0.0.1, because the Bridge certificate names only that address,
 and a sidecar relays those loopback ports to the Service.
 These Services currently use `externalTrafficPolicy: Cluster`. Conntrack showed
 frontend WG sources 192.168.2.110/.111 connecting to registry/SSH/Anki on all
-three nodes, and node/CNI sources after translation. Existing probes/clients must
+three nodes (the registry only for relayd's health probe; no longer admitted), and node/CNI sources after translation. Existing probes/clients must
 remain usable; exact r-node LAN/WG and CNI gateway addresses are allowed only to
 those receivers. Earth/laptop WG `192.168.2.200` and phone WG `192.168.2.201`
 are explicit direct clients. Both are also admitted to Traefik/ServiceLB web
@@ -456,14 +456,14 @@ the Forgejo SSH, Anki and Bridge NodePorts only through a node that does not
 host the pod. That cross-node SNAT path is not a granted permission: health
 probes must not expect f0 (or any lab host other than the r-nodes, and rocky
 on 30001) to reach 30001/30222/30800/30143/30025. Probe those receivers from the
-frontends over wg0 (192.168.2.110/.111 via relayd), from each node itself and,
+frontends over wg0 (192.168.2.110/.111 via relayd; not the registry), from each node itself and,
 for the registry, from rocky. The r-node source guard `f3s_guard` now drops
 new enp0s5 connections to these five ports from every source but the r-nodes
 and (30001 only) rocky, so a lab host is refused on every node, not just on
 the hosting one (`f3s/r-nodes/source-guard/README.md`). Task u74 does the
 same for wg0: there the guard admits exactly the 192.168.2.x ipBlocks of
 these four policies per port (r-nodes, laptop/phone; the frontends only on
-the relayd ports 30001/30222/30800) and drops every other mesh peer, so f0
+the relayd ports 30222/30800; not the registry since task 6f5, 2026-12-23) and drops every other mesh peer, so f0
 over wg0 is refused on every node as well. A wg0 ipBlock added to one of
 these receivers needs the matching guard change: the guard's offline check
 derives its wg0 matrix from these files and fails until then.

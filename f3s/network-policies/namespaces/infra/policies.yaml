@@ -41,10 +41,8 @@ spec:
   - Ingress
   ingress:
   - from:
-    - ipBlock:
-        cidr: 192.168.2.110/32
-    - ipBlock:
-        cidr: 192.168.2.111/32
+    # Not the frontends .110/.111: the registry has no login and nothing on
+    # them uses it (task 6f5).
     - ipBlock:
         cidr: 192.168.2.200/32
     - ipBlock:

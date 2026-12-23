@@ -59,8 +59,10 @@ def policy_wg0_sources(root):
                     sources.add(str(cidr.network_address))
         allowed[nodeport] = sources
     # Guard against a vacuous model: relayd ports admit the frontends,
-    # Bridge does not; every receiver admits the r-node mesh addresses.
-    assert '192.168.2.110' in allowed[30001] and '192.168.2.110' not in allowed[30143], allowed
+    # Bridge and (task 6f5) the registry do not; every receiver admits the
+    # r-node mesh addresses.
+    assert '192.168.2.110' in allowed[30222], allowed
+    assert all('192.168.2.110' not in allowed[port] for port in (30001, 30143)), allowed
     assert all('192.168.2.120' in sources for sources in allowed.values()), allowed
     return allowed
 

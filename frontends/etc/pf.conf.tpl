@@ -66,9 +66,9 @@ pass in on vio0 proto udp to (vio0) port 56709 label "svc_wireguard"
 pass out on wg0 proto tcp to { 192.168.2.203 192.168.2.204 } port 80    label "dst_pi_static"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 31637 label "dst_traefik"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30800 label "dst_anki"
-pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30001 label "dst_registry"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30222 label "dst_forgejo_ssh"
 pass out on wg0 proto tcp to { 192.168.2.130 192.168.2.131 192.168.2.132 } port 3900  label "dst_garage"
+pass out on wg0 proto tcp to 192.168.2.203 port 8765  label "dst_motioneye"
 
 # pi2 and pi3 are mesh members only so that the frontends can connect to them.
 # They may open no connection to this host, nor through it to other peers or
