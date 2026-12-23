@@ -17,6 +17,10 @@ spec:
       labels:
         app: protonbridge
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
       - name: nfs-check-data
         image: busybox:1.36.1
@@ -73,6 +77,8 @@ spec:
           mountPath: /bridge-data
       containers:
       - name: protonbridge
+        securityContext:
+          allowPrivilegeEscalation: false
         # Bridge v3 CLI kept open with an attachable TTY so it can run headlessly.
         #
         # Session persists in pass on NFS PVC; subsequent restarts reconnect automatically.
