@@ -671,6 +671,9 @@ func addHTTPSChecks(checks map[string]gogiosCheck, site Site) {
 	if site.HTTPSPort != "" {
 		args = append(args, "-p", site.HTTPSPort)
 	}
+	if site.HTTPSPath != "" {
+		args = append(args, "-u", site.HTTPSPath)
+	}
 	if site.HTTPSStatus != "" {
 		args = append(args, "-e", site.HTTPSStatus)
 	}

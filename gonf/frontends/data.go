@@ -125,8 +125,7 @@ var (
 		"webdav.f3s.buetow.org":  "HTTP/1.1 401",
 		// term's Traefik basicAuth rejects an anonymous request.
 		"term.f3s.buetow.org": "HTTP/1.1 401",
-		// The push relay serves topic endpoints and /v1/health.
-		"ntfy.f3s.buetow.org":     "HTTP/1.1 404",
+		"ntfy.f3s.buetow.org":     "HTTP/1.1 200",
 		"koreader.f3s.buetow.org": "HTTP/1.1 412",
 		"anki.f3s.buetow.org":     "HTTP/1.1 404",
 		"pkgrepo.f3s.buetow.org":  "HTTP/1.1 404",
@@ -137,6 +136,13 @@ var (
 		// relayd answers its own denial with HTTP/1.0.
 		gogiosHost: "HTTP/1.0 403",
 	}
+	// siteHTTPSPaths are the paths HTTPS checks request instead of /. The
+	// push relay's ingress routes only its topics and /v1/health; Traefik
+	// itself answers 404 on /, also when the relay is down (task af5).
+	siteHTTPSPaths = map[string]string{"ntfy.f3s.buetow.org": "/v1/health"}
+	// sitesOffCluster are f3s names whose backend is not in k3s. They stay
+	// up, and stay checked, while the cluster is taken down (task qf5).
+	sitesOffCluster = map[string]bool{"eye.f3s.buetow.org": true}
 	// sitesWithoutHTTPSCheck are served but not HTTPS-checked (ychat speaks
 	// its own protocol behind the TLS relay).
 	sitesWithoutHTTPSCheck = map[string]bool{"ychat.f3s.buetow.org": true}
@@ -144,7 +150,6 @@ var (
 	// table instead of its generic f3s routing.
 	siteRelaydUpstreams = map[string]string{
 		"f3s.buetow.org":          "f3s_static_proxy",
-		"registry.f3s.buetow.org": "f3s_registry",
 		"anki.f3s.buetow.org":     "f3s_anki",
 		// motionEye runs on pi2 (gonf motioneye), not in k3s, so eye
 		// goes straight to pi2's wg0 address and stays up while f3s is off.
@@ -227,10 +232,12 @@ type Site struct {
 	// www./standby. variants and no site checks.
 	FrontendHost bool
 	// F3S marks a site served by the f3s cluster; its checks pause while
-	// the cluster is deliberately taken down.
+	// the cluster is deliberately taken down. False for sitesOffCluster.
 	F3S bool
 	// HTTPSPort is the dedicated TLS port, "" for 443.
 	HTTPSPort string
+	// HTTPSPath is the path the HTTPS check requests, "" for /.
+	HTTPSPath string
 	// HTTPSStatus is the status line the HTTPS check expects, "" for any.
 	HTTPSStatus string
 	// HTTPSCheck is false for a site that is served but not HTTPS-checked.
@@ -248,8 +255,9 @@ type Site struct {
 func SiteFor(name string) Site {
 	site := Site{
 		Name:           name,
-		F3S:            contains(TemplateData().F3SHosts, name),
+		F3S:            contains(TemplateData().F3SHosts, name) && !sitesOffCluster[name],
 		HTTPSPort:      siteHTTPSPorts[name],
+		HTTPSPath:      siteHTTPSPaths[name],
 		HTTPSStatus:    siteHTTPSStatus[name],
 		HTTPSCheck:     !sitesWithoutHTTPSCheck[name],
 		RelaydUpstream: siteRelaydUpstreams[name],
