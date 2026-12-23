@@ -21,6 +21,20 @@ log() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%dT%H:%M:%S')" "$*" | tee -a "$LOG"
 }
 
+# remind_reboot RUNNING INSTALLED: mail the operator when a new kernel starts
+# waiting for a reboot, and again every Monday. Prometheus and Gogios cannot
+# see the router, and cron's own mail stays in the unread local mailbox, where
+# this notice went unnoticed for two weeks (task we5).
+REMINDED=/var/db/unattended-reboot-reminded
+remind_reboot() {
+    if [ "$(cat "$REMINDED" 2>/dev/null)" = "$2" ] && [ "$(date +%u)" != 1 ]; then
+        return 0
+    fi
+    printf 'triggerfish runs an old kernel until someone reboots it.\n\nrunning:   %s\ninstalled: %s\n' "$1" "$2" |
+        mail -s "triggerfish: reboot pending" paul@buetow.org &&
+        printf '%s\n' "$2" > "$REMINDED"
+}
+
 # Retain fd 9 in this shell and its update subprocesses. OpenBSD flock(2)
 # shares the lock across fork/dup, so Perl can acquire it through stdin and
 # exit while this shell keeps it held. The kernel releases it after the
@@ -56,6 +70,9 @@ base)
     ondisk=$(what /bsd 2>/dev/null | grep -m1 OpenBSD | sed 's/^[[:space:]]*//')
     if [ -n "$booted" ] && [ -n "$ondisk" ] && [ "$booted" != "$ondisk" ]; then
         log "Patched kernel pending: schedule a manual router reboot."
+        remind_reboot "$booted" "$ondisk"
+    else
+        rm -f "$REMINDED"
     fi
     ;;
 pkgs)

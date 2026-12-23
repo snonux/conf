@@ -124,7 +124,7 @@ var (
 		"xplayer.f3s.buetow.org": "HTTP/1.1 401",
 		"webdav.f3s.buetow.org":  "HTTP/1.1 401",
 		// term's Traefik basicAuth rejects an anonymous request.
-		"term.f3s.buetow.org": "HTTP/1.1 401",
+		"term.f3s.buetow.org":     "HTTP/1.1 401",
 		"ntfy.f3s.buetow.org":     "HTTP/1.1 200",
 		"koreader.f3s.buetow.org": "HTTP/1.1 412",
 		"anki.f3s.buetow.org":     "HTTP/1.1 404",
@@ -149,8 +149,8 @@ var (
 	// siteRelaydUpstreams are f3s sites relayd forwards to a dedicated
 	// table instead of its generic f3s routing.
 	siteRelaydUpstreams = map[string]string{
-		"f3s.buetow.org":          "f3s_static_proxy",
-		"anki.f3s.buetow.org":     "f3s_anki",
+		"f3s.buetow.org":      "f3s_static_proxy",
+		"anki.f3s.buetow.org": "f3s_anki",
 		// motionEye runs on pi2 (gonf motioneye), not in k3s, so eye
 		// goes straight to pi2's wg0 address and stays up while f3s is off.
 		"eye.f3s.buetow.org": "f3s_eye",
