@@ -330,6 +330,11 @@ func pfRecoveryPermits(s routerStage) string {
 
 // pfDHCPPermits admits DHCP on the lab port once it is igc1 and on Wi-Fi on
 // igc2 (the ports dhcpInterfaces lists).
+//
+// Before dhcpd offers a dynamic address it pings it, and leaves it alone when
+// something answers. The Wi-Fi zone has the dynamic range, so the router may
+// send that echo request there; without the permit every ping failed with
+// "Permission denied" and an address in use could be handed out (task 0f5).
 func pfDHCPPermits(s routerStage) string {
 	rules := ""
 	if s.lab == "igc1" {
@@ -337,6 +342,7 @@ func pfDHCPPermits(s routerStage) string {
 	}
 	if s.wifi == "igc2" {
 		rules += "pass in on igc2 inet proto udp from any port 68 to { 255.255.255.255, 10.30.0.1 } port 67 keep state\npass out on igc2 inet proto udp from 10.30.0.1 port 67 to any port 68 keep state\n"
+		rules += "pass out on igc2 inet proto icmp from 10.30.0.1 to <wifi> icmp-type echoreq keep state\n"
 	}
 	return rules
 }
