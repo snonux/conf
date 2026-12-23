@@ -7,7 +7,9 @@ a named, bounded sequence with the gates below, or only a canary. There is no
 all-namespace installer. SSH authentication and recovery boot
 configuration are outside this task.
 
-The policy set uses **Ingress only**. It leaves egress unrestricted. Replies to
+The policy set uses **Ingress only**, except for `term-egress` (task ve5):
+the public web shell may not reach the Kubernetes API, etcd, kubelets, Garage
+or other pods. It leaves all other egress unrestricted. Replies to
 allowed connections remain allowed; these policies do not restrict external
 connections initiated by applications, including feed fetches, Syncthing relays,
 Proton Mail, Git remotes or CronJob publishing. New receiving workloads start

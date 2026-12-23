@@ -69,6 +69,9 @@ class Policies(unittest.TestCase):
         cls.inventory = json.loads((ROOT / 'tests/inventory.json').read_text())
         cls.prepared = [p for path in sorted((ROOT / 'namespaces').glob('*/policies.yaml'))
                         for p in yaml.safe_load_all(path.read_text())]
+        # The set is ingress-only but for this one policy, tested on its own.
+        [cls.term_egress] = [p for p in cls.prepared if p['metadata']['name'] == 'term-egress']
+        cls.prepared.remove(cls.term_egress)
         cls.deployed_monitoring = list(yaml.safe_load_all(
             (REPO / 'f3s/prometheus/manifests/prometheus-networkpolicy.yaml').read_text()))
         cls.policies = cls.prepared + cls.deployed_monitoring
@@ -92,6 +95,37 @@ class Policies(unittest.TestCase):
         for policy in self.policies:
             self.assertEqual(policy['spec']['policyTypes'], ['Ingress'])
             self.assertNotIn('egress', policy['spec'])
+
+    def test_term_egress_leaves_out_the_control_plane_and_other_pods(self):
+        policy = self.term_egress
+        self.assertEqual(policy['spec']['policyTypes'], ['Egress'])
+        self.assertEqual(policy['spec']['podSelector'], {'matchLabels': {'app': 'term'}})
+        self.assertNotIn('ingress', policy['spec'])
+
+        def reaches(destination, port, protocol='TCP'):
+            return any((not rule.get('ports') or any(
+                            (p['port'], p['protocol']) == (port, protocol) for p in rule['ports']))
+                       and any(peer_matches(peer, destination, pod('services', {})) for peer in rule['to'])
+                       for rule in policy['spec']['egress'])
+
+        # A pod is matched by its labels and by its address.
+        def target(namespace, labels):
+            return {**pod(namespace, labels), 'ip': '10.42.1.7'}
+
+        node, mesh, internet = ({'ip': ip} for ip in ('10.20.0.120', '192.168.2.121', '1.1.1.1'))
+        for host in (node, mesh, {'ip': '10.20.0.130'}, {'ip': '192.168.2.110'}):
+            self.assertTrue(reaches(host, 22))
+            for port in (6443, 2379, 10250, 3900, 30001, 2049):
+                self.assertFalse(reaches(host, port), (host, port))
+        self.assertFalse(reaches({'ip': '10.43.0.1'}, 443))
+        for router in ('10.20.0.1', '10.30.0.1'):
+            self.assertFalse(reaches({'ip': router}, 22))
+        self.assertTrue(reaches(internet, 443))
+        self.assertTrue(reaches(target('kube-system', {'k8s-app': 'kube-dns'}), 53, 'UDP'))
+        self.assertTrue(reaches(target('services', {'app': 'forgejo'}), 2222))
+        self.assertTrue(reaches(target('services', {'app': 'protonbridge'}), 143))
+        self.assertFalse(reaches(target('services', {'app': 'miniflux-postgres'}), 5432))
+        self.assertFalse(reaches(target('monitoring', PROM), 9090))
 
     def test_every_allow_has_destinations_sources_and_ports(self):
         for policy in self.prepared:

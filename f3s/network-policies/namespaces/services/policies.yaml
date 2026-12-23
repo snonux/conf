@@ -477,6 +477,94 @@ spec:
     - protocol: TCP
       port: 7681
 ---
+# The one egress policy of the set (task ve5). term is a public web shell with
+# passwordless sudo, so whoever gets past its login must not reach the
+# Kubernetes API, etcd, kubelets, Garage or other services' pods. Allowed is
+# what the shell is for: DNS, its git server and mail bridge, SSH and web on
+# the lab and mesh, and the Internet. A Service address is translated before
+# this filter runs, so 10.43.0.1:443 counts as a node's port 6443.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: term-egress
+  namespace: services
+  annotations:
+    argocd.argoproj.io/sync-wave: '-1'
+spec:
+  podSelector:
+    matchLabels:
+      app: term
+  policyTypes:
+  - Egress
+  egress:
+  - to:
+    - podSelector:
+        matchLabels:
+          k8s-app: kube-dns
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: UDP
+      port: 53
+    - protocol: TCP
+      port: 53
+  - to:
+    - podSelector:
+        matchLabels:
+          app: forgejo
+    ports:
+    - protocol: TCP
+      port: 2222
+  - to:
+    - podSelector:
+        matchLabels:
+          app: protonbridge
+    ports:
+    - protocol: TCP
+      port: 143
+    - protocol: TCP
+      port: 25
+  - to:
+    - podSelector:
+        matchLabels:
+          app.kubernetes.io/name: traefik
+          app.kubernetes.io/instance: traefik-kube-system
+      namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: kube-system
+    ports:
+    - protocol: TCP
+      port: 8000
+    - protocol: TCP
+      port: 8443
+  # Lab and mesh hosts, but not the router.
+  - to:
+    - ipBlock:
+        cidr: 10.20.0.0/24
+        except:
+        - 10.20.0.1/32
+    - ipBlock:
+        cidr: 192.168.2.0/24
+    ports:
+    - protocol: TCP
+      port: 22
+    - protocol: TCP
+      port: 2
+    - protocol: TCP
+      port: 80
+    - protocol: TCP
+      port: 443
+  - to:
+    - ipBlock:
+        cidr: 0.0.0.0/0
+        except:
+        - 10.0.0.0/8
+        - 100.64.0.0/10
+        - 169.254.0.0/16
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
