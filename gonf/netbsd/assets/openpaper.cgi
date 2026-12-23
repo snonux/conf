@@ -227,7 +227,7 @@ main() {
 		fail "405 Method Not Allowed" method
 		;;
 	esac
-	list=$(/usr/bin/mktemp /var/openpaper/log/pick.XXXXXX) || {
+	list=$(/usr/bin/mktemp /var/openpaper/tmp/pick.XXXXXX) || {
 		log_request "$addr" 503 - 1
 		fail "503 Service Unavailable" empty
 	}

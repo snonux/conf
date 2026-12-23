@@ -35,7 +35,7 @@ func (OpenPaper) DescCGI() string {
 }
 
 func (OpenPaper) DescDirs() string {
-	return "Creates /var/openpaper (0755 root:wheel) and /var/openpaper/log (0750 _httpd:_httpd)"
+	return "Creates /var/openpaper, its log directory and the CGI's scratch one"
 }
 
 func (OpenPaper) DescLog() string {

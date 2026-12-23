@@ -16,7 +16,7 @@ import (
 // Findings behind this recipe (audit item 12, f3s/docs/audit-2026-09-25.md):
 //   - The ~900 "Communications with UPS lost/restored" mails on f2 (similar
 //     counts on f1 and f3) were no network flapping: every lost/restored pair
-//     lines up with f0 going down or coming up (nightly power-off, morning
+//     lines up with f0 going down or coming up (evening power-off, morning
 //     power-on with the clients polling before f0's apcupsd is up, daytime f0
 //     reboots), and a client that stays up while f0 is off repeats "lost"
 //     every 10 minutes. The clients' commfailure/commok scripts therefore stop

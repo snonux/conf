@@ -18,6 +18,7 @@ type OpenPaper struct{ RequiresRoot }
 const (
 	openPaperRoot  = "/var/openpaper"
 	openPaperLog   = "/var/openpaper/log"
+	openPaperTmp   = "/var/openpaper/tmp"
 	openPaperCGI   = "/usr/local/libexec/cgi-bin/openpaper"
 	openPaperAllow = "/var/openpaper/frames"
 	// NetBSD newsyslog.conf: path, owner, mode, count, size, hours, flags.
@@ -28,12 +29,19 @@ const (
 	openPaperNewsyslog = "/var/openpaper/log/access.log\t_httpd:_httpd\t640  8    1024 168  ZN"
 )
 
-// Dirs creates /var/openpaper (0755 root:wheel) and /var/openpaper/log
-// (0750 _httpd:_httpd). Dir, not EnsureDir, so an existing directory
-// converges to this owner. openpaper-l is left alone.
+// Dirs creates /var/openpaper, its log directory and the CGI's scratch one.
+//
+// The log directory is root's (0750 root:_httpd): newsyslog rotates there as
+// root and follows symlinks when it chmods and chowns the old generations, so
+// a directory the web user could write to would hand it any root file (task
+// nf5). The CGI only appends to the existing log; its temp files go to
+// /var/openpaper/tmp (0700 _httpd:_httpd), which no root job touches. Dir,
+// not EnsureDir, so an existing directory converges to this owner.
+// openpaper-l is left alone.
 func (OpenPaper) Dirs() {
 	Dir(openPaperRoot, RootOwned)
-	Dir(openPaperLog, Perm(0o750, "_httpd:_httpd"))
+	Dir(openPaperLog, Perm(0o750, "root:_httpd"))
+	Dir(openPaperTmp, Perm(0o700, "_httpd:_httpd"))
 }
 
 // OptsAllow records the directories before the allowlist file.

@@ -25,7 +25,7 @@ import (
 // Nothing here restarts k3s. k3s reads these files only at start, and the
 // three control-plane members deploy in parallel: restarting all of them at
 // once drops etcd quorum. A change applies at the next boot (the r-VMs go
-// down with the nightly f-host power-off) or by a manual rolling restart,
+// down whenever someone powers the f-hosts off, on no schedule) or by a manual rolling restart,
 // one node at a time: systemctl restart k3s on one node, wait until it is
 // Ready, etcd has a leader (curl -s 127.0.0.1:2381/metrics | grep
 // etcd_server_has_leader) and all pods run, then the next node.

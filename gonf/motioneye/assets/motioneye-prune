@@ -1,35 +1,58 @@
 #!/usr/bin/env bash
 # Managed by gonf (motioneye_prune). Keeps motionEye's pictures on pi2's SD
 # card bounded: deletes the oldest files under the media directory while it
-# holds more than MAX_MB or the root filesystem has less than MIN_FREE_MB
-# free, then removes empty day directories. motionEye's own cleanup (30 days,
-# every 12 hours) still applies; this is the size bound.
+# holds more than MAX_MB, or while the root filesystem has less than
+# MIN_FREE_MB free and the media still holds more than KEEP_MB. Then it
+# removes empty day directories. motionEye's own cleanup (30 days, every 12
+# hours) still applies; this is the size bound.
+#
+# KEEP_MB: when something else fills the card, deleting every picture does not
+# help and loses those not uploaded yet. The run then fails, which systemd and
+# the journal show, instead of emptying the directory.
 set -euo pipefail
 
-readonly MEDIA=/home/paul/motioneye/media
+readonly MEDIA=${MOTIONEYE_PRUNE_MEDIA:-/home/paul/motioneye/media}
 readonly MAX_MB=${MOTIONEYE_PRUNE_MAX_MB:-2048}
 readonly MIN_FREE_MB=${MOTIONEYE_PRUNE_MIN_FREE_MB:-4096}
+readonly KEEP_MB=${MOTIONEYE_PRUNE_KEEP_MB:-512}
 
 used_mb() { du -sm "$MEDIA" | cut -f1; }
 free_mb() { df -Pm / | awk 'NR == 2 { print $4 }'; }
+disk_short() { (( $(free_mb) < MIN_FREE_MB )); }
 
 too_full() {
-    (( $(used_mb) > MAX_MB || $(free_mb) < MIN_FREE_MB ))
+    local used
+    used=$(used_mb)
+    (( used > MAX_MB )) || { (( used > KEEP_MB )) && disk_short; }
+}
+
+# delete_oldest N: delete the N oldest files and print how many were deleted.
+# find deletes them itself, by inode number: it walks real directories only,
+# so a directory the container swaps for a symlink cannot redirect this root
+# job to files elsewhere, as "rm PATH" could.
+delete_oldest() {
+    local -a inodes expr=()
+    local inode
+    mapfile -t inodes < <(find "$MEDIA" -xdev -type f -printf '%T@ %i\n' | sort -n | head -n "$1" | cut -d' ' -f2)
+    (( ${#inodes[@]} )) || { echo 0; return; }
+    for inode in "${inodes[@]}"; do expr+=(-o -inum "$inode"); done
+    find "$MEDIA" -xdev -type f \( "${expr[@]:1}" \) -delete -printf x | wc -c
 }
 
 main() {
     [[ -d $MEDIA ]] || exit 0
-    local deleted=0 batch
+    local deleted=0 n
     while too_full; do
-        # The oldest 200 files by modification time, NUL-separated.
-        mapfile -d '' -t batch < <(find "$MEDIA" -type f -printf '%T@ %p\0' |
-            sort -z -n | head -z -n 200 | sed -z 's/^[^ ]* //')
-        (( ${#batch[@]} )) || break
-        rm -f -- "${batch[@]}"
-        deleted=$(( deleted + ${#batch[@]} ))
+        n=$(delete_oldest 200)
+        (( n > 0 )) || break
+        deleted=$(( deleted + n ))
     done
     find "$MEDIA" -mindepth 2 -type d -empty -delete
     echo "motioneye-prune: deleted $deleted files; media $(used_mb) MB (max $MAX_MB), root free $(free_mb) MB (min $MIN_FREE_MB)"
+    if disk_short; then
+        echo "motioneye-prune: root is short of space and the pictures are not the cause" >&2
+        exit 1
+    fi
 }
 
 main "$@"

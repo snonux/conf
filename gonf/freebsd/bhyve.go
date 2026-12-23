@@ -15,7 +15,7 @@ import (
 // Restart policy: nothing here stops, starts or restarts a VM. vm-bhyve reads
 // <vm>.conf once when "vm start" launches the guest (vm-run loads it before
 // its run loop), and rc.conf at boot, so every change takes effect on the next
-// full stop/start of a guest -- in practice the nightly f3sctl power cycle --
+// full stop/start of a guest -- in practice the next f3sctl power cycle --
 // not on a guest-internal reboot. The r0-r2 k3s VMs and f3's rocky VM are
 // deliberately never bounced from gonf.
 //

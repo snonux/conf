@@ -148,8 +148,8 @@ func (Maintenance) NFSMountpointGuard() {
 // ImageGC installs /etc/rancher/k3s/config.yaml.d/50-image-gc.yaml. It does
 // not restart k3s: this task runs on r0-r2 in parallel, and restarting all
 // three control-plane members at once would drop etcd quorum. The r-VMs
-// reboot with the nightly f-host power-off, so the drop-in is live by the next
-// morning; restart k3s by hand, one node at a time, to apply it sooner.
+// reboot with the next f-host power cycle, which has no schedule; restart k3s
+// by hand, one node at a time, to apply it sooner.
 func (Maintenance) ImageGC() {
 	EnsureDir("/etc/rancher/k3s/config.yaml.d", RootOwned)
 	InstallFile("/etc/rancher/k3s/config.yaml.d/50-image-gc.yaml",

@@ -30,7 +30,7 @@ qemu-system-x86_64 \
     -m "$RAM" \
     -smp "$CPUS" \
     -drive file="$DISK",format=qcow2,if=virtio \
-    -netdev user,id=net0,hostfwd=tcp::${SSH_PORT}-:22 \
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:${SSH_PORT}-:22 \
     -device virtio-net-pci,netdev=net0 \
     -display none \
     -serial null \

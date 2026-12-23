@@ -91,7 +91,7 @@ func (Periodic) DescConf() string {
 // Conf enables the daily periodic scrub check -- each pool is scrubbed once
 // its last scrub is older than the threshold, so a scrub missed while a host
 // was off happens on the next daily run -- and turns the weekly locate walk
-// off. A scrub cut by the nightly power-off resumes on the next import, but
+// off. A scrub cut by a power-off resumes on the next import, but
 // may redo up to ~2h of work (ZFS checkpoints scrub progress periodically,
 // not continuously).
 //

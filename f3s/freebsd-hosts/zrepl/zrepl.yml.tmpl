@@ -30,6 +30,16 @@ jobs:
       {{printf "%-31s" (printf "interval: %s" .Interval)}} # {{.IntervalNote}}
     pruning:
       keep_sender:
+        # Manual snapshots (before an upgrade, say) are not zrepl's to prune.
+        # Most carry a user hold, so trying logged an ERROR on every run and
+        # hid real ones (task te5). Whoever takes one also removes it. The
+        # receiver keeps pruning its copies, which have no hold.
+        - type: regex
+          negate: true
+          regex: "^zrepl_.*"
+        # The one held zrepl_ snapshot. Drop this rule when its hold goes.
+        - type: regex
+          regex: "^zrepl_20261017_084600_000$"
         - type: last_n
           count: 10
         - type: grid

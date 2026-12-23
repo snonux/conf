@@ -14,7 +14,7 @@ import (
 //
 // None of them restarts stunnel or remounts NFS: r0-r2 run live pods on the
 // hard mount, and gonf applies to the three nodes in parallel. A changed
-// stunnel.conf or fstab line takes effect with the nightly f-host power cycle
+// stunnel.conf or fstab line takes effect with the next f-host power cycle
 // (or a manual restart, one node at a time).
 
 const (

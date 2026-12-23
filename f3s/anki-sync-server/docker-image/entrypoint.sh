@@ -1,7 +1,6 @@
 #!/bin/sh
 set -o errexit
 set -o nounset
-set -o pipefail
 
 # Default PUID and PGID if not provided
 export PUID=${PUID:-1000}

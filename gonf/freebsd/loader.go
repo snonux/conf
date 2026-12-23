@@ -13,7 +13,7 @@ import (
 // appended when missing.
 //
 // loader.conf is read only at boot, so a change takes effect on the next
-// reboot (the nightly f3sctl power cycle); nothing is reloaded here.
+// reboot (an f3sctl power cycle, say); nothing is reloaded here.
 //
 // Register with OnCluster(cluster.NameFreeBSD); every f-host carries a
 // BaselineHost (its Cryptodev field).

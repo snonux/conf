@@ -91,7 +91,7 @@ func (Base) SSHD() {
 // lvm-nvme.conf with both lines); nvme.conf now holds both and lvm-nvme.conf
 // goes. Only a changed dracut file rebuilds the initramfs, for every
 // installed kernel (--regenerate-all, a plain -f would only rebuild the
-// running one). Nothing reboots: the nightly power cycle boots the new
+// running one). Nothing reboots: the next power cycle boots the new
 // image. With hostonly=no dracut does not copy lvm.conf into the initramfs,
 // so an lvm.conf change needs no rebuild.
 //

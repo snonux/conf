@@ -12,8 +12,8 @@ import (
 // output goes to /var/log/*.log (Periodic.Conf), the unattended-upgrade cron
 // job to its log (Unattended.Cron), the apcupsd clients no longer mail
 // (Apcupsd), and the goprecords upload job pipes its output (curl's error
-// when goprecords is unreachable: 361 of f0's mails, mostly around the
-// nightly power-off) into syslog. RootMail used to add that logger pipe to
+// when goprecords is unreachable: 361 of f0's mails, mostly around
+// f3s power-offs) into syslog. RootMail used to add that logger pipe to
 // the hand-made /etc/crontab line in place; since task lk2 Goprecords owns
 // the job (root's crontab, pipe included) and removes that line, so the
 // rewrite is gone. What remains here is the mailbox itself.

@@ -25,6 +25,12 @@ fi
 case "$2" in
     MASTER)
         logger "CARP state changed to MASTER, starting services"
+        # Without the dataset nfsd would export the empty mountpoint, and the
+        # clients would see every file gone instead of waiting for the server.
+        if [ ! -f /data/nfs/nfs.DO_NOT_REMOVE ]; then
+            logger 'CARP MASTER: /data/nfs is still not mounted; NOT starting NFS'
+            exit 1
+        fi
         # The replicated dataset on f1 must remain read-only even during CARP
         # takeover. This prevents failover writes from diverging the zrepl
         # receiver and breaking subsequent incremental receives.

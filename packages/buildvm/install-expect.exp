@@ -19,7 +19,7 @@ spawn qemu-system-x86_64 \
     -drive file=$disk,format=qcow2,if=virtio \
     -cdrom $iso \
     -boot d \
-    -netdev user,id=net0,hostfwd=tcp::${sshport}-:22 \
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:${sshport}-:22 \
     -device virtio-net-pci,netdev=net0 \
     -nographic
 

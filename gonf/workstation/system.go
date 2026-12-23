@@ -36,7 +36,9 @@ const (
 // by the hyperstack tooling's wg1-setup.sh (~/git/hypr) on every VM create.
 var wireGuardConfigs = List(wireGuardDir+"/wg0.conf", wireGuardDir+"/wg1.conf", wireGuardDir+"/wg2.conf")
 
-func (System) OptsHosts() TaskOptions { return TaskOptions{WhenLinux(), WhenHostnameIn("earth", "zen")} }
+func (System) OptsHosts() TaskOptions {
+	return TaskOptions{WhenLinux(), WhenHostnameIn("earth", "zen")}
+}
 
 // Hosts manages the fleet block of /etc/hosts (earth, zen).
 //
