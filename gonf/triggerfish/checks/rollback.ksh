@@ -1907,6 +1907,13 @@ $old
 $new"
 "$egress/run"
 [[ $(cat "$egress/table") == 2001:db8:b::10 ]]
+# A ruleset larger than the pipe buffer, the NAT66 rule near its top: the
+# helper must still see it (grep -q used to kill pfctl with SIGPIPE, mf5).
+print '2001:db8:a::10' > "$egress/table"
+egress_case "$nat_rule
+$(awk 'BEGIN {for (i = 0; i < 1500; i++) printf "pass in quick on igc2 inet proto tcp from 10.30.0.0/24 to 10.20.0.%d port 22\n", i % 250}')" "$new"
+"$egress/run"
+[[ $(cat "$egress/table") == 2001:db8:b::10 ]] || { print -u2 'egress: large ruleset ignored'; exit 1; }
 # Deprecated old plus new: the new one.
 egress_case "$nat_rule" "$lladdr
  inet6 2001:db8:a::10 prefixlen 64 deprecated autoconf pltime 0 vltime 13000

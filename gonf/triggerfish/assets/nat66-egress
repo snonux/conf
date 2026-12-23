@@ -55,7 +55,10 @@ egress_address() {
 }
 
 # The loaded rules, not merely an existing table, decide whether NAT66 is on.
-referenced() { pfctl -sr | grep -q "nat-to <$TABLE>"; }
+# awk reads the rules to the end: "grep -q" stopped at the match, and once the
+# ruleset outgrew the pipe buffer (16 KB) pfctl died of SIGPIPE, which pipefail
+# reported as "not referenced", so the table silently never changed (mf5).
+referenced() { pfctl -sr | awk -v t="nat-to <$TABLE>" 'index($0, t) {f = 1} END {exit !f}'; }
 
 # Share the rollback journal lock; skip this minute while a rollback runs.
 take_lock() {
