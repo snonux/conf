@@ -477,8 +477,15 @@ host jetkvm-cee6ab4df2f88754 { hardware ethernet 30:52:53:04:a4:4b; fixed-addres
 // the forward-zone clause. do-ip6: no stops unbound from reaching a
 // forwarder over IPv6. AAAA queries that arrive on the IPv4 listeners
 // are still answered.
+//
+// Queries go to the forwarders in plain text. DNS over TLS and an own trust
+// anchor work on this unbound (tried on a spare port, 2026-12-23), but need
+// two things first: router-rollback's validation refuses an
+// auto-trust-anchor-file that does not exist yet, and with a wrong clock at
+// boot no certificate is valid, so ntpd could not look up its servers.
 func profileDNS() string {
-	return `# gonf router profile, applied only by router-rollback. System trust anchor and chroot retain OpenBSD defaults.
+	return `# gonf router profile, applied only by router-rollback. The chroot is OpenBSD's default.
+# No trust anchor: both forwarders validate DNSSEC, unbound here does not.
 server:
  interface: 127.0.0.1
  interface: 10.20.0.1
