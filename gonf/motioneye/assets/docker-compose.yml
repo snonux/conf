@@ -10,6 +10,11 @@ services:
     image: ghcr.io/motioneye-project/motioneye:0.44.0@sha256:7da31d62e6c46ee8b61280f872801e429ec6f3db81bb23aca11c83863939cade
     container_name: motioneye
     network_mode: host
+    # The entrypoint chowns its run directory and starts motionEye through
+    # su; nothing else needs a capability (task df5).
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID]
+    security_opt: ["no-new-privileges:true"]
     environment:
       TZ: Europe/Sofia
     volumes:
