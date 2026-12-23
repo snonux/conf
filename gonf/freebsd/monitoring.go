@@ -114,6 +114,20 @@ func (Monitoring) SMART() {
 	CronAt("smart-metrics", "17 * * * *", "/usr/local/bin/smart_metrics.sh", DependsOn(script))
 }
 
+// OptsLink records the textfile directory first.
+func (Monitoring) OptsLink() TaskOptions {
+	return TaskOptions{Needs(Monitoring.NodeExporter)}
+}
+
+// Link exports the negotiated speed of the LAN port every minute.
+//
+// The alert is in f3s/prometheus/manifests/link-alerts.yaml.
+func (Monitoring) Link() {
+	script := InstallFile("/usr/local/bin/link_metrics.sh",
+		paths.FHostAsset("node-exporter/link_metrics.sh"), RootExec)
+	CronAt("link-metrics", "* * * * *", "/usr/local/bin/link_metrics.sh", DependsOn(script))
+}
+
 // OptsKernelRebootMetrics records the textfile collector before kernel monitoring.
 func (Monitoring) OptsKernelRebootMetrics() TaskOptions {
 	return TaskOptions{Needs(Monitoring.NodeExporter)}

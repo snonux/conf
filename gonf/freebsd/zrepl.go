@@ -159,11 +159,18 @@ func (Zrepl) OptsConfig() TaskOptions {
 // running (zrepl_enable="YES", as all four hosts had it). WithValidation
 // runs "zrepl configcheck" on a candidate next to the live file; a failing
 // check keeps the live file and fires no restart.
+//
+// The rc script sends every line to syslog at one priority, "alert" by
+// default. That put thousands of lines an hour into /var/log/messages, the
+// console and the kernel's message buffer, so a lost network link or a panic
+// was rotated away within hours (task 3f5). At "info" they reach only
+// /var/log/zrepl.log, through the package's syslog.d file.
 func (Zrepl) Config() {
 	EachHostNamed(func(host string, jobs ZreplJobs) {
 		conf := File(zreplConf, WithContentFrom(renderZrepl(host, jobs)),
 			WithValidation("zrepl", List("configcheck", "--config", CandidatePath)),
 			RootOwned)
-		Service("zrepl", WithRestart, OnChange(conf))
+		priority := File(rcConf, WithShellVar("zrepl_priority", "info"), RootOwned, WithName("rc-conf-zrepl"))
+		Service("zrepl", WithRestart, OnChange(conf, priority))
 	})
 }

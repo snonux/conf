@@ -1,0 +1,26 @@
+# LAN port of the FreeBSD hosts (task 3f5).
+# Metric: f3s/freebsd-hosts/node-exporter/link_metrics.sh, every minute.
+#
+# A port that falls back to 100 Mbit/s still works, so nothing else shows it.
+# It is the sign of a bad cable or plug, and the renegotiation takes the host
+# off the network for seconds, long enough for etcd to lose its leader.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: link-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+spec:
+  groups:
+    - name: link
+      rules:
+        - alert: HostLinkSlow
+          expr: node_link_speed_mbits < 1000
+          for: 10m
+          labels:
+            severity: warning
+            component: network
+          annotations:
+            summary: "{{ $labels.device }} on {{ $labels.instance }} runs at {{ $value }} Mbit/s instead of 1000"
+            description: "Reseat or replace the network cable, try another switch port, then check: ifconfig {{ $labels.device }}"

@@ -60,6 +60,10 @@ func (Monitoring) DescKernelRebootMetrics() string {
 	return "Installs a read-only pending-kernel check and five-minute cron"
 }
 
+func (Monitoring) DescLink() string {
+	return "Exports the negotiated speed of the LAN port every minute"
+}
+
 func (Monitoring) DescPackage() string { return "Installs node_exporter" }
 
 func (Monitoring) DescSMART() string {
