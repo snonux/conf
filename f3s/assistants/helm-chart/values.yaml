@@ -7,8 +7,8 @@ assistants:
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261224-2"
-    digest: "sha256:8a3f3ce548f34f32b3c9eaddf1cff2c6d357f1d8586238cc4d9a8145aa2b344e"
+    tag: "20261224-3"
+    digest: "sha256:dff7133a4b0eb2483c6292c91d0d6c97d615c8aabf626900733257d86905211e"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -49,7 +49,15 @@ assistants:
         # foostore Infra/assistants/mail-config, field Notes.
         secretKeyRef: {name: assistants-mail, key: config}
     - {name: ASSISTANTS_CONFIRM_PUSH_ORIGIN, value: "https://ntfy.f3s.buetow.org"}
-    - {name: ASSISTANTS_WEB_SEARCH_URL, value: "http://assistants-search.services.svc.cluster.local:8080/search"}
+    # Web search, in this order: the server goes on to the next when one
+    # fails and stays there until it restarts. DuckDuckGo now and then
+    # answers the home address with a CAPTCHA. The last one needs no
+    # SearXNG, so it also covers that pod being down.
+    - name: ASSISTANTS_WEB_SEARCH_URL
+      value: >-
+        http://assistants-search.services.svc.cluster.local:8080/search?engines=duckduckgo
+        http://assistants-search.services.svc.cluster.local:8080/search?engines=yahoo
+        https://api.mwmbl.org/api/v2/search/
 
   # The clock times of scheduled tasks ("daily at 07:30") are in this zone.
   timezone: Europe/Sofia

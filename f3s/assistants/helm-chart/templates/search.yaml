@@ -1,3 +1,14 @@
+{{- define "assistants-search.settings" -}}
+use_default_settings:
+  engines:
+    keep_only: [duckduckgo, yahoo]
+search:
+  formats: [json]
+server:
+  public_instance: false
+  limiter: false
+  image_proxy: false
+{{- end -}}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -5,15 +16,7 @@ metadata:
   namespace: services
 data:
   settings.yml: |
-    use_default_settings:
-      engines:
-        keep_only: [duckduckgo]
-    search:
-      formats: [json]
-    server:
-      public_instance: false
-      limiter: false
-      image_proxy: false
+    {{- include "assistants-search.settings" . | nindent 4 }}
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -27,6 +30,9 @@ spec:
   template:
     metadata:
       labels: {app: assistants-search}
+      annotations:
+        # SearXNG reads its settings once: a change must restart it.
+        checksum/settings: {{ include "assistants-search.settings" . | sha256sum }}
     spec:
       automountServiceAccountToken: false
       securityContext:
