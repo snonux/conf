@@ -44,14 +44,15 @@ cd ~/git/conf/f3s/shuriken
 just build-push      # -> r0.lan.buetow.org:30001/shuriken:<TAG>, run on rocky
 ```
 
-Pods pull `registry.lan.buetow.org:30001/shuriken:0.14.2`
-(shuriken 0.14.2 on the digest-pinned Alpine 3.24.4 base: header credit
-links https://git.buetow.org/shuriken.sh, 2026-12-04; earlier tags: task 744
-base pin, ds4 apk refresh 0.14.1-runtime20261203). Tags are
-immutable: for a new release or a base/package refresh, build under a NEW
-tag and bump `TAG` in `docker-image/Justfile`, chart `appVersion` and both
-CronJob `image:` lines together (the unit tests check they agree). The
-image carries rsync and openssh-client, no jq.
+Both CronJobs use `registry.lan.buetow.org:30001/shuriken:0.14.3`
+on Alpine 3.24.4. This release encodes photo filenames in links and image
+URLs, including names with `#`, `?` and `%`. The manifest digest is
+`sha256:91531162a87326c63dd4fa44da9342dab6f5f7079056153f141a831901a241c8`. The previous tag `0.14.2` remains available for rollback.
+
+Tags are immutable. For a new release or a base package refresh, build
+under a new tag and update `TAG` in `docker-image/Justfile`, the chart's
+`appVersion` and both CronJob images together. The unit tests check they
+agree. The image carries rsync and openssh-client, no jq.
 
 ## Storage
 
