@@ -379,3 +379,59 @@ func TestRunUnknownKeepsState(t *testing.T) {
 		t.Fatalf("after outage: %v %q, want the first-seen time kept", got.Level, got.Line)
 	}
 }
+
+// TestRunIncompleteStatusKeepsState covers a db/status answer without the
+// folder's state or a counter. It proves nothing about the folder, so it must
+// neither pass as in sync nor restart the escalation clock.
+func TestRunIncompleteStatusKeepsState(t *testing.T) {
+	t0 := time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC)
+	tests := []struct{ name, status, missing string }{
+		{"null", `null`, "state"},
+		{"empty object", `{}`, "state"},
+		{"empty state", `{"state":"","needTotalItems":0,"needBytes":0,"errors":0}`, "state"},
+		{"no needTotalItems", `{"state":"idle","needBytes":0,"errors":0}`, "needTotalItems"},
+		{"null needBytes", `{"state":"idle","needTotalItems":0,"needBytes":null,"errors":0}`, "needBytes"},
+		{"no error counter", `{"state":"idle","needTotalItems":0,"needBytes":0}`, "pullErrors"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fake := syncingOnly(t)
+			syncing := fake.statuses["music-1"]
+			srv := httptest.NewServer(&fake)
+			defer srv.Close()
+			cfg := baseConfig(t, srv.URL)
+			cfg.StateDir, cfg.EscalateAfter = t.TempDir(), time.Hour
+
+			if got := Run(context.Background(), cfg, t0); got.Level != Warning {
+				t.Fatalf("first run: %v %q", got.Level, got.Line)
+			}
+			fake.statuses["music-1"] = tt.status
+			want := "SYNCTHING UNKNOWN: folder music-1: decode /rest/db/status: missing " + tt.missing
+			if got := Run(context.Background(), cfg, t0.Add(30*time.Minute)); got.Level != Unknown || got.Line != want {
+				t.Errorf("incomplete status: got %v %q, want %q", got.Level, got.Line, want)
+			}
+			fake.statuses["music-1"] = syncing
+			got := Run(context.Background(), cfg, t0.Add(90*time.Minute))
+			if got.Level != Critical || !strings.Contains(got.Line, "since 1h30m (escalated)") {
+				t.Errorf("next run: got %v %q, want the first-seen time kept", got.Level, got.Line)
+			}
+		})
+	}
+}
+
+// TestRunStatusNeedsOneErrorCounter: pullErrors and errors are two names for
+// one counter, so a status with either of them is complete.
+func TestRunStatusNeedsOneErrorCounter(t *testing.T) {
+	for _, counter := range []string{"pullErrors", "errors"} {
+		t.Run(counter, func(t *testing.T) {
+			srv := httptest.NewServer(fakeSyncthing{
+				folders:  `[{"id":"a"}]`,
+				statuses: map[string]string{"a": `{"state":"idle","needTotalItems":0,"needBytes":0,"` + counter + `":0}`},
+			})
+			defer srv.Close()
+			if got := Run(context.Background(), baseConfig(t, srv.URL), time.Now()); got.Level != OK {
+				t.Errorf("got %v %q, want OK", got.Level, got.Line)
+			}
+		})
+	}
+}

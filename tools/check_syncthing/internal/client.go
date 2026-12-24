@@ -35,6 +35,34 @@ type FolderStatus struct {
 	Errors         int64  `json:"errors"`
 }
 
+// UnmarshalJSON rejects a status, null included, that lacks a field the
+// verdict rests on. Decoded as zero, the missing field would pass for a
+// folder in sync: a false OK that also clears its escalation history. The
+// error text is optional, and one of pullErrors and errors is enough.
+func (s *FolderStatus) UnmarshalJSON(data []byte) error {
+	type plain FolderStatus // without this method, so decoding does not recurse
+	if err := json.Unmarshal(data, (*plain)(s)); err != nil {
+		return err
+	}
+	// The struct cannot tell a missing counter from a zero one; here a
+	// missing or null field is nil.
+	var fields map[string]any
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	switch {
+	case s.State == "":
+		return errors.New("missing state")
+	case fields["needTotalItems"] == nil:
+		return errors.New("missing needTotalItems")
+	case fields["needBytes"] == nil:
+		return errors.New("missing needBytes")
+	case fields["pullErrors"] == nil && fields["errors"] == nil:
+		return errors.New("missing pullErrors")
+	}
+	return nil
+}
+
 // Device is the subset of a /rest/config/devices entry the check uses.
 type Device struct {
 	ID   string `json:"deviceID"`
