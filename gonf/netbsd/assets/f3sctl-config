@@ -1,36 +1,28 @@
 #!/bin/sh
-# Plain apply path for the fleet's owned endpoint files (conf task a74).
-#
-# The existing gonf owners call this after they publish a candidate:
-#   apply hosts         merge /usr/local/etc/gonf-fleet-hosts into /etc/hosts
-#   adopt controller    record that the live f3sctl.json is still owned
-#   apply controller    publish f3sctl.json.gonf-candidate
-#
-# Task a74 retired the migration-era trial machinery (arm/confirm/rollback
-# leases, the every-minute watchdog cron and the boot restore hooks). "boot"
-# and "watchdog" stay as successful no-ops so that a hook not yet removed
-# (OpenBSD /etc/rc runs "gonf-endpoint-migration boot || exit 1", a stopped
-# host that has not run its *_endpoints_retire task) can never fail a boot or
-# mail cron errors. Never print configuration contents.
+# Publish f3sctl's configuration on pi0/pi1 without losing a hand-edited one
+# (netbsd.Controller.Config runs this):
+#   adopt   record that the live f3sctl.json is still a file gonf published
+#   apply   publish f3sctl.json.gonf-candidate
+# Never print configuration contents.
 set -eu
 umask 077
-PATH=/usr/local/sbin:/usr/local/bin:/usr/pkg/sbin:/usr/pkg/bin:/sbin:/bin:/usr/sbin:/usr/bin
+PATH=/sbin:/bin:/usr/sbin:/usr/bin
 export PATH
-case "$(uname -s)" in Linux) state=/var/lib/gonf-endpoint-migration ;; *) state=/var/db/gonf-endpoint-migration ;; esac
 action=${1:-}
-profile=${2:-}
 
 controller=/usr/local/etc/f3sctl.json
-# The owner's staging files (named .triggerfish-{candidate,legacy} until
-# task f74): the candidate it publishes and the pre-gonf legacy input.
+# The owner's staging files: the candidate it publishes and the pre-gonf
+# legacy input.
 candidate=$controller.gonf-candidate
 legacy=$controller.gonf-legacy
-# Copy of the live controller file taken while it was still an owned
-# candidate (adopt), so that apply accepts it after the owner has published
-# a newer candidate. A hand-edited file is never recorded, so it stays refused.
+# Copy of the live file taken while it was still an owned candidate (adopt),
+# so that apply accepts it after the owner has staged a newer candidate. A
+# hand-edited file is never recorded, so it stays refused. The directory
+# keeps the name of the helper that did this for the whole fleet once.
+state=/var/db/gonf-endpoint-migration
 owned=$state/controller-owned
 
-fail() { printf '%s\n' "endpoint apply refused: $1" >&2; exit 1; }
+fail() { printf '%s\n' "f3sctl configuration refused: $1" >&2; exit 1; }
 
 temporary=
 trap '[ -z "$temporary" ] || rm -f "$temporary"' 0
@@ -48,7 +40,6 @@ copy_file() {
     cat "$source" > "$temporary"
     mv "$temporary" "$destination"
     temporary=
-    if command -v restorecon >/dev/null 2>&1; then restorecon "$destination" >/dev/null; fi
 }
 
 # private_state creates the root-only state directory, refusing a symlink.
@@ -58,28 +49,23 @@ private_state() {
     chmod 700 "$state"
 }
 
-# is_owned succeeds when the live controller file is byte-identical to the
-# legacy input, the current candidate or the adopted copy.
+# is_owned succeeds when the live file is byte-identical to the legacy input,
+# the current candidate or the adopted copy.
 is_owned() {
     cmp -s "$controller" "$legacy" || cmp -s "$controller" "$candidate" ||
         { [ -f "$owned" ] && [ ! -L "$owned" ] && cmp -s "$controller" "$owned"; }
 }
 
-case "$action" in
-    boot|watchdog) exit 0 ;;
-esac
 [ "$(id -u)" = 0 ] || fail 'root required'
-case "$action:$profile" in
-    apply:hosts)
-        exec /usr/local/sbin/gonf-fleet-hosts apply /usr/local/etc/gonf-fleet-hosts ;;
-    adopt:controller)
+case "$action" in
+    adopt)
         # Runs before the owner installs a new candidate. Recording an
         # unowned (custom) file would launder it, so only owned bytes are kept.
         private_state
         if [ -f "$controller" ] && [ ! -L "$controller" ] && is_owned; then
             copy_file "$controller" "$owned"
         fi ;;
-    apply:controller)
+    apply)
         [ -f "$controller" ] && is_owned || fail 'custom controller settings require a merged candidate'
         copy_file "$candidate" "$controller"
         # Record the published bytes at once, so the owner's next run finds

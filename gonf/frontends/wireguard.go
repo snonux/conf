@@ -45,20 +45,14 @@ func (WireGuard) DescPerms() string {
 	return "WireGuard: " + wireguardDir + " 0700, wg0.conf 0600 root:wheel, no group/other bits on other non-.pub files (content stays wireguardmeshgenerator's)"
 }
 
-// Perms converges only modes. Every resource waits for the path to exist,
-// so gonf never creates the directory or an empty wg0.conf ahead of the
-// generator, and EnsureFile keeps the file's bytes. The dated backup names
-// differ per host and run, so wireguard.StripGroupOther sweeps
-// group/other bits off every regular file but the public keys instead of
-// naming them; it only runs while such a file exists. The guards are sequential rather than nested: each When fragment is its
-// own recipe scope.
+// Perms converges only modes: gonf never creates the directory or an empty
+// wg0.conf ahead of the generator, and EnsureFile keeps the file's bytes. The
+// dated backup names differ per host and run, so wireguard.StripGroupOther
+// sweeps group/other bits off every regular file but the public keys instead
+// of naming them; it only runs while such a file exists.
 func (WireGuard) Perms() {
-	WhenPathExists(wireguardDir, func() {
-		Dir(wireguardDir, RootPrivate)
-	})
-	WhenPathExists(wireguardConf, func() {
-		EnsureFile(wireguardConf, RootPrivate)
-	})
+	Dir(wireguardDir, RootPrivate, IfExists)
+	EnsureFile(wireguardConf, RootPrivate, IfExists)
 	WhenPathExists(wireguardDir, func() {
 		wireguard.StripGroupOther(wireguardDir)
 	})

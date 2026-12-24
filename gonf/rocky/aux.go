@@ -62,19 +62,6 @@ func AuxAddress(host string, h StatusHost) (string, bool) {
 	return a.String(), true
 }
 
-// auxSSHDCheck validates a candidate drop-in together with the live sshd
-// configuration: it copies the main file and the existing drop-ins to a
-// temporary directory, points the main file's Include there, adds the
-// candidate and runs sshd -t on the copy. A failed check keeps the file and
-// sshd unchanged, so a later reboot cannot start sshd with it. It does not
-// catch a mistyped ListenAddress: with ip_nonlocal_bind, any address binds.
-const auxSSHDCheck = `d=$(mktemp -d); trap 'rm -rf "$d"' EXIT
-sed "s#^Include /etc/ssh/sshd_config.d/\*\.conf#Include $d/*.conf#" /etc/ssh/sshd_config > "$d/main"
-grep -q "^Include $d/" "$d/main"
-for f in /etc/ssh/sshd_config.d/*.conf; do [ "$f" = ` + auxSSHD + ` ] || cp "$f" "$d/"; done
-cp "$1" "$d/10-aux-listen.conf"
-/usr/sbin/sshd -t -f "$d/main"`
-
 // OptsListen keeps sshd changes out of routine runs.
 func (Aux) OptsListen() TaskOptions {
 	return TaskOptions{Operational()}
@@ -86,9 +73,11 @@ func (Aux) OptsListen() TaskOptions {
 // Listen installs a sysctl file with ip_nonlocal_bind for IPv4 and IPv6, so
 // sshd and others can bind specific addresses at boot before NetworkManager
 // has configured them (or while IPv6 DAD runs). The sshd drop-in comes from
-// pis/<host>/aux/sshd.conf; it is checked with the live configuration
-// before it is installed, and sshd restarts only after "sshd -t" passed.
-// Arm a rollback timer before running it.
+// pis/<host>/aux/sshd.conf. "sshd -t" checks the whole configuration with it;
+// when that fails, the old drop-in comes back and sshd is not restarted, so a
+// later reboot cannot start sshd with it either. It does not catch a mistyped
+// ListenAddress: with ip_nonlocal_bind, any address binds. Arm a rollback
+// timer before running it.
 func (Aux) Listen() {
 	EachHostNamed(func(host string, h StatusHost) {
 		conf, ok := AuxSecret(host, h, "sshd.conf")
@@ -96,10 +85,10 @@ func (Aux) Listen() {
 			return
 		}
 		sysctl := File(auxSysctl, WithContent("net.ipv4.ip_nonlocal_bind = 1\nnet.ipv6.ip_nonlocal_bind = 1\n"), RootOwned)
-		Sh("sysctl -p "+auxSysctl, OnChange(sysctl))
-		dropIn := File(auxSSHD, WithContent(conf), RootPrivate, DependsOn(sysctl),
-			WithValidation("sh", List("-ec", auxSSHDCheck, "sshd-check", CandidatePath)))
-		Sh("sh -ec '/usr/sbin/sshd -t && systemctl restart sshd'", OnChange(dropIn))
+		bindable := Sh("sysctl -p "+auxSysctl, OnChange(sysctl))
+		dropIn := File(auxSSHD, WithContent(conf), RootPrivate, DependsOn(bindable),
+			WithLiveValidation("/usr/sbin/sshd", List("-t")))
+		Service("sshd", WithRestart, OnChange(dropIn))
 	})
 }
 

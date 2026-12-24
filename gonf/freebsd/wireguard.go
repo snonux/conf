@@ -53,19 +53,13 @@ func (WireGuard) DescPerms() string {
 	return "WireGuard: " + wireguardDir + " 0700 and wg0.conf/wg0.key/wg0.conf.bak 0600 root:wheel when present (content stays wireguardmeshgenerator's)"
 }
 
-// Perms converges only modes and ownership. Every resource is guarded by
-// WhenPathExists, so gonf never creates the directory or an empty wg0.conf
-// ahead of the generator, and EnsureFile keeps each file's bytes. The guards
-// are sequential rather than nested: each When fragment is its own recipe
-// scope.
+// Perms converges only modes and ownership: gonf never creates the directory or
+// an empty wg0.conf ahead of the generator, and EnsureFile keeps each file's
+// bytes.
 func (WireGuard) Perms() {
-	WhenPathExists(wireguardDir, func() {
-		Dir(wireguardDir, RootPrivate)
-	})
+	Dir(wireguardDir, RootPrivate, IfExists)
 	for _, path := range wireguardSecretFiles {
-		WhenPathExists(path, func() {
-			EnsureFile(path, RootPrivate)
-		})
+		EnsureFile(path, RootPrivate, IfExists)
 	}
 }
 
@@ -87,8 +81,7 @@ func (WireGuard) DescService() string {
 func (WireGuard) Service() {
 	Package("wireguard-tools")
 	WhenPathExists(wireguardConf, func() {
-		rc := File(rcConf, WithShellVar("wireguard_interfaces", "wg0"),
-			RootOwned, WithName("rc-conf-wireguard"))
+		rc := RcConf(List("wireguard_interfaces", "wg0"))
 		Service("wireguard", DependsOn(rc))
 	})
 }

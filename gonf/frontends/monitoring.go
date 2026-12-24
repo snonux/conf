@@ -65,10 +65,7 @@ type Monitoring struct{ RequiresRoot }
 // unquoted, or otherwise differently-formed legacy assignment is replaced in
 // place instead of staying beside the current line as a duplicate, so this
 // also covers a quoted/unquoted or stale-URL variant Rex might have left
-// behind, without ever needing to know its exact prior form. The mode and
-// ownership are explicit (0644 root:wheel, as on both frontends) because a
-// line edit without WithMode applies gonf's 0640 default even when the line
-// is already present.
+// behind, without ever needing to know its exact prior form.
 func (Monitoring) PkgRepo() {
 	line := WithKeyedLine("export PKG_PATH=", `export PKG_PATH="installpath:`+customOpenBSDPackages+`"`)
 	File("/root/.profile", line, RootOwned)
@@ -128,28 +125,24 @@ func (Monitoring) OptsSyncthingState() TaskOptions {
 // It requires the managed directory and both regular files to exist and
 // changes no package, configuration, schedule or running service.
 func (Monitoring) SyncthingState() {
-	admission := Command("sh", List("-ceu", `
-dir=/var/db/check_syncthing
+	present := Require(syncthingStateDir+" must be _gogios' own, with both state files", "sh", List("-ceu", `
+dir=`+syncthingStateDir+`
 [ -d "$dir" ]
 [ ! -L "$dir" ]
 [ "$(stat -f '%Su:%Sg:%Lp' "$dir")" = '_gogios:_gogios:750' ]
 for name in check_syncthing.json check_syncthing_freshness.json; do
   [ -f "$dir/$name" ]
   [ ! -L "$dir/$name" ]
-done`), WithName("syncthing-state-admission"))
-	syncthingStateFiles(admission)
+done`))
+	syncthingStateFiles(present)
 }
 
+// cleanupLegacyDTail removes the binaries of an installation from before the
+// package, which pkg_add would refuse to overwrite.
 func cleanupLegacyDTail() Resource {
-	return Command("sh", List("-ceu", `
-for binary in dserver dcat dgrep dmap dtail dtailhealth; do
-  path=/usr/local/bin/$binary
-  [ -e "$path" ] || continue
-  pkg_info -e "dtail-*" >/dev/null 2>&1 && continue
-  rm -f -- "$path"
-done`),
-		OnlyIf("sh", List("-c", "! pkg_info -e 'dtail-*' >/dev/null 2>&1")),
-		WithName("cleanup-unpackaged-dtail"))
+	return Command("rm", List("-f", "/usr/local/bin/dserver", "/usr/local/bin/dcat", "/usr/local/bin/dgrep",
+		"/usr/local/bin/dmap", "/usr/local/bin/dtail", "/usr/local/bin/dtailhealth"),
+		Unless("pkg_info", List("-e", "dtail-*")), WithName("cleanup-unpackaged-dtail"))
 }
 
 // Gogios installs Gogios monitoring, checks, schedules, and status
@@ -185,9 +178,9 @@ func (Monitoring) Gogios() {
 		if syncthing == nil {
 			return
 		}
-		plugin := InstallFile("/usr/local/bin/check_shuriken_age", pluginSource, RootExec)
+		plugin := Script("/usr/local/bin/check_shuriken_age", pluginSource)
 		cronDeps := DependsOn(append([]Dependency{config, plugin}, syncthing...)...)
-		removeStaleDNSRoleFiles()
+		NoFile(staleDNSRoleFiles)
 		gogiosUser := WithCronUser("_gogios")
 		// -renotify and -force run at minute 2, off the */5 grid: Gogios
 		// (1.6.0+) serialises runs with a lock in gogiosStateDir, where a
@@ -229,19 +222,10 @@ var staleDNSRoleFiles = List(
 	"/var/nsd/run/standby_a", "/var/nsd/run/standby_aaaa",
 )
 
-func removeStaleDNSRoleFiles() {
-	for _, path := range staleDNSRoleFiles {
-		File(path, IsAbsent)
-	}
-}
-
+// cleanupLegacyGogios is cleanupLegacyDTail for Gogios.
 func cleanupLegacyGogios() Resource {
-	return Command("sh", List("-ceu", `
-path=/usr/local/bin/gogios
-[ -e "$path" ] || exit 0
-pkg_info -e "gogios-*" >/dev/null 2>&1 || rm -f -- "$path"`),
-		OnlyIf("sh", List("-c", "! pkg_info -e 'gogios-*' >/dev/null 2>&1")),
-		WithName("cleanup-unpackaged-gogios"))
+	return Command("rm", List("-f", "/usr/local/bin/gogios"),
+		Unless("pkg_info", List("-e", "gogios-*")), WithName("cleanup-unpackaged-gogios"))
 }
 
 func (Monitoring) OptsFoostats() TaskOptions {
@@ -357,7 +341,7 @@ type gogiosConfig struct {
 // listener (httpd.conf.tmpl, GogiosWG0). Plain HTTP on purpose: WireGuard
 // already encrypts and authenticates the mesh peers, and no certificate
 // covers the wg0 names. The frontends resolve <host>.wg0.wan.buetow.org
-// through /etc/hosts (Maintenance.WireGuardHosts), the Pis through theirs and
+// through /etc/hosts (Maintenance.Hosts), the Pis through theirs and
 // everyone else through public DNS (it answers the private wg0 addresses).
 func gogiosWG0URL(host string) string {
 	return "http://" + host + ".wg0.wan.buetow.org:" + gogiosWG0Port + "/index.json"

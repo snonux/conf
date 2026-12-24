@@ -10,10 +10,7 @@ type Unattended struct{ RequiresRoot }
 
 // Script installs the router's base, package and audit wrapper.
 func (Unattended) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile("/usr/local/sbin/unattended-upgrade-triggerfish",
-		paths.GonfAsset("triggerfish", "unattended-upgrade"), RootExec,
-		WithValidation("/bin/ksh", List("-n", CandidatePath)))
+	Script("/usr/local/sbin/unattended-upgrade-triggerfish", paths.GonfAsset("triggerfish", "unattended-upgrade"))
 }
 
 func (Unattended) OptsCron() TaskOptions {
@@ -31,6 +28,5 @@ func (Unattended) Cron() {
 
 // Newsyslog rotates the private unattended-upgrade log.
 func (Unattended) Newsyslog() {
-	File("/etc/newsyslog.conf", RootOwned,
-		WithLine("/var/log/unattended-upgrade-triggerfish.log\troot:wheel\t600  5  1024  *  Z"))
+	Newsyslog(List("/var/log/unattended-upgrade-triggerfish.log root:wheel 600 5 1024 * Z"))
 }

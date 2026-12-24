@@ -21,9 +21,8 @@
 // check-offline.py checks that the generated frontends files are current
 // and asserts the main facts of that view.
 //
-// The f-host recipe (freebsd.Base.Hosts) and the r-node recipe
-// (rnodes.Base.Hosts) render the rows from here into their own OS-specific
-// file skeleton, so a new host is one row here, not one edit per template.
+// Every host's recipe keeps these rows in the fleet block of its /etc/hosts
+// (fleetfiles.EtcHosts), so a new host is one row here.
 //
 // The wg0 rows are only name->address mappings. The wg0 configs, keys and
 // peers belong to ~/git/wireguardmeshgenerator, which does not touch
@@ -74,13 +73,6 @@ type lanHost struct {
 	aux bool
 }
 
-// Data is the root of the hosts templates (JSON-compatible for
-// WithTemplateData): the rendered LAN and wg0 rows, in file order.
-type Data struct {
-	LAN       []string
-	WireGuard []string
-}
-
 // lanHosts are the LAN rows in file order: router, hypervisors, the CARP
 // storage VIP, the k3s VMs and the plain rocky VM, then the Pis (the old t450
 // laptop was retired on 2026-09-25). earthLAN and lanDevices follow them.
@@ -101,10 +93,9 @@ var lanHosts = []lanHost{
 	{name: "pi3", ip: "192.168.1.128", zone: labZone, ula: "fd02:ca0b:f1cb:20::128", oldRetired: true, aux: true},
 }
 
-// TemplateData returns fresh LAN and wg0 rows for a hosts template.
-func TemplateData() Data {
-	return Data{LAN: LANLines(), WireGuard: WireGuardLines()}
-}
+// LabHostsBlock is the fleet block of the hosts in the lab: the LAN as they see
+// it, then the wg0 mesh.
+func LabHostsBlock() []string { return append(LANLines(), WireGuardLines()...) }
 
 // LANLines returns the fleet rows as lab clients see them (the router under
 // its lab address 10.20.0.1), with the aux hosts' extra names (aux.go).

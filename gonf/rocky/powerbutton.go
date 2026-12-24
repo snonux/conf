@@ -77,9 +77,7 @@ WantedBy=multi-user.target
 // catch-up unit on the hosts marked BhyveGuest.
 func (PowerButton) Unit() {
 	EachHostWith(func(BhyveGuest) {
-		unit := File("/etc/systemd/system/"+powerButtonUnit+".service",
-			WithContent(powerButtonUnitContent), RootOwned)
-		reload := DaemonReload(OnChange(unit))
-		Service(powerButtonUnit, WithEnableOnly, DependsOn(reload))
+		unit := SystemdUnits(UnitContent(powerButtonUnit+".service", powerButtonUnitContent))
+		Service(powerButtonUnit, WithEnableOnly, DependsOn(unit))
 	})
 }

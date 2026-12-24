@@ -36,10 +36,7 @@ func (KernelAudit) OptsScript() TaskOptions {
 
 // Script installs /usr/local/sbin/rocky-kernel-audit (0755 root:root).
 func (KernelAudit) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile("/usr/local/sbin/rocky-kernel-audit",
-		paths.FrontendAsset("scripts/rocky-kernel-audit.sh"),
-		RootExec)
+	Script("/usr/local/sbin/rocky-kernel-audit", paths.FrontendAsset("scripts/rocky-kernel-audit.sh"))
 }
 
 // StateDir ensures /var/lib/rocky-kernel-audit (feed cache + status).

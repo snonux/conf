@@ -32,7 +32,6 @@ const (
 	meshZoneFile   = "/etc/firewalld/zones/wgmesh.xml"
 	meshPolicyFile = "/etc/firewalld/policies/wgmesh-deny.xml"
 	meshInSync     = "/usr/local/sbin/wgmesh-in-sync"
-	meshUnitDir    = "/etc/systemd/system/wg-quick@wg0.service.d"
 	meshFirewall   = "/usr/local/sbin/wg0-firewall"
 	// meshConf is installed by wireguardmeshgenerator; without it the tunnel cannot start.
 	meshConf = "/etc/wireguard/wg0.conf"
@@ -47,26 +46,21 @@ systemctl show -p ExecStartPre --value wg-quick@wg0 | grep -q '/usr/local/sbin/w
 //
 // Zone installs the zone, the policy and wgmesh-in-sync, which compares both
 // definitions on disk with the running firewalld. The reload depends on that
-// comparison, not on a file change in this run, so a failed reload is retried
-// by the next run. A second comparison fails the apply, and so stops Service,
-// if they still differ. A reload keeps established connections but drops
-// runtime-only firewalld changes. The guards run the script through sh, so
-// a preview on a host that does not have it yet counts as out of sync
-// instead of failing.
+// comparison, not on a file change, so it also undoes a runtime change made by
+// hand. A second comparison fails the apply, and so stops Service, if they
+// still differ. A reload keeps established connections but drops runtime-only
+// firewalld changes.
 //
 // The task also fails while firewalld is down. In the rocky aggregate that
 // skips the later tasks on that Pi, on purpose: it must not go unnoticed.
 func (Mesh) Zone() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	inSync := InstallFile(meshInSync, paths.GonfAsset("rocky", "wgmesh-in-sync"), RootExec)
+	inSync := Script(meshInSync, paths.GonfAsset("rocky", "wgmesh-in-sync"))
 	zone := InstallFile(meshZoneFile, paths.GonfAsset("rocky", "wgmesh.xml"), RootOwned)
 	policy := InstallFile(meshPolicyFile, paths.GonfAsset("rocky", "wgmesh-deny.xml"), RootOwned)
 	reload := Command("sh", List("-ec", "firewall-cmd --check-config && firewall-cmd --reload"),
-		Unless("sh", List("-c", meshInSync)),
+		Unless(meshInSync, nil),
 		WithName("wgmesh-reload"), DependsOn(inSync, zone, policy))
-	Command("sh", List("-c", "echo 'firewalld does not use the wgmesh files; run "+meshInSync+" for the reason' >&2; exit 1"),
-		Unless("sh", List("-c", meshInSync)),
-		WithName("wgmesh-loaded"), DependsOn(reload))
+	Require("firewalld must use the wgmesh files", meshInSync, nil, WithName("wgmesh-loaded"), DependsOn(reload))
 }
 
 // OptsBind records Zone first: wg0-firewall check needs its rules.
@@ -78,26 +72,23 @@ func (Mesh) OptsBind() TaskOptions {
 //
 // Bind installs wg0-firewall and a drop-in with BindsTo= and
 // After=firewalld.service that runs "wg0-firewall start" before each tunnel
-// start. Both reloads below depend on the live state, not on a file change,
-// so one that failed is retried by the next run. The block is also loaded
-// now, because a running tunnel would only get it at its next start. Neither
-// step restarts the tunnel. The drop-in describes what happens when firewalld
-// restarts, stops or crashes.
+// start, and fails, which stops Service, unless systemd uses it. The block is
+// also loaded now, whenever it is missing, because a running tunnel would only
+// get it at its next start. Neither step restarts the tunnel. The drop-in
+// describes what happens when firewalld restarts, stops or crashes.
 func (Mesh) Bind() {
 	// wireguard-tools ships wg-quick@.service. Without that unit, systemd
-	// ignores the drop-in, so the unit check below would fail on every run
-	// of a first install. Mesh.Service declares the package too.
+	// ignores the drop-in, so the requirement below would fail on a first
+	// install. Mesh.Service declares the package too.
 	tools := Package("wireguard-tools")
-	EnsureDir("/usr/local/sbin", RootOwned)
-	firewall := InstallFile(meshFirewall, paths.GonfAsset("rocky", "wg0-firewall"), RootExec)
-	EnsureDir(meshUnitDir, RootOwned)
-	dropIn := InstallFile(meshUnitDir+"/10-firewalld.conf", paths.GonfAsset("rocky", "wg0-firewalld.conf"), RootOwned)
+	firewall := Script(meshFirewall, paths.GonfAsset("rocky", "wg0-firewall"))
 	Command("sh", List("-c", meshFirewall+" load && "+meshFirewall+" check"),
-		Unless("sh", List("-c", meshFirewall+" check")),
+		Unless(meshFirewall, List("check")),
 		WithName("wg0-forward-block"), DependsOn(firewall))
-	Command("sh", List("-ec", "systemctl daemon-reload\n"+meshUnitLoaded),
-		Unless("sh", List("-c", meshUnitLoaded)),
-		WithName("wg0-unit-reload"), DependsOn(tools, firewall, dropIn))
+	dropIn := SystemdUnits(UnitFileAs("wg-quick@wg0.service.d/10-firewalld.conf",
+		paths.GonfAsset("rocky", "wg0-firewalld.conf"), DependsOn(tools, firewall)))
+	Require("systemd must run wg-quick@wg0 only with its firewall", "sh", List("-c", meshUnitLoaded),
+		WithName("wg0-unit-loaded"), DependsOn(dropIn))
 }
 
 // Selinux keeps SELinux enforcing with only wireguard_t permissive, as on r0-r2.

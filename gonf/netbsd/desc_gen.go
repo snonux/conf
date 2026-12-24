@@ -14,9 +14,7 @@ func (Goprecords) DescUptimed() string {
 	return "Installs /etc/uptimed.conf (LOG_MAXIMUM_ENTRIES=0), the custom rc.d script, and enables the daemon"
 }
 
-func (HostFile) DescConfig() string {
-	return "Merges accepted fleet names while retaining local and loopback rows"
-}
+func (HostFile) DescConfig() string { return "Manages the fleet block of /etc/hosts; other rows stay" }
 
 func (Network) DescNPF() string {
 	return "Installs the validated /etc/npf.conf and reloads it when it changed"

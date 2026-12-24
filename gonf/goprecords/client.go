@@ -75,7 +75,7 @@ func Client(tokenRef string) (script Resource, ok bool) {
 		return nil, false
 	}
 	File(TokenFile, WithContent(token+"\n"), RootPrivate)
-	return InstallFile(ClientScript, clientAsset(), RootExec), true
+	return Script(ClientScript, clientAsset()), true
 }
 
 // CommandLine returns the bare client invocation for host: the client with

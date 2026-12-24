@@ -18,16 +18,9 @@ func (NodePortGuard) OptsStage() TaskOptions {
 func (NodePortGuard) Stage() {
 	const assets = "nodeport-guard/"
 	EnsureDir("/etc/f3s-nodeport-guard", RootPrivate)
-	EnsureDir("/usr/local/sbin", RootOwned)
-	rules := InstallFile("/etc/f3s-nodeport-guard/candidate.nft",
+	InstallFile("/etc/f3s-nodeport-guard/candidate.nft",
 		paths.RNodeAsset(assets+"f3s-nodeport-guard.nft"), RootPrivate,
 		WithValidation("/usr/sbin/nft", List("-c", "-f", CandidatePath)))
-	helper := InstallFile("/usr/local/sbin/f3s-nodeport-guard",
-		paths.RNodeAsset(assets+"f3s-nodeport-guard"), RootExec,
-		WithValidation("/usr/bin/bash", List("-n", CandidatePath)))
-	unit := InstallFile("/etc/systemd/system/f3s-nodeport-guard.service",
-		paths.RNodeAsset(assets+"f3s-nodeport-guard.service"), RootOwned)
-	Sh("restorecon -RF /etc/f3s-nodeport-guard /usr/local/sbin/f3s-nodeport-guard /etc/systemd/system/f3s-nodeport-guard.service",
-		OnChange(rules, helper, unit))
-	Sh("systemctl daemon-reload", OnChange(unit))
+	Script("/usr/local/sbin/f3s-nodeport-guard", paths.RNodeAsset(assets+"f3s-nodeport-guard"))
+	SystemdUnits(UnitFile(paths.RNodeAsset(assets + "f3s-nodeport-guard.service")))
 }

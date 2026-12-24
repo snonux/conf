@@ -30,17 +30,8 @@ func Stage(profile Profile) {
 		source = paths.GonfAsset("hostfirewall", "candidate.nft.tmpl")
 	}
 	EnsureDir("/etc/f3s-firewall", RootPrivate)
-	EnsureDir("/usr/local/sbin", RootOwned)
-	rules := InstallFile("/etc/f3s-firewall/candidate.nft",
-		source,
-		RootPrivate, WithTemplateData(profile),
+	InstallFile("/etc/f3s-firewall/candidate.nft", source, RootPrivate, WithTemplateData(profile),
 		WithValidation("/usr/sbin/nft", List("-c", "-f", CandidatePath)))
-	helper := InstallFile("/usr/local/sbin/f3s-firewall",
-		paths.GonfAsset("hostfirewall", "f3s-firewall"), RootExec,
-		WithValidation("/usr/bin/bash", List("-n", CandidatePath)))
-	unit := InstallFile("/etc/systemd/system/f3s-firewall.service",
-		paths.GonfAsset("hostfirewall", "f3s-firewall.service"), RootOwned)
-	Sh("restorecon -RF /etc/f3s-firewall /usr/local/sbin/f3s-firewall /etc/systemd/system/f3s-firewall.service",
-		OnChange(rules, helper, unit))
-	Sh("systemctl daemon-reload", OnChange(unit))
+	Script("/usr/local/sbin/f3s-firewall", paths.GonfAsset("hostfirewall", "f3s-firewall"))
+	SystemdUnits(UnitFile(paths.GonfAsset("hostfirewall", "f3s-firewall.service")))
 }

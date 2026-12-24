@@ -1,37 +1,19 @@
-// Package fleetfiles installs the shared fleet block without owning local rows.
+// Package fleetfiles owns the fleet's rows in every host's /etc/hosts.
 package fleetfiles
 
-import (
-	"path/filepath"
-	"strings"
+import . "git.buetow.org/gonf/api"
 
-	"git.buetow.org/conf/gonf/endpointfiles"
-	"git.buetow.org/conf/gonf/paths"
-	. "git.buetow.org/gonf/api"
-)
+// retired is the shell merger that kept the block before gonf had WithBlock:
+// the script, its input and the helper that ran it. Remove the list once every
+// host had a push after 2026-12-24.
+var retired = List("/usr/local/sbin/gonf-fleet-hosts", "/usr/local/etc/gonf-fleet-hosts",
+	"/usr/local/sbin/gonf-endpoint-migration")
 
-const (
-	hostsHelper    = "/usr/local/sbin/gonf-fleet-hosts"
-	hostsCandidate = "/usr/local/etc/gonf-fleet-hosts"
-)
-
-// MergeHosts preserves unrelated aliases and replaces conflicting fleet names.
-// The candidate is inert until the existing owning task invokes the merger.
-func MergeHosts(rows []string) {
-	MergeHostsIn(rows, "/usr/local/sbin")
-}
-
-// MergeHostsIn installs into the real directory behind a platform's sbin alias.
-// Runtime paths keep using that alias, while file validation avoids symlinks.
-// The endpoint apply helper (installed here too, since task a74 retired the
-// operational task that used to install it) runs the merger only when the
-// candidate's rows are not already in /etc/hosts.
-func MergeHostsIn(rows []string, directory string) {
-	EnsureDir(directory, RootOwned)
-	EnsureDir("/usr/local/etc", RootOwned)
-	merger := InstallFile(filepath.Join(directory, filepath.Base(hostsHelper)), paths.GonfAsset("fleetfiles", "merge-hosts"), RootExec)
-	apply := endpointfiles.InstallHelper(directory)
-	candidate := File(hostsCandidate, WithContent(strings.Join(rows, "\n")+"\n"), RootOwned)
-	Command(endpointfiles.Helper, List("apply", "hosts"), DependsOn(merger, apply, candidate),
-		Unless(hostsHelper, List("check", hostsCandidate)))
+// EtcHosts keeps rows in the block "fleet" of /etc/hosts. Everything outside its
+// markers belongs to the host and stays as it is. A row there that names a
+// fleet host as well wins if it comes first, so remove such a row by hand when
+// a new host joins.
+func EtcHosts(rows []string) {
+	File("/etc/hosts", WithBlock("fleet", rows...), RootOwned)
+	NoFile(retired)
 }

@@ -59,7 +59,8 @@ Gorum is running with no Internet socket in `fstat`; no NRPE listener was presen
 Both hosts run dhcpleased and slaacd; dropping DHCP or ND would break addressing.
 No private keys, passwords, ZNC users/networks, or session tables are recorded here.
 
-Targeted verification passed:
+Targeted verification passed (the activation helper and its tests are gone
+since 2026-12-24, see [Activation and retry behavior](#activation-and-retry-behavior)):
 
 - `go generate ./...` (no generated description changes),
   `go build -p 2 ./frontends ./cmd/gonf`, `go vet -p 2 ./frontends`,
@@ -87,19 +88,20 @@ the approved canary below. Parent orchestration owns the broader suite/review.
 
 ## Activation and retry behavior
 
-`frontend-activate.sh` records `/var/db/gonf-frontend-{pf,httpd,inetd}.sha256`
-only after successful activation. Its fingerprint includes the configuration,
-the helper itself, daemon flags and inetd's login-class fragment. Validation and
-activation failure leave the old success marker, so a repeated apply retries even
-when the managed file is already current. PF is parsed before load, loads with
-`pfctl -f` without flushing states, and is enabled only after a successful load
-if needed. HTTPD and inetd receive one restart for initial activation; unchanged
-healthy subsequent applies skip it. HTTPD validation happens before restart.
-The helper's `check` mode is read-only and also checks PF/service health.
+PF is parsed before the new file goes live and loaded with `pfctl -f`, which
+flushes no states. A disabled PF is enabled only after the rules were loaded.
+HTTPD's configuration is validated before it goes live, too. HTTPD and inetd
+restart once when their configuration changed, inetd also for a new login class;
+an apply that changes nothing restarts and loads nothing.
 
-Markers record the last successful managed activation, not an attestation against
-manual rule reloads. If an operator loads another PF file, remove its success
-marker before reconciling; never use `pfctl -F all` as a reload procedure.
+gonf (v0.28.0 and newer) remembers a load or restart that failed or never ran,
+so the next apply repeats it even though the managed file is already current. It
+does not notice rules that somebody loaded by hand: `pfctl -f /etc/pf.conf`
+brings the managed ones back. Never use `pfctl -F all` as a reload procedure.
+
+Until 2026-12-24 the helper `frontend-activate.sh` did this with one digest per
+service, `/var/db/gonf-frontend-{pf,httpd,inetd}.sha256`. `frontends_pf`,
+`frontends_httpd` and `frontends_inetd` remove both from the hosts.
 
 ## Approved canary procedure
 
@@ -140,8 +142,8 @@ marker before reconciling; never use `pfctl -F all` as a reload procedure.
    single-host command and acceptance. Record the passive observation interval; do
    not force DHCP renewal, restart networking, or flood a production listener.
 5. Reapply once to the accepted host and confirm no HTTPD/inetd restart and no
-   PF load occurs. `doas /usr/local/sbin/frontend-activate.sh check pf` (and
-   `check httpd`, `check inetd`) must succeed. Review final actual rules and
+   PF load occurs. `doas pfctl -si` must report `Status: Enabled`, and
+   `rcctl check httpd inetd` must succeed. Review final actual rules and
    labels, not just `/etc/pf.conf` contents. Keep wm3 open until acceptance.
 
 ## Acceptance record to fill after rollout
@@ -192,8 +194,6 @@ cp -p /root/wm3-before/httpd.conf /etc/httpd.conf
 cp -p /root/wm3-before/inetd.conf /etc/inetd.conf
 rcctl restart httpd
 rcctl restart inetd
-rm -f /var/db/gonf-frontend-pf.sha256 \
-    /var/db/gonf-frontend-httpd.sha256 /var/db/gonf-frontend-inetd.sha256
 ```
 
 The old login-class fragment is unchanged by this task. The added expiry cron

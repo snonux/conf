@@ -22,10 +22,8 @@ import (
 //     0600 on 2026-09-25).
 //   - Service: wireguard-tools and wg-quick@wg0 enabled and active.
 //
-// Mode changes keep the SELinux label (chmod does not relabel), so nothing
-// here needs restorecon. The stale backup files are listed in task zk2 and
-// kept: the user decides about their removal. SELinux wireguard_t is
-// Base.SelinuxWireguard's.
+// The stale backup files are listed in task zk2 and kept: the user decides
+// about their removal. SELinux wireguard_t is Base.SelinuxWireguard's.
 //
 // rocky.Mesh reuses Perms and Service for pi2/pi3, where firewalld is on.
 //
@@ -44,20 +42,14 @@ func (WireGuard) DescPerms() string {
 	return "WireGuard: " + wireguardDir + " 0700, wg0.conf 0600 root:root, no group/other bits on other non-.pub files (content stays wireguardmeshgenerator's)"
 }
 
-// Perms converges only modes. Every resource waits for the path to exist,
-// so gonf never creates the directory or an empty wg0.conf ahead of the
-// generator, and EnsureFile keeps the file's bytes. The dated backup names
-// differ per host, so wireguard.StripGroupOther sweeps group/other bits off
-// every regular file but the public keys instead of naming them; it only
-// runs while such a file exists. The guards are sequential rather than
-// nested: each When fragment is its own recipe scope.
+// Perms converges only modes: gonf never creates the directory or an empty
+// wg0.conf ahead of the generator, and EnsureFile keeps the file's bytes. The
+// dated backup names differ per host, so wireguard.StripGroupOther sweeps
+// group/other bits off every regular file but the public keys instead of
+// naming them; it only runs while such a file exists.
 func (WireGuard) Perms() {
-	WhenPathExists(wireguardDir, func() {
-		Dir(wireguardDir, RootPrivate)
-	})
-	WhenPathExists(wireguardConf, func() {
-		EnsureFile(wireguardConf, RootPrivate)
-	})
+	Dir(wireguardDir, RootPrivate, IfExists)
+	EnsureFile(wireguardConf, RootPrivate, IfExists)
 	WhenPathExists(wireguardDir, func() {
 		wireguard.StripGroupOther(wireguardDir)
 	})

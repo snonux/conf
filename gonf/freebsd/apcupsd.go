@@ -106,8 +106,8 @@ func (Apcupsd) DescClientEvents() string {
 func (Apcupsd) ClientEvents() {
 	EachHostWith(func(UPSClient) {
 		src := paths.FHostAsset("apcupsd/net-client-event")
-		InstallFile(apcupsdDir+"/commfailure", src, Perm(0o744, Root))
-		InstallFile(apcupsdDir+"/commok", src, Perm(0o744, Root))
+		Script(apcupsdDir+"/commfailure", src, Perm(0o744, Root))
+		Script(apcupsdDir+"/commok", src, Perm(0o744, Root))
 	})
 }
 

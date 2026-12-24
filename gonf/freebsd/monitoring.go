@@ -61,18 +61,17 @@ func (Monitoring) OptsNodeExporter() TaskOptions {
 	return TaskOptions{Needs(Monitoring.Package)}
 }
 
-// NodeExporter owns the node_exporter_* rc.conf lines via WithKeyedLine
-// (the rest of rc.conf is shared with other tasks, hence WithName), the
-// textfile directory (as the rc.d start_precmd creates it: nobody, 1755),
-// and keeps the service enabled and running. It restarts only when one of
-// its rc.conf lines changed.
+// NodeExporter owns the node_exporter_* rc.conf lines and the textfile
+// directory (as the rc.d start_precmd creates it: nobody, 1755), and keeps the
+// service enabled and running. It restarts only when one of its rc.conf lines
+// changed.
 func (Monitoring) NodeExporter() {
 	EachHost(func(h NodeExporterHost) {
-		conf := File(rcConf, WithName("rc.conf node_exporter"), RootOwned,
-			WithShellVars(
-				"node_exporter_listen_address", h.ListenAddress,
-				"node_exporter_textfile_dir", nodeExporterTextfileDir,
-				"node_exporter_args", ""))
+		conf := RcConf(List(
+			"node_exporter_listen_address", h.ListenAddress,
+			"node_exporter_textfile_dir", nodeExporterTextfileDir,
+			"node_exporter_args", "",
+		))
 		EnsureDir(nodeExporterTextfileDir, Perm(0o1755, "nobody:nobody"))
 		Service("node_exporter", WithRestart, OnChange(conf))
 	})
@@ -92,8 +91,7 @@ func (Monitoring) OptsZFSMetrics() TaskOptions {
 // schedules it every minute; the script itself publishes atomically into the
 // textfile directory, where node_exporter reads it on each scrape.
 func (Monitoring) ZFSMetrics() {
-	script := InstallFile(zfsMetricsScript, paths.FHostAsset("node-exporter/zfs_pool_metrics.sh"),
-		RootExec)
+	script := Script(zfsMetricsScript, paths.FHostAsset("node-exporter/zfs_pool_metrics.sh"))
 	CronAt("zfs-pool-metrics", "* * * * *", zfsMetricsCommand, DependsOn(script))
 }
 
@@ -109,8 +107,8 @@ func (Monitoring) OptsSMART() TaskOptions {
 // f3s/prometheus/manifests/disk-alerts.yaml.
 func (Monitoring) SMART() {
 	pkg := Packages("smartmontools")
-	script := InstallFile("/usr/local/bin/smart_metrics.sh",
-		paths.FHostAsset("node-exporter/smart_metrics.sh"), RootExec, DependsOn(pkg))
+	script := Script("/usr/local/bin/smart_metrics.sh",
+		paths.FHostAsset("node-exporter/smart_metrics.sh"), DependsOn(pkg))
 	CronAt("smart-metrics", "17 * * * *", "/usr/local/bin/smart_metrics.sh", DependsOn(script))
 }
 
@@ -123,8 +121,7 @@ func (Monitoring) OptsLink() TaskOptions {
 //
 // The alert is in f3s/prometheus/manifests/link-alerts.yaml.
 func (Monitoring) Link() {
-	script := InstallFile("/usr/local/bin/link_metrics.sh",
-		paths.FHostAsset("node-exporter/link_metrics.sh"), RootExec)
+	script := Script("/usr/local/bin/link_metrics.sh", paths.FHostAsset("node-exporter/link_metrics.sh"))
 	CronAt("link-metrics", "* * * * *", "/usr/local/bin/link_metrics.sh", DependsOn(script))
 }
 
@@ -135,9 +132,8 @@ func (Monitoring) OptsKernelRebootMetrics() TaskOptions {
 
 // KernelRebootMetrics installs a read-only pending-kernel check and five-minute cron.
 func (Monitoring) KernelRebootMetrics() {
-	EnsureDir("/usr/local/bin", RootOwned)
-	script := InstallFile("/usr/local/bin/kernel-reboot-metrics.sh",
-		paths.FHostAsset("node-exporter/kernel-reboot-metrics.sh"), RootExec)
+	script := Script("/usr/local/bin/kernel-reboot-metrics.sh",
+		paths.FHostAsset("node-exporter/kernel-reboot-metrics.sh"))
 	CronAt("kernel-reboot-metrics", "*/5 * * * *",
 		"/usr/local/bin/kernel-reboot-metrics.sh", DependsOn(script))
 }

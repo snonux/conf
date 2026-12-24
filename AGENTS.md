@@ -120,19 +120,35 @@ func (Unattended) Cron() {
 	})
 }
 
-EnsureDir("/usr/local/sbin", RootOwned)
-InstallFile("/usr/local/sbin/x", src, RootExec) // ordered after its parent dir
-File(rcConf, WithShellVar("vm_enable", "YES"), RootOwned, WithName("rc-conf-bhyve"))
+Script("/usr/local/sbin/x", src) // 0755 root, syntax-checked, creates its parent dir
+RcConf(List("vm_enable", "YES"))
 File("/etc/httpd.conf", WithContentFrom(renderHTTPD(data)), RootOwned)
 CronAt("frontend-rsync", "*/5 * * * *", "-ns /usr/local/bin/rsync.sh", DependsOn(script))
+SystemdUnits(UnitFile(service), UnitFile(timer), ActivateTimer("x.timer"))
 Sh("systemctl restart systemd-journald", OnChange(dropIn))
 Service("httpd", WithFlags(""), WithRestart, OnChange(config))
+Require("no trial may be pending", "test", List("!", "-e", pending))
+EnsureFile("/etc/wireguard/wg0.conf", RootPrivate, IfExists)
 ```
 
 - `RootOwned` (0644 file, 0755 dir), `RootExec` (0755) and `RootPrivate`
   (0600 file, 0700 dir) for root plus the OS root group (wheel / root);
   `Perm(mode, Root)` for other modes; spell other groups out (`"root:bin"`,
   `"_gogios:_gogios"`).
+- `Script` for every executable of ours, `Script(path, src, Perm(0o500, Root))`
+  for another mode. `EnsureDir` only for a parent that must be private.
+- `RcConf`, `LoaderConf` and `Newsyslog` for keys and rows of those files; they
+  name themselves after the keys. `Sysctls` for persistent and live sysctls.
+- `SystemdUnits` for units: it installs them, reloads systemd and activates
+  them. No `systemctl daemon-reload` commands.
+- `Require` for a condition the host has to meet, `IfExists` for a path gonf
+  must not create, `WhenPathExists` only around services and commands.
+- `WithValidation` checks a candidate before it goes live. `WithLiveValidation`
+  is for a file that only makes sense in place, e.g. an included fragment.
+- No marker files or checksums to repeat a failed restart: gonf remembers what
+  an `OnChange` still owes. No `restorecon` either: gonf labels what it creates.
+- Guards name the program: `Unless("pkg_info", List("-e", "x-*"))`, with
+  `ExpectStdoutLine` and the like for its answer. `sh -c` only for a real pipe.
 - `Needs(T.Method)` in `OptsX` for task prerequisites (method expressions,
   so the editor jumps to them), not prose in the description. `OptsX` adds to the `RequiresRoot` default, so do not
   repeat `Privileged()`; `Unprivileged()` opts one method out (see

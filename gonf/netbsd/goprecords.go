@@ -32,7 +32,7 @@ const (
 // and the service enable.
 func (Goprecords) Uptimed() {
 	conf := InstallFile(uptimedConf, paths.GonfAsset("goprecords", "uptimed.conf"), RootOwned)
-	rcd := InstallFile(uptimedRcD, paths.GonfAsset("netbsd", "uptimed.rc"), RootExec)
+	rcd := Script(uptimedRcD, paths.GonfAsset("netbsd", "uptimed.rc"))
 	Service("uptimed", WithRestart, OnChange(conf), DependsOn(conf, rcd))
 }
 

@@ -64,9 +64,9 @@ const staleZfskeysComment = `#zfskeys_datasets="zdata/enc zroot/bhyve zdata/sink
 // run changes nothing. Nothing is executed here: f3skeys runs at the next
 // boot, f3s-load-zfs-keys only by hand for recovery.
 func (ZfsKeys) Scripts() {
-	InstallFile(mountKeysScript, paths.FHostAsset("keys/f3s-mount-keys"), Perm(0o555, Root))
-	InstallFile(loadKeysScript, paths.FHostAsset("keys/f3s-load-zfs-keys"), Perm(0o555, Root))
-	InstallFile(f3skeysRcScript, paths.FHostAsset("keys/f3skeys.rc"), Perm(0o555, Root))
+	Script(mountKeysScript, paths.FHostAsset("keys/f3s-mount-keys"), Perm(0o555, Root))
+	Script(loadKeysScript, paths.FHostAsset("keys/f3s-load-zfs-keys"), Perm(0o555, Root))
+	Script(f3skeysRcScript, paths.FHostAsset("keys/f3skeys.rc"), Perm(0o555, Root))
 }
 
 // OptsRcConf records the scripts first, so f3skeys_enable never names an
@@ -80,21 +80,16 @@ func (ZfsKeys) DescRcConf() string {
 	return "rc.conf: f3skeys_enable, zfskeys_enable, zfskeys_datasets per f-host (boot-time key loading from /keys)"
 }
 
-// RcConf owns the three lines via WithKeyedLine (replaced in place, appended
-// when missing); the rest of rc.conf stays hand-managed or belongs to other
-// recipes (NFS.RcConf), hence the WithName. rc.conf is read at boot, so a
-// change takes effect on the next boot; f3s-load-zfs-keys reads
-// zfskeys_datasets for a manual load at any time.
+// RcConf owns the three lines. rc.conf is read at boot, so a change takes effect
+// on the next boot; f3s-load-zfs-keys reads zfskeys_datasets for a manual load
+// at any time.
 func (ZfsKeys) RcConf() {
 	EachHost(func(k KeyDatasets) {
-		File(rcConf,
-			WithoutLine(staleZfskeysComment),
-			WithShellVars(
-				"f3skeys_enable", "YES",
-				"zfskeys_enable", "YES",
-				"zfskeys_datasets", strings.Join(k.Datasets, " ")),
-			RootOwned,
-			WithName("rc-conf-zfskeys"))
+		RcConf(List(
+			"f3skeys_enable", "YES",
+			"zfskeys_enable", "YES",
+			"zfskeys_datasets", strings.Join(k.Datasets, " "),
+		), WithoutLine(staleZfskeysComment))
 	})
 }
 

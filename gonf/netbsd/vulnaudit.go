@@ -43,13 +43,9 @@ func (Unattended) OptsVulnAuditScript() TaskOptions {
 	return TaskOptions{Needs(Unattended.VulnAuditPackages)}
 }
 
-// VulnAuditScript installs the ksh audit script (after its directory, which
-// gonf orders as the parent).
+// VulnAuditScript installs the ksh audit script.
 func (Unattended) VulnAuditScript() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile(vulnAuditScript,
-		paths.FrontendAsset("scripts/netbsd-vuln-audit.sh"),
-		RootExec)
+	Script(vulnAuditScript, paths.FrontendAsset("scripts/netbsd-vuln-audit.sh"))
 }
 
 // DescVulnAuditStateDir returns the description for the state directory.

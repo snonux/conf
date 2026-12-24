@@ -17,10 +17,6 @@ func unattendedServicesAsset() string {
 	return paths.GonfAsset("netbsd", "unattended-upgrade-services")
 }
 
-// unattendedNewsyslogLine rotates /var/log/unattended-upgrade.log (NetBSD
-// newsyslog.conf format — same columns as the stock authlog/cron lines).
-const unattendedNewsyslogLine = "/var/log/unattended-upgrade.log\troot:wheel\t600  5    1024 *    Z"
-
 // Unattended carries the unattended-upgrade deployment for pi0/pi1.
 // Register with OnCluster(cluster.NameNetBSDPis). Per-host cron hours live on
 // each Host as WithData(UnattendedSchedule{…}) and WithData(VulnAuditTime{…}).
@@ -37,14 +33,8 @@ type UnattendedSchedule struct {
 
 // Script installs /usr/local/sbin/unattended-upgrade-netbsd (0755
 // root:wheel).
-//
-// Script installs the NetBSD ksh wrapper. The file applies after the
-// directory without DependsOn: gonf orders a path after its parent.
 func (Unattended) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile("/usr/local/sbin/unattended-upgrade-netbsd",
-		paths.FrontendAsset("scripts/unattended-upgrade-netbsd.sh"),
-		RootExec)
+	Script("/usr/local/sbin/unattended-upgrade-netbsd", paths.FrontendAsset("scripts/unattended-upgrade-netbsd.sh"))
 }
 
 // OptsScript installs the package trust first: without it the script refuses
@@ -90,7 +80,7 @@ func (Unattended) Cron() {
 
 // Newsyslog appends unattended-upgrade log rotation to /etc/newsyslog.conf.
 func (Unattended) Newsyslog() {
-	File("/etc/newsyslog.conf", WithLine(unattendedNewsyslogLine), WithMode(0o644))
+	Newsyslog(List("/var/log/unattended-upgrade.log root:wheel 600 5 1024 * Z"))
 }
 
 // fleetTimezone is the zone of the rest of the home fleet (f0-f3, r0-r2, the

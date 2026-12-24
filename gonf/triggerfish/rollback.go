@@ -35,31 +35,27 @@ type RouterTrial struct {
 	CandidateSHA256   string `json:"candidate_sha256"`
 }
 
-// OptsSetup excludes recovery installation from routine deployment.
-func (Rollback) OptsSetup() TaskOptions { return TaskOptions{Operational()} }
+// Opts excludes every operation of the journal from routine deployment.
+func (Rollback) Opts() TaskOptions { return TaskOptions{Operational()} }
 
 // Setup installs the durable timer and early boot recovery hook.
 func (Rollback) Setup() {
 	EnsureDir("/etc/gonf", RootPrivate)
-	guard := Sh("test ! -e /etc/gonf/router-state/pending")
-	script := InstallFile(rollbackCommand, paths.GonfAsset("triggerfish", "router-rollback"), RootExec,
-		WithValidation("/bin/ksh", List("-n", CandidatePath)), DependsOn(guard))
+	idle := Require("no trial may be pending", "test", List("!", "-e", "/etc/gonf/router-state/pending"))
+	script := Script(rollbackCommand, paths.GonfAsset("triggerfish", "router-rollback"), DependsOn(idle))
 	// The helper preserves unrelated rc text and validates its candidate before
 	// replacing rc. A changed upstream anchor is a refusal, never a best guess.
 	Sh(rollbackCommand+" install-boot", DependsOn(script))
 	CronAt("triggerfish-router-rollback", "* * * * *", rollbackCommand+" tick")
 }
 
-// OptsStage excludes canary staging from routine deployment.
+// OptsStage installs the helper and the candidates first.
 func (Rollback) OptsStage() TaskOptions {
-	return TaskOptions{Operational(), Needs(Rollback.Setup, Profiles.Candidates)}
+	return TaskOptions{Needs(Rollback.Setup, Profiles.Candidates)}
 }
 
 // Stage validates and freezes a selected inactive profile without applying it.
 func (Rollback) Stage() { trialCommand("stage", true) }
-
-// OptsReadiness excludes inventory acceptance from routine deployment.
-func (Rollback) OptsReadiness() TaskOptions { return TaskOptions{Operational()} }
 
 // Readiness binds the measured VPN and inventory review to the frozen candidate.
 // Its old-management line is per profile (oldManagementReceipt): lab-igc1
@@ -85,46 +81,25 @@ func (Rollback) Readiness() {
 	})
 }
 
-// OptsArm excludes arming from routine deployment.
-func (Rollback) OptsArm() TaskOptions { return TaskOptions{Operational()} }
-
 // Arm captures saved and running state and arms the independent recovery deadline.
 func (Rollback) Arm() { trialCommand("arm", true) }
 
-// OptsActivate excludes activation from routine deployment.
-func (Rollback) OptsActivate() TaskOptions { return TaskOptions{Operational()} }
-
 // Activate applies only the frozen, armed and explicitly reviewed trial.
 func (Rollback) Activate() { trialCommand("activate", false) }
-
-// OptsRebootCanary excludes the bounded reboot test from routine deployment.
-func (Rollback) OptsRebootCanary() TaskOptions { return TaskOptions{Operational()} }
 
 // RebootCanary reboots only a proved, unconfirmed boot canary of a canary-capable profile.
 func (Rollback) RebootCanary() {
 	trialCommand("reboot", false)
 }
 
-// OptsStatus excludes status from routine deployment.
-func (Rollback) OptsStatus() TaskOptions { return TaskOptions{Operational()} }
-
 // Status reports the journal and timer without exposing saved configuration.
 func (Rollback) Status() { Sh(rollbackCommand + " status") }
-
-// OptsProof excludes connection measurement from routine deployment.
-func (Rollback) OptsProof() TaskOptions { return TaskOptions{Operational()} }
 
 // Proof records a fresh authenticated management connection's measured socket.
 func (Rollback) Proof() { trialCommand("proof", false) }
 
-// OptsConfirm excludes confirmation from routine deployment.
-func (Rollback) OptsConfirm() TaskOptions { return TaskOptions{Operational()} }
-
 // Confirm accepts a trial only after separate fresh management proof receipts.
 func (Rollback) Confirm() { trialCommand("confirm", false) }
-
-// OptsRestore excludes explicit restoration from routine deployment.
-func (Rollback) OptsRestore() TaskOptions { return TaskOptions{Operational()} }
 
 // Restore queues an independent restore attempt with a private diagnostic log.
 func (Rollback) Restore() {
@@ -134,9 +109,6 @@ func (Rollback) Restore() {
 	driver := "\"$1\" restore; restore_status=$?; printf 'restore exit=%s\\n' \"$restore_status\"; exit \"$restore_status\""
 	Command("sh", List("-c", "umask 077; /usr/bin/nohup /bin/sh -c \"$1\" router-restore \"$2\" </dev/null >/etc/gonf/router-restore.log 2>&1 &", "router-restore", driver, rollbackCommand))
 }
-
-// OptsRestorePrevious excludes journal recovery from routine deployment.
-func (Rollback) OptsRestorePrevious() TaskOptions { return TaskOptions{Operational()} }
 
 // RestorePrevious recovers a named restored journal after a later stage refused.
 func (Rollback) RestorePrevious() {

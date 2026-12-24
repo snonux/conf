@@ -7,7 +7,7 @@ func (Base) DescDoas() string { return "Enables passwordless administration for 
 func (Base) DescHostname() string { return "Sets the persistent and running LAN hostname" }
 
 func (Base) DescHosts() string {
-	return "Merges the fleet while retaining the router's upstream canonical address"
+	return "Manages the fleet block of /etc/hosts, with the router under its upstream address"
 }
 
 func (Base) DescLocalNames() string {

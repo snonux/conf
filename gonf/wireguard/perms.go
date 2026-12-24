@@ -12,9 +12,6 @@ var groupOtherBits = List("(",
 	"-perm", "-040", "-o", "-perm", "-020", "-o", "-perm", "-010", "-o",
 	"-perm", "-004", "-o", "-perm", "-002", "-o", "-perm", "-001", ")")
 
-// groupOtherBitsSh is groupOtherBits quoted for sh -c.
-const groupOtherBitsSh = `\( -perm -040 -o -perm -020 -o -perm -010 -o -perm -004 -o -perm -002 -o -perm -001 \)`
-
 // StripGroupOther declares the sweep that removes every group/other bit
 // from the regular files in dir except the public keys (*.pub). The config
 // directories keep dated backups (wg0.conf.bak.YYYYMMDD-*) and hand-made
@@ -23,11 +20,11 @@ const groupOtherBitsSh = `\( -perm -040 -o -perm -020 -o -perm -010 -o -perm -00
 // them. "chmod go=" leaves the owner bits (0644 -> 0600, 0400 stays).
 //
 // The command only runs while such a file exists, so a clean host shows it
-// as skipped. Call it inside a WhenPathExists(dir) guard: without dir the
-// guard's find fails and the command is skipped anyway.
+// as skipped. Call it inside a WhenPathExists(dir) guard: without dir both
+// finds fail.
 func StripGroupOther(dir string) Resource {
 	find := append(List(dir, "-type", "f", "!", "-name", "*.pub"), groupOtherBits...)
 	return Command("find", append(find, "-exec", "chmod", "go=", "{}", "+"),
-		OnlyIf("sh", List("-c", "find "+dir+" -type f ! -name '*.pub' "+groupOtherBitsSh+" | grep -q .")),
+		Unless("find", find, ExpectNoStdout()),
 		WithName("wireguard-strip-group-other"))
 }

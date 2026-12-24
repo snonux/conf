@@ -181,12 +181,10 @@ func (K3s) MetricsServer() {
 // VersionMonitor installs an hourly read-only release-channel check and textfile metrics.
 func (K3s) VersionMonitor() {
 	python := Package("python3")
-	EnsureDir("/usr/local/sbin", RootOwned)
 	EnsureDir("/var/lib/node_exporter", RootOwned)
 	EnsureDir("/var/lib/node_exporter/textfile_collector", RootOwned)
-	script := InstallFile("/usr/local/sbin/k3s-version-metrics",
-		paths.RNodeAsset(k3sAssetsPath+"k3s-version-metrics.py"), RootExec)
-	Sh(k3sVersionCheck, OnChange(script), DependsOn(python))
-	CronAt("k3s-version-metrics", "17 * * * *",
-		k3sVersionCheck, DependsOn(python, script))
+	script := Script("/usr/local/sbin/k3s-version-metrics",
+		paths.RNodeAsset(k3sAssetsPath+"k3s-version-metrics.py"), DependsOn(python))
+	Sh(k3sVersionCheck, OnChange(script))
+	CronAt("k3s-version-metrics", "17 * * * *", k3sVersionCheck, DependsOn(script))
 }

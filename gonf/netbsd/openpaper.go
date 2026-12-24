@@ -21,12 +21,6 @@ const (
 	openPaperTmp   = "/var/openpaper/tmp"
 	openPaperCGI   = "/usr/local/libexec/cgi-bin/openpaper"
 	openPaperAllow = "/var/openpaper/frames"
-	// NetBSD newsyslog.conf: path, owner, mode, count, size, hours, flags.
-	// Weekly or at 1024 KB, eight generations, gzip, no signal. The size
-	// is kilobytes. A cap stays even though a 403 no longer logs headers:
-	// the file is on /var, and weekly alone would let it grow until then.
-	// Same columns as the daily.log line in periodic.go.
-	openPaperNewsyslog = "/var/openpaper/log/access.log\t_httpd:_httpd\t640  8    1024 168  ZN"
 )
 
 // Dirs creates /var/openpaper, its log directory and the CGI's scratch one.
@@ -64,8 +58,7 @@ func (OpenPaper) OptsCGI() TaskOptions {
 // 0555, not 0755: the script is not rewritten in place. bozohttpd is not
 // restarted; a new file in the existing CGI directory is enough.
 func (OpenPaper) CGI() {
-	InstallFile(openPaperCGI, paths.GonfAsset("netbsd", "openpaper.cgi"),
-		Perm(0o555, "root:wheel"))
+	Script(openPaperCGI, paths.GonfAsset("netbsd", "openpaper.cgi"), Perm(0o555, "root:wheel"))
 }
 
 // OptsLog records the log directory before the file and its newsyslog line.
@@ -75,11 +68,11 @@ func (OpenPaper) OptsLog() TaskOptions {
 
 // Log creates /var/openpaper/log/access.log (0640 _httpd) and rotates it
 // with newsyslog. The CGI appends; newsyslog runs as root and can rotate it.
+//
+// Weekly (168 h) or at 1024 KB, eight generations, gzip, no signal. A cap
+// stays even though a 403 no longer logs headers: the file is on /var, and
+// weekly alone would let it grow until then.
 func (OpenPaper) Log() {
 	EnsureFile("/var/openpaper/log/access.log", Perm(0o640, "_httpd:_httpd"))
-	// WithKeyedLine replaces the previous line for this path. WithLine
-	// would append the new size and leave the uncapped line in place.
-	File("/etc/newsyslog.conf",
-		WithKeyedLine("/var/openpaper/log/access.log", openPaperNewsyslog),
-		WithMode(0o644))
+	Newsyslog(List("/var/openpaper/log/access.log _httpd:_httpd 640 8 1024 168 ZN"))
 }

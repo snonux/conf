@@ -20,15 +20,11 @@ import (
 //
 // These tasks are routine, not Operational: they join the rocky aggregate. A
 // push that changes nothing restarts nothing: aux.service restarts only when
-// its unit, image tag, config or token changed, the image was rebuilt or the
-// container runs another image than the tag names. The image is rebuilt when
-// the tagged image is missing or was built from another build context (its
-// label, see auxImage), and firewalld is reloaded while a rule of the secret
-// is missing from its runtime configuration. Those guards read the host's
-// state, not what this push changed, so a build or reload that failed is
-// retried on the next push (vs4). They need the extra address and the guard of
-// Listen and Address in place first; those stay Operational, so no task here
-// Needs them.
+// its unit, image tag, config or token changed or the image was rebuilt. The
+// image is rebuilt when the tagged image is missing or was built from another
+// build context (its label, see auxImage). They need the extra address and the
+// guard of Listen and Address in place first; those stay Operational, so no
+// task here Needs them.
 //
 // What stays on the host and is never written by gonf: the image (built
 // there, never pushed to or pulled from a registry), the service's state files in
@@ -74,23 +70,15 @@ const auxBuild = `docker build --build-arg AUX_UID="$(id -u aux)" --build-arg AU
 const auxImageCurrent = `[ "$(docker image inspect --format '{{index .Config.Labels "` + auxContextLabel +
 	`"}}' "$1" 2>/dev/null)" = "$2" ]`
 
-// auxRunningCurrent succeeds unless the container aux exists and runs
-// another image than the one tagged $1: a build that succeeded on a push
-// whose restart then failed. Without the container (aux.service is between
-// its start steps or failed) there is nothing to compare; ActivateService
-// starts the unit, which runs the tagged image.
-const auxRunningCurrent = `running=$(docker container inspect --format '{{.Image}}' aux 2>/dev/null) || exit 0; ` +
-	`[ "$running" = "$(docker image inspect --format '{{.Id}}' "$1")" ]`
-
-// auxRuntimeRules succeeds when every rule given as an argument is in
-// firewalld's runtime configuration of the public zone.
-const auxRuntimeRules = `for rule; do firewall-cmd --zone=public --query-rich-rule="$rule" >/dev/null || exit 1; done`
-
-// auxForeignFiles lists files in the service's directories that are not
-// aux:aux 0640 or stricter. The service opens its file log and its state files as
-// root, before it drops to aux, so on a fresh host it creates them
-// root-owned; the command aux-own-files of Service hands them over.
-const auxForeignFiles = `find ` + auxLogDir + ` ` + auxStateDir + ` -type f \( ! -user aux -o ! -group aux -o -perm /0137 \)`
+// auxForeignFiles returns the find arguments that list the files in the
+// service's directories that are not aux:aux 0640 or stricter, followed by
+// action. The service opens its file log and its state files as root, before it
+// drops to aux, so on a fresh host it creates them root-owned; the command
+// aux-own-files of Service hands them over.
+func auxForeignFiles(action ...string) []string {
+	return append(List(auxLogDir, auxStateDir, "-type", "f",
+		"(", "!", "-user", "aux", "-o", "!", "-group", "aux", "-o", "-perm", "/0137", ")"), action...)
+}
 
 // auxSpoolRule succeeds when the local SELinux file-context rule gives the
 // spool the type httpd may write.
@@ -150,23 +138,21 @@ func (Aux) Receiver() {
 		spool := auxReaderSpool(pkgs)
 		conf := File(auxReaderConf, WithContent(secret("reader/httpd.conf")), RootOwned, DependsOn(cgi, spool),
 			WithValidation("/usr/sbin/httpd", List("-t", "-f", CandidatePath)))
-		unit := File(statusUnits+"aux-reader-httpd.service", WithContent(secret("reader/aux-reader-httpd.service")), RootOwned)
-		SystemdUnits(FanIn(conf, unit), ActivateService("aux-reader-httpd", WithRestart))
+		SystemdUnits(FanIn(conf), UnitContent("aux-reader-httpd.service", secret("reader/aux-reader-httpd.service")),
+			ActivateService("aux-reader-httpd", WithRestart))
 	})
 }
 
-// auxReaderSpool declares the spool directory, its SELinux file-context rule
-// and a relabel that runs only when a label below it differs from the policy.
-// It returns the relabel, which comes after the other two.
+// auxReaderSpool declares the spool directory with a local SELinux file-context
+// rule. gonf labels the directory when it creates it; a spool that is older than
+// the rule needs the relabel.
 func auxReaderSpool(pkgs Resource) Resource {
 	Dir(auxReaderLib, RootOwned)
 	rule := Command("semanage", List("fcontext", "-a", "-t", "httpd_sys_rw_content_t", auxSpoolLabels),
 		Unless("sh", List("-c", auxSpoolRule, "aux-spool-rule", auxSpoolLabels)),
 		WithName("aux-spool-fcontext"), DependsOn(pkgs))
 	spool := Dir(auxSpool, Perm(0o750, "apache:apache"), DependsOn(rule))
-	return Command("restorecon", List("-R", auxSpool),
-		Unless("sh", List("-c", `[ -z "$(restorecon -Rn -v `+auxSpool+`)" ]`)),
-		WithName("aux-spool-relabel"), DependsOn(spool))
+	return Sh("restorecon -R "+auxSpool, OnChange(rule), DependsOn(spool))
 }
 
 // OptsService needs the account and the receiver, which the service posts its events to.
@@ -181,27 +167,22 @@ func (Aux) OptsService() TaskOptions {
 // /etc/aux/aux.conf (root:aux 0640, checked as JSON), the token file the
 // container reads (/etc/aux-reader/token.env, root 0600), the unit and the
 // logrotate file, and starts aux.service. A change of the unit, image.env,
-// the config, the token or the image restarts it, and so does a container
-// that runs another image than the tagged one (auxRunningCurrent). Files the
-// service created as root on its first start are then handed to aux
-// (auxForeignFiles).
+// the config, the token or the image restarts it. Files the service created as
+// root on its first start are then handed to aux (auxForeignFiles).
 func (Aux) Service() {
 	eachAuxHost(func(secret func(string) string) {
-		tag, build := auxImage(secret)
+		build := auxImage(secret)
 		Dir(auxEtc, RootOwned)
 		env := File(auxEtc+"/image.env", WithContent(secret("image.env")), RootOwned, DependsOn(build))
 		conf := File(auxEtc+"/aux.conf", WithContent(secret("aux.conf")), Perm(0o640, "root:aux"), auxJSON())
 		token := File(auxReaderEtc+"/token.env", WithContent(secret("reader/token.env")), RootPrivate)
-		unit := File(statusUnits+"aux.service", WithContent(secret("aux.service")), RootOwned)
 		File("/etc/logrotate.d/aux", WithContent(secret("aux.logrotate")), RootOwned)
 		auxFirewall(secret("firewalld.rules"))
-		running := SystemdUnits(FanIn(unit, env, conf, token, build), ActivateService("aux", WithRestart))
-		current := Command("systemctl", List("restart", "aux"),
-			Unless("sh", List("-c", auxRunningCurrent, "aux-running", tag)),
-			WithName("aux-restart-stale"), DependsOn(running))
-		Command("sh", List("-ec", auxForeignFiles+` -exec chown `+auxOwner+` {} + -exec chmod 0640 {} +`),
-			Unless("sh", List("-ec", `[ -z "$(`+auxForeignFiles+`)" ]`)),
-			WithName("aux-own-files"), DependsOn(current))
+		running := SystemdUnits(UnitContent("aux.service", secret("aux.service")),
+			FanIn(env, conf, token, build), ActivateService("aux", WithRestart))
+		Command("find", auxForeignFiles("-exec", "chown", auxOwner, "{}", "+", "-exec", "chmod", "0640", "{}", "+"),
+			Unless("find", auxForeignFiles(), ExpectNoStdout()),
+			WithName("aux-own-files"), DependsOn(running))
 	})
 }
 
@@ -209,9 +190,9 @@ func (Aux) Service() {
 // host's aux secrets and in /opt/aux/build on the host.
 var auxBuildContext = List("Dockerfile", "requirements.txt", "aux_webhook.py")
 
-// auxImage installs the build context and returns the image's tag and the
-// build step. The build runs when the tagged image is missing (a new tag, a
-// fresh host) or its label differs from the hash of the context
+// auxImage installs the build context and returns the build step. The build
+// runs when the tagged image is missing (a new tag, a fresh host) or its label
+// differs from the hash of the context
 // (auxContextHash): the context changed, or the last build failed and left
 // the image of an older context or none. A push after a successful build
 // skips it. The hash leaves the tag out on purpose: a new tag already
@@ -220,7 +201,7 @@ var auxBuildContext = List("Dockerfile", "requirements.txt", "aux_webhook.py")
 // image is local only: aux.service runs it with --pull never.
 // A build can take longer than gonf's default -cmd-timeout of 5m; pass a
 // longer one when the context or the tag changes.
-func auxImage(secret func(string) string) (tag string, build Resource) {
+func auxImage(secret func(string) string) (build Resource) {
 	EnsureDir("/opt/aux", RootOwned)
 	Dir(auxBuildDir, RootOwned)
 	var context []Dependency
@@ -230,12 +211,10 @@ func auxImage(secret func(string) string) (tag string, build Resource) {
 		contents = append(contents, content)
 		context = append(context, File(auxBuildDir+"/"+name, WithContent(content), RootOwned))
 	}
-	tag = auxImageTag(secret("image.env"))
-	hash := auxContextHash(contents)
-	build = Command("sh", List("-ec", auxBuild, "aux-build", tag, hash),
+	tag, hash := auxImageTag(secret("image.env")), auxContextHash(contents)
+	return Command("sh", List("-ec", auxBuild, "aux-build", tag, hash),
 		Unless("sh", List("-c", auxImageCurrent, "aux-image-current", tag, hash)),
 		WithName("aux-image-build"), DependsOn(context...))
-	return tag, build
 }
 
 // auxContextHash returns the SHA-256, in hex, of the build command and the
@@ -266,29 +245,22 @@ func auxImageTag(env string) string {
 
 // auxFirewall adds the permanent firewalld rich rules of the secret, one per
 // line in the form "firewall-cmd --list-rich-rules" prints, to the public
-// zone, and then reloads firewalld once while one of them is missing from the
-// runtime configuration (auxRuntimeRules). That guard reads state, not
-// whether this push added a rule, so a reload that failed (or a rule added by
-// a push that stopped before its reload) is retried on the next push; with
-// every rule live, nothing reloads. It is additive: a rule removed from the
-// secret stays on the host until it is removed by hand (--remove-rich-rule).
-// The commands carry the rules, so they are sensitive.
+// zone, and reloads firewalld once after a new one. It is additive: a rule
+// removed from the secret stays on the host until it is removed by hand
+// (--remove-rich-rule). The commands carry the rules, so they are sensitive.
 func auxFirewall(rules string) {
 	var added []Dependency
-	var live []string
 	for i, rule := range strings.Split(strings.TrimSpace(rules), "\n") {
 		if rule = strings.TrimSpace(rule); rule == "" {
 			continue
 		}
-		live = append(live, rule)
 		added = append(added, Command("firewall-cmd", List("--permanent", "--zone=public", "--add-rich-rule="+rule),
 			Unless("firewall-cmd", List("--permanent", "--zone=public", "--query-rich-rule="+rule)),
 			WithName(fmt.Sprintf("aux-firewall-rule-%d", i+1)), WithSensitive))
 	}
 	if len(added) > 0 {
 		Command("sh", List("-ec", "firewall-cmd --check-config && firewall-cmd --reload"),
-			Unless("sh", append(List("-c", auxRuntimeRules, "aux-firewall-runtime"), live...)),
-			WithName("aux-firewall-reload"), DependsOn(added...), WithSensitive)
+			OnChange(added...), WithName("aux-firewall-reload"))
 	}
 }
 
@@ -306,11 +278,12 @@ func (Aux) OptsSelftest() TaskOptions {
 // newest self-test is too old.
 func (Aux) Selftest() {
 	eachAuxHost(func(secret func(string) string) {
-		EnsureDir("/usr/local/sbin", RootOwned)
-		script := File(auxSelftest, WithContent(secret("selftest/aux-selftest")), RootExec)
-		service := File(statusUnits+"aux-selftest.service", WithContent(secret("selftest/aux-selftest.service")), RootOwned)
-		timer := File(statusUnits+"aux-selftest.timer", WithContent(secret("selftest/aux-selftest.timer")), RootOwned)
-		SystemdUnits(FanIn(script, service, timer), ActivateTimer("aux-selftest"))
+		script := File(auxSelftest, WithContent(secret("selftest/aux-selftest")), RootExec, WithParents, WithSyntaxCheck)
+		SystemdUnits(
+			FanIn(script),
+			UnitContent("aux-selftest.service", secret("selftest/aux-selftest.service")),
+			UnitContent("aux-selftest.timer", secret("selftest/aux-selftest.timer")),
+			ActivateTimer("aux-selftest"))
 	})
 }
 

@@ -22,16 +22,6 @@ type Periodic struct {
 	RequiresRoot
 }
 
-// Newsyslog.conf lines of the two logs (NetBSD format, like the stock
-// ones): daily.log is rotated weekly (168 h) and keeps 8 generations,
-// weekly.log every 4 weeks (672 h), keeping 6; Z = gzip, N = no daemon to
-// signal. The interval counts from the last rotation, so a Pi that is off at
-// some hour does not skip it.
-const (
-	dailyLogNewsyslog  = "/var/log/daily.log\troot:wheel\t640  8    *    168  ZN"
-	weeklyLogNewsyslog = "/var/log/weekly.log\troot:wheel\t640  6    *    672  ZN"
-)
-
 // DescConf returns the description for the daily.conf override.
 func (Periodic) DescConf() string {
 	return "daily.conf: security output inline in the daily output (no separate mail)"
@@ -46,12 +36,18 @@ func (Periodic) Conf() {
 
 // Logs creates /var/log/daily.log and weekly.log (0640) and rotates them
 // with newsyslog.
+//
+// daily.log is rotated weekly (168 h) and keeps 8 generations, weekly.log
+// every 4 weeks (672 h), keeping 6; Z = gzip, N = no daemon to signal. The
+// interval counts from the last rotation, so a Pi that is off at some hour
+// does not skip it.
 func (Periodic) Logs() {
 	EnsureFile("/var/log/daily.log", Perm(0o640, Root))
 	EnsureFile("/var/log/weekly.log", Perm(0o640, Root))
-	File("/etc/newsyslog.conf",
-		WithLine(dailyLogNewsyslog), WithLine(weeklyLogNewsyslog),
-		WithMode(0o644))
+	Newsyslog(List(
+		"/var/log/daily.log root:wheel 640 8 * 168 ZN",
+		"/var/log/weekly.log root:wheel 640 6 * 672 ZN",
+	))
 	NoFile(List("/var/log/daily.out", "/var/log/weekly.out"))
 }
 

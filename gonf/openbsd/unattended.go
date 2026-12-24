@@ -17,12 +17,6 @@ func unattendedServicesAsset() string {
 	return paths.GonfAsset("openbsd", "unattended-upgrade-services")
 }
 
-// unattendedNewsyslogLine is appended to /etc/newsyslog.conf so
-// /var/log/unattended-upgrade.log rotates (archived implementation doc section 6).
-// The literal matches the line added to frontends/etc/newsyslog.conf, which
-// the Rex-deployed wholesale copy carries too, so both mechanisms converge.
-const unattendedNewsyslogLine = "/var/log/unattended-upgrade.log\t\troot:wheel\t600  5     1024  *     Z"
-
 // Unattended carries the unattended-upgrade deployment tasks for the
 // frontend hosts. The embedded RequiresRoot marker declares the execution
 // contract on the struct itself: every task applies as root on the OpenBSD
@@ -56,9 +50,7 @@ func (Unattended) Ping() {
 // Script installs /usr/local/sbin/unattended-upgrade wrapper (0755
 // root:wheel).
 func (Unattended) Script() {
-	InstallFile("/usr/local/sbin/unattended-upgrade",
-		paths.FrontendAsset("scripts/unattended-upgrade.sh"),
-		RootExec)
+	Script("/usr/local/sbin/unattended-upgrade", paths.FrontendAsset("scripts/unattended-upgrade.sh"))
 }
 
 // Services installs /etc/unattended-upgrade-services (0644 root:wheel).
@@ -106,6 +98,9 @@ func unattendedCronJobs(s UnattendedSchedule) {
 }
 
 // Newsyslog appends unattended-upgrade log rotation to /etc/newsyslog.conf.
+//
+// The row is also in frontends/etc/newsyslog.conf, the wholesale copy of the
+// Rex days (archived implementation doc section 6).
 func (Unattended) Newsyslog() {
-	File("/etc/newsyslog.conf", WithLine(unattendedNewsyslogLine), WithMode(0o644))
+	Newsyslog(List("/var/log/unattended-upgrade.log root:wheel 600 5 1024 * Z"))
 }

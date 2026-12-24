@@ -21,8 +21,8 @@ Helm charts, host scripts.
 
 The library is `git.buetow.org/gonf` (`~/git/gonf`, its
 [reference](https://github.com/snonux/gonf/blob/main/docs/reference.md)).
-The recipes pin gonf v0.25.0 in `gonf/go.mod`, supporting plan schemas
-through 31 for the migrated DSL helpers and destination policies.
+The recipes pin gonf v0.28.0 in `gonf/go.mod`, which reads and writes plan
+schemas up to 33.
 This repo only holds recipes: `gonf/cmd/gonf/main.go` (secret provider),
 `gonf/cluster/` (inventory), `gonf/tasks/tasks.go` (task registration and
 aggregates), one package per host group.
@@ -61,8 +61,7 @@ func (Unattended) OptsCron() TaskOptions {
 // Script installs the unattended-upgrade-freebsd wrapper. (The first
 // sentence is the -list description, via go generate.)
 func (Unattended) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned) // root:wheel on BSD, root:root on Rocky
-	InstallFile("/usr/local/sbin/unattended-upgrade-freebsd", src, RootExec)
+	Script("/usr/local/sbin/unattended-upgrade-freebsd", src) // 0755 root, syntax-checked first
 }
 func (Unattended) Cron() {
 	EachHost(func(s UnattendedSchedule) {
@@ -84,21 +83,18 @@ RegisterGroup([]any{openbsd.Unattended{}, frontends.Maintenance{},
     WithPrefix("frontends_"), OnCluster(cluster.NameFrontends))
 ```
 
-`WithShellVars("vm_enable", "YES", "vm_dir", "zfs:zroot/bhyve")` is the
-ordered batch form of repeated `WithShellVar` options. Baseline, NFS and PF
-keys, vm-bhyve, ZFS keys and node-exporter use it without changing their
-shell quoting, ownership or per-host values. FreeBSD's private
-`sysctlsPreservingIDs` adapter shares the persistent/live plumbing while
-retaining the existing command IDs and probes: the public `Sysctls` helper
-uses `sysctl.<key>` command names, so adopting it here would rename resources.
-Live values are still checked on every apply, including when the file matches.
+`RcConf(List("vm_enable", "YES", "vm_dir", "zfs:zroot/bhyve"))` owns just these
+keys of `/etc/rc.conf`. `LoaderConf` does the same for `/boot/loader.conf` and
+`Newsyslog` for rows of `/etc/newsyslog.conf`. `Sysctls` writes keys to a file
+and sets the live values, which it checks on every apply, also when the file
+matches.
 
 NFS on f0/f1 declares `Service(name, WithEnableOnly)` for `nfsuserd`, `mountd`,
 `rpcbind` and `stunnel`. These add `Service[<name>]` resources and own their
 ordinary `*_enable` lines. CARP continues to own runtime start/stop/restart;
 there is no service runtime probe or action in boot-only convergence. The
 special `nfs_server_enable` / `nfsv4_server_enable` keys and all flags stay
-in the existing rc.conf File. Exports still reload only on the active mountd,
+in the task's `RcConf`. Exports still reload only on the active mountd,
 and config changes still wait for the next CARP transition or reboot.
 
 The Pi-hole change action runs `Command("docker", List("compose", "up", "-d"),
@@ -163,6 +159,7 @@ Frontends (cluster `frontends`):
 | `frontends_gemtexter` | daily Gemtexter content updater |
 | `frontends_gogios` | Gogios monitoring, checks, schedule, status page |
 | `frontends_goprecords` | optional daily uptimed upload to goprecords |
+| `frontends_hosts` | the fleet block (LAN and wg0 mesh names) of `/etc/hosts` |
 | `frontends_httpd` | render, validate, converge httpd |
 | `frontends_inetd` | inetd |
 | `frontends_irc_bouncer` | ZNC IRC bouncer on fishfinger; by name, not in the aggregate |
@@ -179,7 +176,6 @@ Frontends (cluster `frontends`):
 | `frontends_services` | `/etc/unattended-upgrade-services` |
 | `frontends_smtpd` | render, validate, converge OpenSMTPD (needs certs like relayd) |
 | `frontends_uptimed` | uptimed |
-| `frontends_wire_guard_hosts` | WireGuard mesh host entries in `/etc/hosts` |
 
 NetBSD Pis (cluster `netbsd-pis`):
 

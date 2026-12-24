@@ -30,7 +30,6 @@ type Base struct {
 }
 
 const (
-	etcHosts       = "/etc/hosts"
 	doasConf       = "/usr/local/etc/doas.conf"
 	doasBin        = "/usr/local/bin/doas"
 	uptimedConf    = "/usr/local/etc/uptimed.conf"
@@ -47,10 +46,9 @@ const (
 // them.
 var basePackages = List("bash", "doas", "git", "helix", "jq", "ksh", "rsync", "tmux")
 
-// Hosts merges accepted fleet names while preserving unrelated local rows.
+// Hosts manages the fleet block of /etc/hosts; other rows stay.
 func (Base) Hosts() {
-	data := etchosts.TemplateData()
-	fleetfiles.MergeHosts(append(data.LAN, data.WireGuard...))
+	fleetfiles.EtcHosts(etchosts.LabHostsBlock())
 }
 
 // Doas installs doas.conf (nopass :wheel + f3sctl agent rules), validated

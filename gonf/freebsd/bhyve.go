@@ -117,19 +117,15 @@ func (Bhyve) OptsRcConf() TaskOptions {
 	return TaskOptions{Needs(Bhyve.Packages)}
 }
 
-// RcConf owns the four vm_* lines via WithKeyedLine (replaced in place,
-// appended when missing); the rest of rc.conf belongs to other recipes or
-// stays hand-managed. Read at boot only; nothing is restarted.
+// RcConf owns the four vm_* lines. Read at boot only; nothing is restarted.
 func (Bhyve) RcConf() {
 	EachHost(func(h BhyveHost) {
-		File(rcConf,
-			WithShellVars(
-				"vm_enable", "YES",
-				"vm_dir", "zfs:zroot/bhyve",
-				"vm_list", strings.Join(h.autostart(), " "),
-				"vm_delay", bhyveVMDelay),
-			RootOwned,
-			WithName("rc-conf-bhyve"))
+		RcConf(List(
+			"vm_enable", "YES",
+			"vm_dir", "zfs:zroot/bhyve",
+			"vm_list", strings.Join(h.autostart(), " "),
+			"vm_delay", bhyveVMDelay,
+		))
 	})
 }
 
@@ -140,16 +136,13 @@ func (Bhyve) DescGuests() string {
 
 // Guests owns the settings of each managed guest's config line by line, so
 // uuid, network0_mac, graphics_listen (VNCListen) and any hand-added line are
-// kept. A config that does not exist is skipped (WhenPathExists): a keyed
-// file would otherwise create a half guest without uuid or MAC; creating a
-// VM is bootstrap. Never restarts a guest; see the type comment.
+// kept. A config that does not exist is skipped: a new file would be a half
+// guest without uuid or MAC, and creating a VM is bootstrap. Never restarts a
+// guest; see the type comment.
 func (Bhyve) Guests() {
 	EachHost(func(h BhyveHost) {
 		for _, g := range h.Guests {
-			conf := bhyveGuestConf(g.Name)
-			WhenPathExists(conf, func() {
-				File(conf, append(g.keyedLines(), RootOwned)...)
-			})
+			File(bhyveGuestConf(g.Name), append(g.keyedLines(), RootOwned, IfExists)...)
 		}
 	})
 }

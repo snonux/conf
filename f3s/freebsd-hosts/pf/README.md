@@ -221,7 +221,6 @@ if [ -f "$d/pf-enabled" ]; then
 else
   if pfctl -s Running >/dev/null 2>&1; then pfctl -d; fi
 fi
-rm -f /var/db/gonf-pf.sha256
 sysctl "net.link.bridge.pfil_member=$(cat "$d/pfil_member")"
 sysctl "net.link.bridge.pfil_bridge=$(cat "$d/pfil_bridge")"
 if [ ! -f "$d/pflog-running" ] && service pflog onestatus >/dev/null 2>&1; then
@@ -258,11 +257,12 @@ f2 SSH sessions did close during the observed rollout; fresh LAN and WG SSH
 worked immediately afterward. The independent rollback timer remains the
 recovery path if reconnection fails. Do not promise old-session survival
 when enabling PF for the first time.
-A root-owned `/var/db/gonf-pf.sha256` records the file's checksum only after
-a successful load, so a failed load is retried even if the file is already
-published. If any step fails, stop and investigate; use the guard to roll
-back. After an intentional manual ruleset replacement, remove that checksum
-before the next approved Gonf apply so the canonical rules are loaded again.
+Gonf (v0.28.0 and newer) remembers a load that failed or never ran, so the
+next apply repeats it even if the file is already published. If any step
+fails, stop and investigate; use the guard to roll back. Gonf does not notice
+rules that somebody loaded by hand: `pfctl -f /etc/pf.conf` loads the canonical
+ones again. Until 2026-12-24 the checksum `/var/db/gonf-pf.sha256` did this;
+`freebsd_firewall_config` removes it.
 
 Immediate manual rollback from an existing session or JetKVM:
 

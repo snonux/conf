@@ -48,9 +48,8 @@ func (Deployment) Config() {
 // A gate that fails (unsafe runtime tree, missing host key) fails the apply
 // before the restart (an apply stops at its first failing op), so the
 // running daemon keeps its old configuration. The new files are already in
-// place then, so the next apply sees no change and does not retry the
-// restart: after fixing the cause, restart dserver by hand (its start runs
-// the same checks).
+// place then; once the cause is fixed, the next apply runs the gate and the
+// restart it still owes.
 func Install(host ServerHost, dependencies ...Dependency) {
 	content, err := render(host)
 	if err != nil {
@@ -100,20 +99,18 @@ func render(host ServerHost) (string, error) {
 // installLinux installs the Rocky files. The helper source is the RPM's copy
 // (packages/files/dtail-rocky), whose #!/usr/bin/sh is what rpmbuild's
 // brp-mangle-shebangs makes of #!/bin/sh anyway, so the installed RPM file
-// and this InstallFile agree and no run rewrites it.
+// and this Script agree and no run rewrites it.
 func installLinux(content string, dependencies []Dependency) {
-	helper := InstallFile(keyCacheHelper, paths.PackageAsset("dtail-rocky/dserver-update-key-cache.sh"),
-		RootExec, DependsOn(dependencies...))
+	helper := Script(keyCacheHelper, paths.PackageAsset("dtail-rocky/dserver-update-key-cache.sh"),
+		DependsOn(dependencies...))
 	config := File("/etc/dserver/dtail.json", WithContent(content), RootOwned, DependsOn(helper))
-	unit := InstallFile("/etc/systemd/system/dserver.service", paths.PackageAsset("dtail-rocky/dserver.service"),
-		RootOwned, DependsOn(helper))
-	reload := Sh("systemctl daemon-reload", OnChange(unit))
+	unit := SystemdUnits(UnitFile(paths.PackageAsset("dtail-rocky/dserver.service"), DependsOn(helper)))
 	cache := refreshKeyCache(helper, config, unit)
 	// A missing volatile key needs an explicit recovery/provisioning decision;
 	// dserver.service's ExecStartPre would refuse to start without it.
-	ready := Command("test", List("-s", "/var/lib/dserver/ssh_host_key"),
-		OnChange(helper, config, unit), DependsOn(cache), WithName("require-preserved-dserver-host-key"))
-	Service("dserver", WithRestart, DependsOn(ready, reload), OnChange(config, helper, unit))
+	ready := Require("dserver's preserved host key must be in place", "test", List("-s", "/var/lib/dserver/ssh_host_key"),
+		OnChange(helper, config, unit), DependsOn(cache), WithName("preserved-dserver-host-key"))
+	Service("dserver", WithRestart, DependsOn(ready), OnChange(config, helper, unit))
 }
 
 // installBSD installs the OpenBSD, FreeBSD and NetBSD files from the frontend
@@ -133,9 +130,9 @@ func installBSD(platform, content string, dependencies []Dependency) {
 		script = "scripts/dserver-update-key-cache-netbsd.sh.tpl"
 		rcSource = "etc/rc.d/dserver-netbsd.tpl"
 	}
-	helper := InstallFile(keyCacheHelper, paths.FrontendAsset(script), RootExec, DependsOn(dependencies...))
+	helper := Script(keyCacheHelper, paths.FrontendAsset(script), DependsOn(dependencies...))
 	config := File(configPath, WithContent(content), RootOwned, DependsOn(helper))
-	rc := InstallFile(rcPath, paths.FrontendAsset(rcSource), RootExec, DependsOn(helper))
+	rc := Script(rcPath, paths.FrontendAsset(rcSource), DependsOn(helper))
 	cache := refreshKeyCache(helper, config, rc)
 	Service("dserver", WithRestart, DependsOn(cache), OnChange(config, helper, rc))
 }

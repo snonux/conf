@@ -2,6 +2,7 @@ package triggerfish
 
 import (
 	"fmt"
+	"maps"
 	"net/netip"
 	"slices"
 	"strings"
@@ -71,11 +72,12 @@ func (Profiles) Candidates() {
 			return
 		}
 		EnsureDir("/etc/gonf/router-profiles", RootPrivate)
-		for name, files := range candidates {
-			dir := "/etc/gonf/router-profiles/" + name
+		// In a fixed order, so that equal candidates make equal plans.
+		for _, profile := range slices.Sorted(maps.Keys(candidates)) {
+			dir := "/etc/gonf/router-profiles/" + profile
 			EnsureDir(dir, RootPrivate)
-			for name, content := range files {
-				File(dir+"/"+name, WithContent(content), RootPrivate)
+			for _, name := range slices.Sorted(maps.Keys(candidates[profile])) {
+				File(dir+"/"+name, WithContent(candidates[profile][name]), RootPrivate)
 			}
 		}
 	})

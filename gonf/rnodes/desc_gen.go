@@ -7,7 +7,7 @@ func (Base) DescFirewalldOff() string {
 }
 
 func (Base) DescHosts() string {
-	return "Merges accepted fleet names, retaining registry loopback and local rows"
+	return "Manages the fleet block of /etc/hosts; the registry's loopback row and other local ones stay"
 }
 
 func (Base) DescNvme() string {

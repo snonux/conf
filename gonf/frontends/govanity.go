@@ -37,7 +37,7 @@ func goVanity() Resource {
 	shell := Command("install", List("-o", "root", "-g", "bin", "-m", "0555", "/bin/sh", goVanityShell),
 		WithName("govanity-chroot-sh"),
 		Unless("cmp", List("-s", "/bin/sh", goVanityShell)))
-	script := InstallFile(goVanityCGI, frontendAsset("govanity.cgi"), Perm(0o555, "root:bin"))
+	script := Script(goVanityCGI, frontendAsset("govanity.cgi"), Perm(0o555, "root:bin"))
 	NoDir(goVanityLegacyRoot, WithPrune)
 	return Service("slowcgi", WithFlags(""), DependsOn(shell, script))
 }

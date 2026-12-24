@@ -15,12 +15,9 @@ func (Web) WgZNC() {
 		Refuse("Command", "znc-wireguard", err)
 		return
 	}
-	EnsureDir("/usr/local/libexec", RootOwned)
-	EnsureDir("/usr/local/sbin", RootOwned)
 	parser := InstallFile("/usr/local/libexec/znc-wg-listener.awk",
-		legacyFrontendAsset("scripts/znc-wg-listener.awk"), RootOwned)
-	script := InstallFile("/usr/local/sbin/znc-wireguard.sh",
-		legacyFrontendAsset("scripts/znc-wireguard.sh"), RootExec)
+		legacyFrontendAsset("scripts/znc-wg-listener.awk"), RootOwned, WithParents)
+	script := Script("/usr/local/sbin/znc-wireguard.sh", legacyFrontendAsset("scripts/znc-wireguard.sh"))
 	Command("/usr/local/sbin/znc-wireguard.sh", List("apply", peer.IPv4),
 		DependsOn(parser, script),
 		Unless("/usr/local/sbin/znc-wireguard.sh", List("check", peer.IPv4)))

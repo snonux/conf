@@ -21,16 +21,12 @@ import (
 //   - wg0 configs, keys, peers: ~/git/wireguardmeshgenerator; perms,
 //     wireguard-tools and wg-quick@wg0 enablement: WireGuard (wireguard.go).
 //
-// SELinux is enforcing on r0-r2 and gonf keeps no file labels, so every task
-// that writes into /etc relabels what it changed (restorecon).
-//
 // Register with OnCluster(cluster.NameRockyK3s).
 type Base struct {
 	RequiresRoot
 }
 
 const (
-	etcHosts        = "/etc/hosts"
 	sshdDropIn      = "/etc/ssh/sshd_config.d/00-f3s-auth.conf"
 	sshdAnacondaIn  = "/etc/ssh/sshd_config.d/01-permitrootlogin.conf"
 	authorizedKeysD = "/etc/ssh/authorized_keys.d"
@@ -42,10 +38,10 @@ const (
 	wireGuardDomain = "wireguard_t"
 )
 
-// Hosts merges accepted fleet names, retaining registry loopback and local rows.
+// Hosts manages the fleet block of /etc/hosts; the registry's loopback row and
+// other local ones stay.
 func (Base) Hosts() {
-	data := etchosts.TemplateData()
-	fleetfiles.MergeHosts(append(data.LAN, data.WireGuard...))
+	fleetfiles.EtcHosts(etchosts.LabHostsBlock())
 }
 
 // SSHD installs the sshd auth drop-in (root by key, no passwords), validated
@@ -61,23 +57,22 @@ func (Base) Hosts() {
 // f3s/r-nodes/base/authorized_keys.root (public keys only; today zen's
 // forward-only Kubernetes API tunnel, f3s/kube-access). The key file goes in
 // first, so sshd never names a file that is missing; both stay root-owned
-// and world-readable, as StrictModes requires, and are relabeled.
+// and world-readable, as StrictModes requires.
 //
-// The candidate must pass "sshd -t" on its own, and the full config again
-// before sshd is reloaded: a broken config would lock gonf out. A reload keeps
-// open sessions. The Anaconda 01-permitrootlogin.conf (r0 only, PermitRootLogin
-// yes) is shadowed by the drop-in and removed.
+// The candidate must pass "sshd -t" on its own, and the whole configuration
+// must pass with the new drop-in in place; otherwise the old one comes back and
+// sshd is not reloaded. A broken config would lock gonf out. A reload keeps open
+// sessions. The Anaconda 01-permitrootlogin.conf (r0 only, PermitRootLogin yes)
+// is shadowed by the drop-in and removed.
 func (Base) SSHD() {
 	EnsureDir(authorizedKeysD, RootOwned)
 	keys := InstallFile(rootKeysFile, paths.RNodeAsset(baseAssetsPath+"authorized_keys.root"), RootOwned)
-	keysLabeled := Sh("restorecon -R "+authorizedKeysD, OnChange(keys))
+	wholeConfig := WithLiveValidation("/usr/sbin/sshd", List("-t"))
 	dropIn := InstallFile(sshdDropIn, paths.RNodeAsset(baseAssetsPath+"sshd-00-auth.conf"),
-		RootPrivate, WithValidation("/usr/sbin/sshd", List("-t", "-f", CandidatePath)),
-		DependsOn(keysLabeled))
-	anaconda := NoFile(sshdAnacondaIn, DependsOn(dropIn))
-	relabeled := relabel(sshdDropIn, dropIn)
-	Command("sh", List("-c", "/usr/sbin/sshd -t && systemctl reload sshd"),
-		OnChange(dropIn, anaconda), DependsOn(relabeled))
+		RootPrivate, DependsOn(keys),
+		WithValidation("/usr/sbin/sshd", List("-t", "-f", CandidatePath)), wholeConfig)
+	anaconda := NoFile(sshdAnacondaIn, DependsOn(dropIn), wholeConfig)
+	Service("sshd", WithReload, OnChange(dropIn, anaconda))
 }
 
 // Nvme keeps the NVMe initramfs drivers (dracut, rebuilt only on change, no
@@ -101,13 +96,9 @@ func (Base) Nvme() {
 	conf := InstallFile(dracutNVMe, paths.RNodeAsset(baseAssetsPath+"dracut-nvme.conf"),
 		RootOwned)
 	dup := NoFile(dracutNVMeDup)
-	relabel(dracutNVMe, conf)
 	Sh("dracut -f --regenerate-all", OnChange(conf, dup))
 
-	lvm := File(lvmConf,
-		WithKeyedLine("use_devicesfile =", "use_devicesfile = 0"),
-		RootOwned)
-	relabel(lvmConf, lvm)
+	File(lvmConf, WithKeyedLine("use_devicesfile =", "use_devicesfile = 0"), RootOwned)
 }
 
 // SelinuxWireguard keeps SELinux enforcing with only wireguard_t permissive
@@ -120,7 +111,7 @@ func (Base) Nvme() {
 func (Base) SelinuxWireguard() {
 	pkg := Package("policycoreutils-python-utils")
 	Command("semanage", List("permissive", "-a", wireGuardDomain),
-		Unless("sh", List("-c", "semanage permissive -l | grep -Eq '^"+wireGuardDomain+"[[:space:]]*$'")),
+		Unless("semanage", List("permissive", "-l"), ExpectStdoutLine(wireGuardDomain)),
 		DependsOn(pkg))
 }
 
@@ -134,12 +125,4 @@ func (Base) SelinuxWireguard() {
 // The firewalld package stays installed.
 func (Base) FirewalldOff() {
 	NoService("firewalld")
-}
-
-// relabel restores the SELinux label of path after changed rewrote it. gonf
-// writes a new file and renames it into place, so it would otherwise carry
-// the directory's default type (etc_t for /etc/hosts instead of
-// net_conf_t).
-func relabel(path string, changed Resource) Resource {
-	return Sh("restorecon "+path, OnChange(changed))
 }

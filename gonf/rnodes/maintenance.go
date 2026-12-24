@@ -17,76 +17,26 @@ type Maintenance struct {
 // NFSMountMonitor installs and enables the r-node NFS mount monitor.
 //
 // NFSMountMonitor installs the health check, its systemd units, and the
-// shutdown ordering helpers. Every changed managed input reloads systemd once
-// and restarts the timer once; the marker and drain services still converge to
-// enabled and active on every run. Split into three phases (dirs, files,
-// systemd wiring) that run in this order.
+// shutdown ordering helpers. Every changed file reloads systemd once and
+// restarts the timer once; the marker and drain services still converge to
+// enabled and active on every run.
 func (Maintenance) NFSMountMonitor() {
-	ensureNFSMountMonitorDirs()
-	inputs := installNFSMountMonitorFiles("nfs-mount-monitor")
-	activateNFSMountMonitorUnits(inputs)
-}
+	asset := func(name string) string { return paths.RNodeAsset("nfs-mount-monitor/" + name) }
 
-// ensureNFSMountMonitorDirs creates the state, node_exporter textfile
-// collector, and systemd drop-in directories the monitor's files land in.
-func ensureNFSMountMonitorDirs() {
-	EnsureDir("/var/lib/nfs-mount-monitor",
-		RootPrivate)
-	EnsureDir("/var/lib/node_exporter",
-		RootOwned)
-	EnsureDir("/var/lib/node_exporter/textfile_collector",
-		RootOwned)
-	EnsureDir("/etc/systemd/system/data-nfs-k3svolumes.mount.d",
-		RootOwned)
-	EnsureDir("/etc/systemd/system/k3s.service.d",
-		RootOwned)
-}
-
-// installNFSMountMonitorFiles installs the monitor script, its systemd
-// units, and the shutdown/ordering helpers from monitorDir's assets. It
-// returns them in the same order NFSMountMonitor used to feed FanIn, since
-// activateNFSMountMonitorUnits only needs them as an undifferentiated
-// change-fan-in set.
-func installNFSMountMonitorFiles(monitorDir string) []Resource {
-	return []Resource{
-		InstallFile("/usr/local/bin/check-nfs-mount.sh",
-			paths.RNodeAsset(monitorDir+"/check-nfs-mount.sh"),
-			RootExec),
-		InstallFile("/etc/default/nfs-mount-monitor",
-			paths.RNodeAsset(monitorDir+"/nfs-mount-monitor.default"),
-			RootOwned),
-		InstallFile("/etc/systemd/system/nfs-mount-monitor.service",
-			paths.RNodeAsset(monitorDir+"/nfs-mount-monitor.service"),
-			RootOwned),
-		InstallFile("/etc/systemd/system/nfs-mount-monitor.timer",
-			paths.RNodeAsset(monitorDir+"/nfs-mount-monitor.timer"),
-			RootOwned),
-		InstallFile("/etc/systemd/system/nfs-shutdown-marker.service",
-			paths.RNodeAsset(monitorDir+"/nfs-shutdown-marker.service"),
-			RootOwned),
-		InstallFile("/usr/local/bin/k3s-nfs-drain.sh",
-			paths.RNodeAsset(monitorDir+"/k3s-nfs-drain.sh"),
-			RootExec),
-		InstallFile("/etc/systemd/system/k3s-nfs-drain.service",
-			paths.RNodeAsset(monitorDir+"/k3s-nfs-drain.service"),
-			RootOwned),
-		InstallFile(
-			"/etc/systemd/system/data-nfs-k3svolumes.mount.d/10-stunnel-ordering.conf",
-			paths.RNodeAsset(monitorDir+"/nfs-stunnel-ordering.conf"),
-			RootOwned),
-		InstallFile("/etc/systemd/system/k3s.service.d/10-nfs-ordering.conf",
-			paths.RNodeAsset(monitorDir+"/k3s-nfs-ordering.conf"),
-			RootOwned),
-	}
-}
-
-// activateNFSMountMonitorUnits wires inputs (from installNFSMountMonitorFiles)
-// as the FanIn change set: any changed file reloads systemd once and
-// restarts the timer once, while the marker and drain services still
-// converge to enabled and active on every run.
-func activateNFSMountMonitorUnits(inputs []Resource) {
+	EnsureDir("/var/lib/nfs-mount-monitor", RootPrivate)
+	EnsureDir("/var/lib/node_exporter", RootOwned)
+	EnsureDir("/var/lib/node_exporter/textfile_collector", RootOwned)
 	SystemdUnits(
-		FanIn(inputs...),
+		FanIn(
+			Script("/usr/local/bin/check-nfs-mount.sh", asset("check-nfs-mount.sh")),
+			Script("/usr/local/bin/k3s-nfs-drain.sh", asset("k3s-nfs-drain.sh")),
+			InstallFile("/etc/default/nfs-mount-monitor", asset("nfs-mount-monitor.default"), RootOwned)),
+		UnitFile(asset("nfs-mount-monitor.service")),
+		UnitFile(asset("nfs-mount-monitor.timer")),
+		UnitFile(asset("nfs-shutdown-marker.service")),
+		UnitFile(asset("k3s-nfs-drain.service")),
+		UnitFileAs("data-nfs-k3svolumes.mount.d/10-stunnel-ordering.conf", asset("nfs-stunnel-ordering.conf")),
+		UnitFileAs("k3s.service.d/10-nfs-ordering.conf", asset("k3s-nfs-ordering.conf")),
 		ActivateTimer("nfs-mount-monitor", WithRestart),
 		ActivateServices(List("nfs-shutdown-marker", "k3s-nfs-drain")),
 	)
@@ -178,13 +128,8 @@ func (Maintenance) Seccomp() {
 // check-nfs-mount.sh every minute on top of nfs-mount-monitor.timer (found
 // 2026-09-25): two schedulers for one repair script, with a log file
 // (/var/log/nfs-mount-check.log) that was never rotated.
-//
-// A guarded Command rather than NoCron: NoCron only removes gonf-managed
-// blocks, and WithLegacyCommand is only honoured when a Cron is adopted, not
-// when one is removed, so the unmanaged line needs an exact-match delete.
 func (Maintenance) RetiredNFSCron() {
-	const line = "* * * * * /usr/local/bin/check-nfs-mount.sh >> /var/log/nfs-mount-check.log 2>&1"
-	Command("sh", List("-c", `crontab -l | grep -vxF '`+line+`' | crontab -`),
-		OnlyIf("sh", List("-c", `crontab -l 2>/dev/null | grep -qxF '`+line+`'`)))
-	NoFile("/var/log/nfs-mount-check.log")
+	const log = "/var/log/nfs-mount-check.log"
+	NoCron("check-nfs-mount", WithLegacyCommand("/usr/local/bin/check-nfs-mount.sh >> "+log+" 2>&1"))
+	NoFile(log)
 }

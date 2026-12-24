@@ -170,7 +170,7 @@ func (Zrepl) Config() {
 		conf := File(zreplConf, WithContentFrom(renderZrepl(host, jobs)),
 			WithValidation("zrepl", List("configcheck", "--config", CandidatePath)),
 			RootOwned)
-		priority := File(rcConf, WithShellVar("zrepl_priority", "info"), RootOwned, WithName("rc-conf-zrepl"))
+		priority := RcConf(List("zrepl_priority", "info"))
 		Service("zrepl", WithRestart, OnChange(conf, priority))
 	})
 }

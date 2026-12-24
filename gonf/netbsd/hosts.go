@@ -9,8 +9,7 @@ import (
 // HostFile owns the fleet portion of the NetBSD controllers' host databases.
 type HostFile struct{ RequiresRoot }
 
-// Config merges accepted fleet names while retaining local and loopback rows.
+// Config manages the fleet block of /etc/hosts; other rows stay.
 func (HostFile) Config() {
-	data := etchosts.TemplateData()
-	fleetfiles.MergeHosts(append(data.LAN, data.WireGuard...))
+	fleetfiles.EtcHosts(etchosts.LabHostsBlock())
 }

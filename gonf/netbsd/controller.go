@@ -1,7 +1,6 @@
 package netbsd
 
 import (
-	"git.buetow.org/conf/gonf/endpointfiles"
 	"git.buetow.org/conf/gonf/paths"
 	. "git.buetow.org/gonf/api"
 )
@@ -29,8 +28,10 @@ const (
 	liveController      = "/usr/local/etc/f3sctl.json"
 	controllerCandidate = liveController + ".gonf-candidate"
 	controllerLegacy    = liveController + ".gonf-legacy"
-	// controllerOwned is the endpoint helper's adopted copy (NetBSD state dir).
-	controllerOwned = "/var/db/gonf-endpoint-migration/controller-owned"
+	// controllerHelper adopts and publishes; controllerOwned is the copy it
+	// adopted.
+	controllerHelper = "/usr/local/sbin/gonf-f3sctl-config"
+	controllerOwned  = "/var/db/gonf-endpoint-migration/controller-owned"
 )
 
 // Config preserves custom configuration and installs the accepted inventory.
@@ -39,23 +40,24 @@ const (
 // named .triggerfish-{legacy,candidate} until task f74) are this task's
 // staging files: apply publishes the candidate to f3sctl.json, and the
 // helper counts a live file equal to either as owned. Their names are
-// compiled into the endpoint helper (endpointfiles/assets/apply).
+// compiled into the helper (assets/f3sctl-config, exercised offline by
+// assets/check-f3sctl-config.py).
 //
-// The endpoint helper refuses a live f3sctl.json that is not an owned file
+// The helper refuses a live f3sctl.json that is not an owned file
 // (legacy input, current candidate, or the copy adopt recorded). adopt runs
 // before a new candidate replaces the old one, so an unedited live file stays
 // owned across a candidate update (it replaced the arm lease task a74
 // retired). apply records what it published as well, so adopt reruns only
 // while the live file differs from that copy (a hand-edited file).
 func (Controller) Config() {
-	helper := endpointfiles.InstallHelper("/usr/local/sbin")
-	adopt := Command(endpointfiles.Helper, List("adopt", "controller"), DependsOn(helper),
+	helper := Script(controllerHelper, paths.GonfAsset("netbsd", "f3sctl-config"))
+	adopt := Command(controllerHelper, List("adopt"), DependsOn(helper),
 		Unless("cmp", List("-s", liveController, controllerOwned)))
 	legacy := InstallFile(controllerLegacy, paths.GonfAsset("netbsd", "shelly-endpoints.json"), RootOwned, DependsOn(adopt))
 	candidate := InstallFile(controllerCandidate, paths.GonfAsset("netbsd", "controller.json"), RootOwned, DependsOn(adopt))
 	// The CA is in place before a configuration that requires it is applied.
 	ca := installShellyCA()
-	Command(endpointfiles.Helper, List("apply", "controller"), DependsOn(legacy, candidate, ca),
+	Command(controllerHelper, List("apply"), DependsOn(legacy, candidate, ca),
 		Unless("cmp", List("-s", liveController, controllerCandidate)))
 }
 

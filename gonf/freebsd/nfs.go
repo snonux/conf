@@ -97,13 +97,9 @@ func (NFS) DescRcConf() string {
 // WhenRcConf narrows the task to the CARP members.
 func (NFS) WhenRcConf() TaskOption { return WhenHostnameIn(carpMembers...) }
 
-// RcConf owns one line per key via WithKeyedLine (replaced in place, appended
-// when missing); the rest of rc.conf stays hand-managed. Each key ends in "="
-// so no key is a prefix of another (nfsd_flags vs nfsuserd_flags).
+// RcConf owns one line per key; the rest of rc.conf stays hand-managed.
 func (NFS) RcConf() {
-	opts := []FileOption{WithoutLine(deadRcConfLine), RootOwned}
-	opts = append(opts, WithShellVars(nfsRcConfKeys...))
-	File(rcConf, opts...)
+	RcConf(nfsRcConfKeys, WithoutLine(deadRcConfLine))
 	// CARP owns runtime; these declarations only reconcile rc.conf enablement.
 	for _, name := range List("nfsuserd", "mountd", "rpcbind", "stunnel") {
 		Service(name, WithEnableOnly)
@@ -123,7 +119,7 @@ func (NFS) WhenSysctl() TaskOption { return WhenHostnameIn(carpMembers...) }
 // only steer the owner-string mapping and port check of new requests, and on
 // the BACKUP no nfsd runs at all.
 func (NFS) Sysctl() {
-	sysctlsPreservingIDs(nfsSysctls, nil, RootOwned)
+	Sysctls(sysctlConf, nfsSysctls, RootOwned)
 }
 
 // DescExports returns the description for /etc/exports.

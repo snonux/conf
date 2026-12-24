@@ -34,7 +34,6 @@ const (
 	// on the Rocky Pis (/sbin:/bin:/usr/sbin:/usr/bin) lacks /usr/local/sbin.
 	statusClearLink = "/usr/sbin/pi-status-clear"
 	statusDir       = "/var/www/status"
-	statusUnits     = "/etc/systemd/system/"
 	statusConf      = "/etc/httpd/conf/pi-status.conf"
 )
 
@@ -55,29 +54,19 @@ type statusTemplate struct {
 // host-local checks (an optional /etc/pi-status/local.json, see pi-status).
 // It stays in /usr/local/sbin with the writer, and a symlink in /usr/sbin
 // lets "sudo pi-status-clear" find it through sudo's secure_path (vs4).
-//
-// httpd may only read httpd_sys_content_t. A new directory gets the label of
-// its parent, not the one the policy names: on pi2 /var/www/status was
-// created before httpd-filesystem labelled /var/www, became var_t, and httpd
-// answered 403. So restorecon runs whenever a label below statusDir differs
-// from the policy; the file the writer then creates inherits the right one.
 func (Status) Writer() {
 	pkgs := Packages("python3", "bind-utils")
-	EnsureDir("/usr/local/sbin", RootOwned)
-	script := InstallFile(statusWriter, paths.GonfAsset("rocky", "pi-status"), RootExec, DependsOn(pkgs))
-	clearScript := InstallFile(statusClear, paths.GonfAsset("rocky", "pi-status-clear"), RootExec, DependsOn(pkgs))
+	script := Script(statusWriter, paths.GonfAsset("rocky", "pi-status"), DependsOn(pkgs))
+	clearScript := Script(statusClear, paths.GonfAsset("rocky", "pi-status-clear"), DependsOn(pkgs))
 	Symlink(statusClearLink, statusClear, DependsOn(clearScript))
 	EnsureDir("/var/www", RootOwned)
 	dir := EnsureDir(statusDir, RootOwned)
-	Command("restorecon", List("-R", statusDir),
-		Unless("sh", List("-c", `[ -z "$(restorecon -Rn -v `+statusDir+`)" ]`)),
-		WithName("status-relabel"), DependsOn(dir))
 	EachHostNamed(func(host string, h StatusHost) {
-		data := statusTemplate{Host: host, StatusHost: h}
-		service := InstallFile(statusUnits+"pi-status.service", paths.GonfAsset("rocky", "pi-status.service.tmpl"),
-			WithTemplateData(data), RootOwned)
-		timer := InstallFile(statusUnits+"pi-status.timer", paths.GonfAsset("rocky", "pi-status.timer"), RootOwned)
-		SystemdUnits(FanIn(script, dir, service, timer), ActivateTimer("pi-status"))
+		SystemdUnits(
+			FanIn(script, dir),
+			UnitFile(paths.GonfAsset("rocky", "pi-status.service.tmpl"), WithTemplateData(statusTemplate{Host: host, StatusHost: h})),
+			UnitFile(paths.GonfAsset("rocky", "pi-status.timer")),
+			ActivateTimer("pi-status"))
 	})
 }
 
@@ -104,8 +93,8 @@ func (Status) Server() {
 			conf := InstallFile(statusConf, paths.GonfAsset("rocky", "pi-status-httpd.conf.tmpl"),
 				WithTemplateData(data), RootOwned, DependsOn(pkg),
 				WithValidation("/usr/sbin/httpd", List("-t", "-f", CandidatePath)))
-			unit := InstallFile(statusUnits+"pi-status-httpd.service", paths.GonfAsset("rocky", "pi-status-httpd.service"), RootOwned)
-			SystemdUnits(FanIn(conf, unit), ActivateService("pi-status-httpd", WithRestart))
+			SystemdUnits(FanIn(conf), UnitFile(paths.GonfAsset("rocky", "pi-status-httpd.service")),
+				ActivateService("pi-status-httpd", WithRestart))
 		})
 	})
 }

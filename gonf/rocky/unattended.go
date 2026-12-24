@@ -47,10 +47,7 @@ func (Unattended) OptsScript() TaskOptions {
 
 // Script installs /usr/local/sbin/unattended-upgrade-rocky (0755 root:root).
 func (Unattended) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile("/usr/local/sbin/unattended-upgrade-rocky",
-		paths.FrontendAsset("scripts/unattended-upgrade-rocky.sh"),
-		RootExec)
+	Script("/usr/local/sbin/unattended-upgrade-rocky", paths.FrontendAsset("scripts/unattended-upgrade-rocky.sh"))
 }
 
 // StampDir ensures /var/lib/unattended-upgrade stamp directory.

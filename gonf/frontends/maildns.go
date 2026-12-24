@@ -95,10 +95,8 @@ func (MailDNS) NSD() {
 // dns-publish.ksh, which shares the same lock and transaction as ordinary
 // Gonf publication.
 func (MailDNS) DNSFailover() {
-	script := InstallFile(dnsFailoverCommand, legacyFrontendAsset("scripts/dns-failover.ksh"),
-		Perm(0o500, Root))
-	publisher := InstallFile(dnsPublishCommand, legacyFrontendAsset("scripts/dns-publish.ksh"),
-		Perm(0o500, Root))
+	script := Script(dnsFailoverCommand, legacyFrontendAsset("scripts/dns-failover.ksh"), Perm(0o500, Root))
+	publisher := Script(dnsPublishCommand, legacyFrontendAsset("scripts/dns-publish.ksh"), Perm(0o500, Root))
 	CronAt("frontend-nsd-failover", "* * * * *", "-ns "+dnsFailoverCommand, DependsOn(script, publisher))
 }
 
@@ -133,8 +131,7 @@ func nsdPublisher(data Data, server Server) {
 		return
 	}
 	flags := nsdFlags()
-	publisherScript := InstallFile(dnsPublishCommand, legacyFrontendAsset("scripts/dns-publish.ksh"),
-		Perm(0o500, Root))
+	publisherScript := Script(dnsPublishCommand, legacyFrontendAsset("scripts/dns-publish.ksh"), Perm(0o500, Root))
 	inputs := dnsPublisherInputs(data.DNSZones, files)
 	deps := append([]Dependency{flags, publisherScript}, inputs...)
 	publisher := Sh(dnsPublishCommand, DependsOn(deps...), WithName("publish-nsd-zones"))

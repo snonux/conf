@@ -53,26 +53,17 @@ func (Maintenance) Myname() {
 	})
 }
 
-// WireGuardHosts appends WireGuard mesh IPv4 and IPv6 host entries.
+// Hosts manages the fleet block of /etc/hosts (LAN and wg0 mesh names).
 //
-// WireGuardHosts appends the source-controlled mesh rows without replacing
-// administrator-owned /etc/hosts content. The mode and ownership are explicit
-// (0644 root:wheel, as on both frontends): a line edit without WithMode
-// applies gonf's 0640 default even when every line is already present, and
-// an unreadable /etc/hosts breaks wg0 name resolution for every non-root
-// daemon (Gogios checks run as _gogios).
-func (Maintenance) WireGuardHosts() {
-	File("/etc/hosts", WithLines(WireGuardHostLines()...), RootOwned)
-}
-
-// Hosts merges accepted LAN and unchanged mesh names, retaining public/local rows.
+// The generated rows (go generate ./etchosts) resolve the mesh names for every
+// daemon here, such as the Gogios checks. Rows outside the block stay.
 func (Maintenance) Hosts() {
 	raw, err := os.ReadFile(legacyFrontendAsset("etc/hosts-fleet.inc"))
 	if err != nil {
 		Refuse("frontend fleet hosts", "/etc/hosts", err)
 		return
 	}
-	fleetfiles.MergeHosts(strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n"))
+	fleetfiles.EtcHosts(strings.Split(strings.TrimSuffix(string(raw), "\n"), "\n"))
 }
 
 // Uptimed installs and enables the uptimed service.
@@ -167,8 +158,7 @@ func (Maintenance) RsyncPauseJoern() {
 func (Maintenance) Rsync() {
 	rsync := Package("rsync")
 	EachHost(func(_ Server) { installRsyncConfig() })
-	script := InstallFile("/usr/local/bin/rsync.sh", legacyFrontendAsset("scripts/rsync.sh.tpl"),
-		RootExec)
+	script := Script("/usr/local/bin/rsync.sh", legacyFrontendAsset("scripts/rsync.sh.tpl"))
 	// Both hosts have this managed root job today; blowfish's script is a
 	// no-op. Remove it before enabling the fishfinger-only unprivileged job.
 	oldCron := NoCron("frontend-rsync")
@@ -181,7 +171,7 @@ func (Maintenance) Rsync() {
 
 // Gemtexter installs the daily Gemtexter content updater.
 func (Maintenance) Gemtexter() {
-	script := InstallFile("/usr/local/bin/gemtexter.sh", legacyFrontendAsset("scripts/gemtexter.sh.tpl"),
+	script := Script("/usr/local/bin/gemtexter.sh", legacyFrontendAsset("scripts/gemtexter.sh.tpl"),
 		Perm(0o744, Root))
 	File(dailyLocal, WithLine("/usr/local/bin/gemtexter.sh"), RootOwned, DependsOn(script))
 }
@@ -198,7 +188,7 @@ func (Maintenance) ACME() {
 		data := acmeData(server)
 		config := InstallFile("/etc/acme-client.conf", frontendAsset("acme-client.conf.tmpl"),
 			WithTemplateData(data), RootOwned)
-		script := InstallFile("/usr/local/bin/acme.sh", frontendAsset("acme.sh.tmpl"),
+		script := Script("/usr/local/bin/acme.sh", frontendAsset("acme.sh.tmpl"),
 			WithTemplateData(data), Perm(0o744, Root))
 		File(dailyLocal, WithLine("/usr/local/bin/acme.sh"),
 			RootOwned, DependsOn(config, script))
@@ -217,20 +207,16 @@ func (Maintenance) IRCBouncer() {
 	})
 }
 
-// ensureRCLocal declares /etc/rc.local with the attributes it has on both
-// frontends, 0644 root:wheel. Base and Gogios both declare it, and every
-// declaration and line edit of the file must agree: a line edit without a
-// mode would chmod it to gonf's 0640 default on every apply.
+// ensureRCLocal declares /etc/rc.local, 0644 root:wheel as it is on both
+// frontends. Base and Gogios both declare it.
 func ensureRCLocal() Resource {
 	return EnsureFile("/etc/rc.local", RootOwned)
 }
 
 // rcConfLocalLine declares one line of /etc/rc.conf.local under name: the
 // pkg_scripts line and nsd_flags (see nsdFlags); the other daemons' NAME_flags
-// lines are set through rcctl by Service(..., WithFlags(...)). Every line edit of the file sets
-// the same attributes, 0644 root:wheel as rcctl leaves it (and as it is on
-// both frontends): a line edit without a mode defaults to 0640, which would
-// chmod the file back and forth on every apply.
+// lines are set through rcctl by Service(..., WithFlags(...)). The file is
+// 0644 root:wheel, as rcctl leaves it.
 func rcConfLocalLine(line, name string) Resource {
 	return File("/etc/rc.conf.local", WithLine(line), RootOwned, WithName(name))
 }

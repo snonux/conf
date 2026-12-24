@@ -93,17 +93,17 @@ func (F3sctl) OptsSSHD() TaskOptions {
 //
 // SSHD owns the whole sshd_config: the FreeBSD 15.1 stock file plus the
 // Match User f3sctl block, byte for byte as on f1-f3 (f0 had lost one
-// comment line in an earlier etc merge). The whole file rather than line
-// edits, because only a content-managed file can be validated as a
-// candidate with "sshd -t -f" before it goes live: a broken sshd_config
-// locks gonf and paul out of a host whose console is only reachable in
-// person. sshd is reloaded, never restarted, so open sessions survive, and
-// only after the live config passes "sshd -t" again.
+// comment line in an earlier etc merge). The whole file rather than a marked
+// block, because the Match block has to stay last: any setting after it would
+// apply to f3sctl only. The candidate must pass "sshd -t" before it goes live:
+// a broken sshd_config locks gonf and paul out of a host whose console is only
+// reachable in person. sshd is reloaded, never restarted, so open sessions
+// survive.
 //
 // After a FreeBSD upgrade merges a new stock sshd_config, refresh the asset
 // from a host (keeping the Match block last) or gonf reverts the merge.
 func (F3sctl) SSHD() {
 	conf := InstallFile(sshdConfig, paths.FHostAsset(f3sctlAssetsPath+"sshd_config"),
 		RootOwned, WithValidation(sshdBin, List("-t", "-f", CandidatePath)))
-	Command("sh", List("-c", sshdBin+" -t && service sshd reload"), OnChange(conf))
+	Service("sshd", WithReload, OnChange(conf))
 }

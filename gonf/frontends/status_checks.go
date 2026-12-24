@@ -20,7 +20,7 @@ var statusFileHosts = []string{"pi2", "pi3"}
 
 // installStatusFilePlugin installs check_status_file for the checks below.
 func installStatusFilePlugin() Resource {
-	return InstallFile(statusFilePlugin, paths.FrontendAsset("scripts/check-status-file.pl"), RootExec)
+	return Script(statusFilePlugin, paths.FrontendAsset("scripts/check-status-file.pl"))
 }
 
 // addStatusFileChecks adds "Check Status Health <host>" and "Check Status

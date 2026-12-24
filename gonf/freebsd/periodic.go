@@ -144,7 +144,7 @@ func (Periodic) DescNosuid() string {
 // and the zrepl sinks. Hosts without zdata (f3) skip it via the guard.
 func (Periodic) Nosuid() {
 	Command("zfs", List("set", "setuid=off", "zdata"),
-		OnlyIf("sh", List("-c", `zfs get -H -o value setuid zdata 2>/dev/null | grep -qx on`)))
+		OnlyIf("zfs", List("get", "-H", "-o", "value", "setuid", "zdata"), ExpectStdout("on")))
 }
 
 // deadZfsPeriodicLines are the zfs-periodic settings the hosts carried, in

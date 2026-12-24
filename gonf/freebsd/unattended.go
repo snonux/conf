@@ -19,9 +19,6 @@ func unattendedServicesAsset() string {
 	return paths.GonfAsset("freebsd", "unattended-upgrade-services")
 }
 
-// unattendedNewsyslogLine rotates /var/log/unattended-upgrade.log.
-const unattendedNewsyslogLine = "/var/log/unattended-upgrade.log\t\troot:wheel\t600  5     1024  *     Z"
-
 // Unattended carries the unattended-upgrade deployment for FreeBSD hosts.
 // Register with OnCluster(cluster.NameFreeBSD). The per-host hourly minute
 // lives on each Host as WithData(UnattendedSchedule{…}); the reboot policy
@@ -49,10 +46,7 @@ func (Unattended) OptsScript() TaskOptions {
 // Script installs /usr/local/sbin/unattended-upgrade-freebsd (0755
 // root:wheel).
 func (Unattended) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile("/usr/local/sbin/unattended-upgrade-freebsd",
-		paths.FrontendAsset("scripts/unattended-upgrade-freebsd.sh"),
-		RootExec)
+	Script("/usr/local/sbin/unattended-upgrade-freebsd", paths.FrontendAsset("scripts/unattended-upgrade-freebsd.sh"))
 }
 
 // Services installs /etc/unattended-upgrade-services (0644 root:wheel).
@@ -100,7 +94,7 @@ func (Unattended) Cron() {
 
 // Newsyslog appends unattended-upgrade log rotation to /etc/newsyslog.conf.
 func (Unattended) Newsyslog() {
-	File("/etc/newsyslog.conf", WithLine(unattendedNewsyslogLine), WithMode(0o644))
+	Newsyslog(List("/var/log/unattended-upgrade.log root:wheel 600 5 1024 * Z"))
 }
 
 // RetiredPackages removes retired packages (python311 and its py311-*

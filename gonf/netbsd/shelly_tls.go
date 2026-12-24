@@ -52,8 +52,7 @@ func (ShellyTLS) OptsScript() TaskOptions {
 
 // Script installs /usr/local/sbin/shelly-tls-probe (0755 root:wheel).
 func (ShellyTLS) Script() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile(shellyTLSProbe, paths.GonfAsset("netbsd", "shelly-tls-probe"), RootExec)
+	Script(shellyTLSProbe, paths.GonfAsset("netbsd", "shelly-tls-probe"))
 }
 
 // Account creates the unprivileged _shellytls account (no login) that runs

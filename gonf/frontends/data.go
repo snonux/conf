@@ -207,11 +207,11 @@ var wireGuardAddresses = []WireGuardAddress{
 
 // standaloneWireGuardAddresses are mesh peers (wireguardmeshgenerator.yaml)
 // kept out of wireGuardAddresses on purpose, so they stay out of the
-// frontends' own /etc/hosts (Maintenance.WireGuardHosts). f3 is the
-// standalone bhyve host (not a k3s node): the f3s hosts resolve it via
-// gonf/etchosts, and the frontends only ping it by address (addPingChecks)
-// so a broken f3<->gateway tunnel cannot go unnoticed again. This is the one
-// place f3's wg0 addresses are written down.
+// frontends' own peer lists. f3 is the standalone bhyve host (not a k3s
+// node): the f3s hosts resolve it via gonf/etchosts, and the frontends only
+// ping it by address (addPingChecks) so a broken f3<->gateway tunnel cannot
+// go unnoticed again. This is the one place f3's wg0 addresses are written
+// down.
 var standaloneWireGuardAddresses = []WireGuardAddress{
 	{Name: "f3", IPv4: "192.168.2.133", IPv6: "fd42:beef:cafe:2::133"},
 }
@@ -361,13 +361,11 @@ func wireGuardAddressFor(host string) (WireGuardAddress, error) {
 	return WireGuardAddress{}, fmt.Errorf("no WireGuard address for host %q", host)
 }
 
-// WireGuardHostLines returns the legacy /etc/hosts rows in their established
-// IPv4-then-IPv6 order, "IP fqdn short", for the shared peers followed by
-// extra. Consumers append these lines instead of replacing
-// administrator-owned host entries. extra is for hosts that resolve peers
-// kept out of wireGuardAddresses (StandaloneWireGuardAddresses, passed by
-// gonf/etchosts); it is the one
-// implementation of the row format.
+// WireGuardHostLines returns the /etc/hosts rows of the mesh in their
+// established IPv4-then-IPv6 order, "IP fqdn short", for the shared peers
+// followed by extra: peers kept out of wireGuardAddresses
+// (StandaloneWireGuardAddresses, passed by gonf/etchosts, which renders every
+// host's fleet block). It is the one implementation of the row format.
 func WireGuardHostLines(extra ...WireGuardAddress) []string {
 	peers := append(WireGuardAddresses(), extra...)
 	lines := make([]string, 0, len(peers)*2)

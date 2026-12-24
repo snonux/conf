@@ -9,7 +9,7 @@
 // permits pi2 to the camera's RTSP port (triggerfish.cameraRecorder), firewalld admits the
 // frontends to port 8765 on wg0 (rocky.Mesh.Zone).
 //
-// Register with OnCluster(cluster.NameRockyPis); every task narrows to pi2.
+// Register with OnCluster(cluster.NameRockyPis); Opts narrows it to pi2.
 package motioneye
 
 import (
@@ -47,13 +47,13 @@ type uploadData struct {
 	AccessKeyID, SecretAccessKey string
 }
 
+// Opts narrows every task to pi2.
+func (Deployment) Opts() TaskOptions { return TaskOptions{WhenHostnameIn(host)} }
+
 // secret reads one value from the vault (cmd/gonf maps pis/motioneye/*).
 func secret(name string) string {
 	return MustSecret(paths.PiSecret("motioneye/" + name))
 }
-
-// WhenCompose narrows the task to pi2.
-func (Deployment) WhenCompose() TaskOption { return WhenHostnameIn(host) }
 
 // Compose installs motionEye's compose file and configuration and recreates the container when any of them changes.
 //
@@ -85,48 +85,31 @@ func (Deployment) Compose() {
 		OnChange(compose, meye, motion, camera))
 }
 
-// WhenPrune narrows the task to pi2.
-func (Deployment) WhenPrune() TaskOption { return WhenHostnameIn(host) }
-
 // Prune installs motioneye-prune and its timer, which delete the oldest pictures when the media directory or the SD card gets too full.
 func (Deployment) Prune() {
 	timedScript("motioneye-prune")
 }
-
-// WhenUpload narrows the task to pi2.
-func (Deployment) WhenUpload() TaskOption { return WhenHostnameIn(host) }
 
 // Upload installs motioneye-upload and its timer, which copy new pictures to the S3 bucket org-buetow-motioneye every 15 minutes.
 //
 // rclone comes from EPEL. The package and the key file are declared before
 // the timer: enabling it on a Pi up longer than OnBootSec starts the service
 // at once, and that run must find both. The key file needs no restart of
-// anything, each run reads it afresh; restorecon labels it like the units.
+// anything, each run reads it afresh.
 func (Deployment) Upload() {
 	Packages("rclone")
-	env := InstallFile(uploadEnv, paths.GonfAsset("motioneye", "motioneye-upload.env.tmpl"), RootPrivate,
+	InstallFile(uploadEnv, paths.GonfAsset("motioneye", "motioneye-upload.env.tmpl"), RootPrivate,
 		WithTemplateData(uploadData{
 			AccessKeyID:     secret("s3.access_key_id"),
 			SecretAccessKey: secret("s3.secret_access_key"),
 		}))
-	Sh("restorecon -F "+uploadEnv, OnChange(env))
 	timedScript("motioneye-upload")
 }
 
 // timedScript installs /usr/local/sbin/<name> with <name>.service and
-// <name>.timer from the motioneye assets and enables the timer. The script
-// is syntax-checked before it replaces the old one; restorecon gives the
-// files gonf wrote the SELinux labels systemd needs to read and run them.
+// <name>.timer from the motioneye assets and enables the timer.
 func timedScript(name string) {
-	sbin := "/usr/local/sbin/" + name
-	unit := "/etc/systemd/system/" + name
-	EnsureDir("/usr/local/sbin", RootOwned)
-	script := InstallFile(sbin, paths.GonfAsset("motioneye", name), RootExec,
-		WithValidation("/usr/bin/bash", List("-n", CandidatePath)))
-	service := InstallFile(unit+".service", paths.GonfAsset("motioneye", name+".service"), RootOwned)
-	timer := InstallFile(unit+".timer", paths.GonfAsset("motioneye", name+".timer"), RootOwned)
-	Sh("restorecon -F "+sbin+" "+unit+".service "+unit+".timer", OnChange(script, service, timer))
-	reload := Sh("systemctl daemon-reload", OnChange(service, timer))
-	Sh("systemctl enable --now "+name+".timer",
-		Unless("systemctl", List("is-enabled", "--quiet", name+".timer")), DependsOn(reload))
+	src := paths.GonfAsset("motioneye", name)
+	script := Script("/usr/local/sbin/"+name, src)
+	SystemdUnits(UnitFile(src+".service"), UnitFile(src+".timer"), ActivateTimer(name, DependsOn(script)))
 }

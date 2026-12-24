@@ -56,8 +56,7 @@ func (Web) DescHTTPD() string { return "Render, validate, and converge frontend 
 // static pages (htdocs) and the git.buetow.org Go import CGI with its slowcgi
 // (govanity.go), which httpd forwards to. The core File
 // validation (WithValidation) checks a private candidate with `httpd -n`
-// before every non-dry-run live reconciliation. A successful-activation
-// fingerprint retries failed restarts even after the file has converged.
+// before every non-dry-run live reconciliation.
 // WithFlags("") keeps the httpd_flags= line rcctl writes. A render failure
 // refuses the File (WithContentFrom) instead of declaring it with empty
 // content, which fails the record, and so does a host without a WireGuard
@@ -77,15 +76,15 @@ func (Web) HTTPD() {
 			WithValidation("httpd", List("-n", "-f", CandidatePath)))
 		fallbackIndex := htdocs(server)
 		slowcgi := goVanity()
-		service := Service("httpd", WithFlags(""), DependsOn(fallbackIndex, slowcgi, config))
-		activateFrontend("httpd", service)
+		Service("httpd", WithFlags(""), WithRestart, OnChange(config), DependsOn(fallbackIndex, slowcgi))
+		retireActivateHelper("httpd")
 	})
 }
 
 // Inetd installs and converges frontend inetd.
 //
-// Inetd binds rsync to each host's WireGuard IPv4 and IPv6 addresses. Its
-// login class is an activation input: inetd must re-exec for revised limits.
+// Inetd binds rsync to each host's WireGuard IPv4 and IPv6 addresses. A new
+// login class restarts it too: inetd must re-exec for revised limits.
 // WithFlags("") keeps the inetd_flags= line that enables it.
 // LoginClass installs the root:wheel 0644 fragment under an OpenBSD-only plan
 // requirement; OpenBSD reads /etc/login.conf.d/<class> directly, so no
@@ -103,8 +102,8 @@ func (Web) Inetd() {
 		}
 		config := InstallFile("/etc/inetd.conf", legacyFrontendAsset("etc/inetd.conf"),
 			WithTemplateData(peer), RootOwned)
-		service := Service("inetd", WithFlags(""), DependsOn(class, config))
-		activateFrontend("inetd", service)
+		Service("inetd", WithFlags(""), WithRestart, OnChange(class, config))
+		retireActivateHelper("inetd")
 	})
 }
 
@@ -165,9 +164,7 @@ func (Web) Relayd() {
 //
 // PF validates a new ruleset with `pfctl -n` against a private candidate
 // (core WithValidation) before it replaces /etc/pf.conf, so an invalid
-// ruleset never becomes the live file or reaches the activation helper. The
-// reload records success persistently, so a failed load is retried on the
-// next apply without flushing states. node_exporter's flags carry each host's
+// ruleset never becomes the live file. node_exporter's flags carry each host's
 // own WireGuard address, so the task iterates the hosts.
 func (Web) PF() {
 	EachHost(func(server Server) { pfAndExporter(server) })
@@ -183,13 +180,18 @@ func pfAndExporter(server Server) {
 	config := InstallFile("/etc/pf.conf", legacyFrontendAsset("etc/pf.conf.tpl"),
 		WithTemplateData(server), RootPrivate,
 		WithValidation("pfctl", List("-n", "-f", CandidatePath)))
-	activateFrontend("pf", config)
+	// No state flush: established SSH and production sessions stay.
+	load := Sh("pfctl -f /etc/pf.conf", OnChange(config))
+	// A disabled PF may hold any rules, so load them again before enabling it.
+	Command("sh", List("-ec", "pfctl -f /etc/pf.conf && pfctl -e"), DependsOn(load),
+		Unless("sh", List("-c", "pfctl -si | grep -q '^Status: Enabled'")))
+	retireActivateHelper("pf")
 	// Bound accidental shared-NAT bans; table timestamps survive rule reloads.
 	CronAt("frontend-ssh-bruteforce-expire", "*/5 * * * *",
 		"-ns /sbin/pfctl -t bruteforce -T expire 3600", DependsOn(config))
 
 	collector := Dir("/var/node_exporter", RootOwned)
-	exporter := InstallFile("/usr/local/bin/pf-labels-exporter.sh", legacyFrontendAsset("scripts/pf-labels-exporter.sh"),
+	exporter := Script("/usr/local/bin/pf-labels-exporter.sh", legacyFrontendAsset("scripts/pf-labels-exporter.sh"),
 		Perm(0o500, Root))
 	// pfctl needs root, so the exporter runs from root's crontab.
 	CronAt("frontend-pf-labels-exporter", "* * * * *", "-ns /usr/local/bin/pf-labels-exporter.sh",
@@ -202,17 +204,12 @@ func pfAndExporter(server Server) {
 	Service("node_exporter", WithFlags(flags), WithRestart, DependsOn(collector, exporter), OnChange(exporter))
 }
 
-// activateFrontend tracks successful activation separately from file publication.
-// The helper fingerprints configuration, its own code and daemon flags; its
-// check guard skips only a healthy, successfully activated version. File and
-// service dependencies block activation after any failed prerequisite.
-func activateFrontend(name string, prerequisite Resource) {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	script := InstallFile("/usr/local/sbin/frontend-activate.sh",
-		legacyFrontendAsset("scripts/frontend-activate.sh"), RootExec)
-	Command("/usr/local/sbin/frontend-activate.sh", List("apply", name),
-		WithName("frontend-activate-"+name), DependsOn(script, prerequisite),
-		Unless("/usr/local/sbin/frontend-activate.sh", List("check", name)))
+// retireActivateHelper removes the script that activated httpd, inetd and PF,
+// and the digest it kept per service to repeat a failed activation. gonf
+// remembers that itself since v0.28.0. Drop the cleanup once both frontends
+// had a push after 2026-12-24.
+func retireActivateHelper(service string) {
+	NoFile(List("/usr/local/sbin/frontend-activate.sh", "/var/db/gonf-frontend-"+service+".sha256"))
 }
 
 // nodeExporterFlags returns node_exporter's rc flags, set with `rcctl set

@@ -29,7 +29,6 @@ type LANAddress struct {
 }
 
 const (
-	rcConf  = "/etc/rc.conf"
 	npfConf = "/etc/npf.conf"
 	// labGateway is triggerfish's lab address, the only default route.
 	// f3s/pi-netbsd/bake/bake-golden.sh reads it by name (task q74).
@@ -42,13 +41,13 @@ func (Network) RcConf() {
 		a.mustValidate()
 		// rc.d/network splits ifconfig_<if> at ';' into separate ifconfig
 		// calls: the primary IPv4 first, then the ULA as an inet6 alias.
-		// RootOwned resets rc.conf to the stock 0644 (it was 0600 from the
-		// bake script's mktemp/mv, which chmods it since task q74); it holds
-		// no secrets.
-		File(rcConf, WithShellVars(
+		// The file gets its stock mode 0644 back (it was 0600 from the bake
+		// script's mktemp/mv, which chmods it since task q74); it holds no
+		// secrets.
+		RcConf(List(
 			"ifconfig_"+a.Interface, "inet "+a.IPv4+" netmask 0xffffff00;inet6 "+a.ULA+" prefixlen 64 alias",
 			"defaultroute", labGateway,
-		), RootOwned, WithName("rc-conf-network"))
+		))
 	})
 }
 
@@ -61,7 +60,7 @@ func (Network) NPF() {
 		// reload swaps the ruleset atomically and keeps filtering active and
 		// existing state; never stop/flush (that drops the SSH session).
 		Sh("/sbin/npfctl reload", OnChange(conf))
-		File(rcConf, WithShellVar("npf", "YES"), RootOwned, WithName("rc-conf-npf"), DependsOn(conf))
+		RcConf(List("npf", "YES"), DependsOn(conf))
 	})
 }
 

@@ -6,10 +6,10 @@ import (
 
 // Baseline owns the base-system keys of /etc/rc.conf and /etc/sysctl.conf
 // every f-host was installed with (f3s blog parts 2-4) plus the later fixes
-// (task dk2, 2026-09-25). The files stay shared: each key is one
-// WithKeyedLine, replaced in place when its value differs and appended when
-// missing, and every other line (network identity, role keys, lines of other
-// recipes) is left alone. The loader.conf *_load lines belong to Loader.
+// (task dk2, 2026-09-25). The files stay shared: each key is one line,
+// replaced in place when its value differs and appended when missing, and
+// every other line (network identity, role keys, lines of other recipes) is
+// left alone. The loader.conf *_load lines belong to Loader.
 //
 // Deliberately NOT managed here:
 //   - hostname, ifconfig_*, cloned_interfaces, defaultrouter: network
@@ -87,20 +87,17 @@ func (Baseline) DescRcConf() string {
 	return "rc.conf base keys: sshd/ntpd/powerd/zfs, ntpd_sync_on_start=NO, dumpdev, per-host clear_tmp and rcshutdown_timeout"
 }
 
-// RcConf manages the keys line by line; see the Baseline comment. Each key
-// ends in "=" so no key is a prefix of another (zfs_enable= does not match
-// zfskeys_enable=).
+// RcConf manages the keys line by line; see the Baseline comment.
 func (Baseline) RcConf() {
 	EachHost(func(h BaselineHost) {
-		opts := []FileOption{RootOwned, WithName("rc-conf-baseline")}
-		opts = append(opts, WithShellVars(baselineRcConfKeys...))
+		keys := List(baselineRcConfKeys...)
 		if h.ClearTmp {
-			opts = append(opts, WithShellVar("clear_tmp_enable", "YES"))
+			keys = append(keys, "clear_tmp_enable", "YES")
 		}
 		if h.ShutdownTimeout != "" {
-			opts = append(opts, WithShellVar("rcshutdown_timeout", h.ShutdownTimeout))
+			keys = append(keys, "rcshutdown_timeout", h.ShutdownTimeout)
 		}
-		File(rcConf, opts...)
+		RcConf(keys)
 	})
 }
 
@@ -113,7 +110,7 @@ func (Baseline) DescSysctl() string {
 // min_auto_ashift only affects vdevs added later, so setting it live is
 // harmless.
 func (Baseline) Sysctl() {
-	sysctlsPreservingIDs(baselineSysctls, func(key string) string { return "sysctl-live-" + key }, RootOwned, WithName("sysctl-conf-baseline"))
+	Sysctls(sysctlConf, baselineSysctls, RootOwned, WithName("sysctl-conf-baseline"))
 }
 
 // Syslogd closes syslogd's network socket: nothing logs to the f-hosts remotely.
@@ -122,6 +119,6 @@ func (Baseline) Sysctl() {
 // address; -ss opens no socket at all (task ze5). syslogd is restarted only
 // when the line changed.
 func (Baseline) Syslogd() {
-	conf := File(rcConf, WithShellVar("syslogd_flags", "-ss"), RootOwned, WithName("rc-conf-syslogd"))
+	conf := RcConf(List("syslogd_flags", "-ss"))
 	Service("syslogd", WithRestart, OnChange(conf))
 }

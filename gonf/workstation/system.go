@@ -19,7 +19,6 @@ type System struct {
 }
 
 const (
-	etcHosts     = "/etc/hosts"
 	etcLocaltime = "/etc/localtime"
 	wireGuardDir = "/etc/wireguard"
 	uptimedConf  = "/etc/uptimed.conf"
@@ -50,7 +49,7 @@ func (System) OptsHosts() TaskOptions {
 // Mode 0644 root:root is Fedora's stock for the file; before gonf it had
 // drifted to 0664 root:wheel.
 func (System) Hosts() {
-	fleetfiles.MergeHostsIn(etchosts.EarthHostsBlock(), "/usr/local/bin")
+	fleetfiles.EtcHosts(etchosts.EarthHostsBlock())
 }
 
 func (System) OptsWireguard() TaskOptions {

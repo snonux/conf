@@ -31,7 +31,7 @@ def gonf_rc_conf_lines():
         op = json.loads(raw)
         if op.get('op') == 'when_begin' and op['id'].startswith('when.hostname:'):
             host = op['id'].split(':', 1)[1]
-        elif op.get('op') == 'file' and op.get('name') == 'rc-conf-network':
+        elif op.get('op') == 'file' and op.get('path') == '/etc/rc.conf':
             lines[host] = [k['line'] for k in op['keyed_lines']]
     return lines
 

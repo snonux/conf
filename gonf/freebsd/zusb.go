@@ -33,6 +33,6 @@ const (
 // Scripts installs zusb-load and zusb-unload to /usr/local/bin (0755
 // root:wheel; not run).
 func (Zusb) Scripts() {
-	InstallFile(zusbLoadScript, paths.FHostAsset("zusb/zusb-load"), RootExec)
-	InstallFile(zusbUnloadScript, paths.FHostAsset("zusb/zusb-unload"), RootExec)
+	Script(zusbLoadScript, paths.FHostAsset("zusb/zusb-load"))
+	Script(zusbUnloadScript, paths.FHostAsset("zusb/zusb-unload"))
 }

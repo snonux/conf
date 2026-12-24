@@ -70,7 +70,7 @@ The Operational task `rnodes_node_port_guard_stage` installs only:
 - `/usr/local/sbin/f3s-nodeport-guard`, root:GID0 0755.
 - `/etc/systemd/system/f3s-nodeport-guard.service`, root:GID0 0644.
 
-Its only commands are restorecon and a change-gated systemd daemon-reload.
+The only thing it runs is a systemd daemon-reload when the unit changed.
 It does not load a policy, enable/start a service or join the ordinary rnodes
 aggregate. Never run the whole aggregate for this task: SSH, NFS and unrelated
 maintenance are outside its scope.
@@ -147,7 +147,7 @@ unrelated host firewall or service repair.
    GONF_CONF_ROOT for strict single-host previews. Keep ignored secrets in their
    canonical controller directory; do not copy them into a worktree.
 3. Roll out r0, then r1, then r2, with no parallel activation. A strict preview
-   must show only the three files, parent directory, restorecon and daemon-reload.
+   must show only the three files, their directory and the daemon-reload.
    Stop if a runtime bootstrap or any unrelated change is needed. Only after
    this gate run the named staging task on that host.
 4. Open two independent SSH connections (`ControlMaster=no`, `-S none`), keep

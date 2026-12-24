@@ -6,9 +6,7 @@ func (Base) DescDoas() string {
 	return "Installs doas.conf (nopass :wheel + f3sctl agent rules), validated with doas -C first"
 }
 
-func (Base) DescHosts() string {
-	return "Merges accepted fleet names while preserving unrelated local rows"
-}
+func (Base) DescHosts() string { return "Manages the fleet block of /etc/hosts; other rows stay" }
 
 func (Base) DescPackages() string {
 	return "Installs the interactive base packages (bash doas git helix jq ksh rsync tmux)"
@@ -27,7 +25,7 @@ func (Carp) DescBootGate() string {
 }
 
 func (Carp) DescFailbackNewsyslog() string {
-	return "Rotates /var/log/carp-auto-failback.log on f0 via /etc/newsyslog.conf"
+	return "Rotates /var/log/carp-auto-failback.log on f0 via /etc/newsyslog.conf (five compressed 1 MB generations)"
 }
 
 func (Debug) DescGdb() string { return "Installs gdb (kgdb for /var/crash/vmcore.N)" }
@@ -49,7 +47,7 @@ func (Goprecords) DescUpload() string {
 }
 
 func (GuestHosts) DescConfig() string {
-	return "Merges the fleet while preserving this guest's local rows"
+	return "Manages the fleet block of /etc/hosts; this guest's own rows stay"
 }
 
 func (Microcode) DescPackage() string {

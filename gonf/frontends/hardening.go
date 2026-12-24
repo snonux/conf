@@ -2,8 +2,6 @@ package frontends
 
 import . "git.buetow.org/gonf/api"
 
-const accessLogRotation = `/var/www/logs/access.log	root:_dserver	640  7    102400    $W0   Z "pkill -USR1 -u root -U root -x httpd"`
-
 // LowRisk restricts monitoring and access-log files.
 // Serialize the mute-path cutover with f3sctl power operations. This task does
 // not alter SSH policy or restart daemons; retire NRPE separately after checks.
@@ -13,7 +11,7 @@ func (Monitoring) LowRisk() {
 		File("/etc/gogios.json", WithContent(renderGogios(server)),
 			Perm(0o640, "root:_gogios"), DependsOn(mute))
 	})
-	File("/etc/newsyslog.conf", WithKeyedLine("/var/www/logs/access.log", accessLogRotation), RootOwned)
+	Newsyslog(List(`/var/www/logs/access.log root:_dserver 640 7 102400 $W0 Z "pkill -USR1 -u root -U root -x httpd"`))
 	EnsureFile("/var/www/logs/access.log", Perm(0o640, "root:_dserver"))
 }
 
@@ -29,7 +27,7 @@ func (Monitoring) RetireNRPE() { NoPackage("nrpe") }
 func installMuteControl(dependencies ...Dependency) Resource {
 	EnsureDir("/var/db/f3s", RootOwned)
 	dir := Dir("/var/db/f3s/monitoring", Perm(0o750, "f3sctl:_gogios"), DependsOn(dependencies...))
-	helper := InstallFile("/usr/local/bin/f3s-gogios-mute", legacyFrontendAsset("scripts/f3s-gogios-mute"),
+	helper := Script("/usr/local/bin/f3s-gogios-mute", legacyFrontendAsset("scripts/f3s-gogios-mute"),
 		Perm(0o555, Root), DependsOn(dir))
 	rc := ensureRCLocal()
 	File("/etc/rc.local", WithLine("rm -f "+f3sTakenDown), RootOwned, DependsOn(rc, dir))

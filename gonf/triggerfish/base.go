@@ -29,8 +29,9 @@ func (Base) Hostname() {
 	Sh("/bin/hostname "+fqdn, OnChange(conf))
 }
 
-// Hosts merges the fleet while retaining the router's upstream canonical address.
-func (Base) Hosts() { fleetfiles.MergeHosts(etchosts.RouterHostsBlock()) }
+// Hosts manages the fleet block of /etc/hosts, with the router under its
+// upstream address.
+func (Base) Hosts() { fleetfiles.EtcHosts(etchosts.RouterHostsBlock()) }
 
 // Uptimed installs uprecords and enables persistent uptime collection.
 func (Base) Uptimed() {

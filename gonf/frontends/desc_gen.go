@@ -21,7 +21,7 @@ func (Maintenance) DescGoprecords() string {
 }
 
 func (Maintenance) DescHosts() string {
-	return "Merges accepted LAN and unchanged mesh names, retaining public/local rows"
+	return "Manages the fleet block of /etc/hosts (LAN and wg0 mesh names)"
 }
 
 func (Maintenance) DescIRCBouncer() string { return "Installs and enables the fishfinger IRC bouncer" }
@@ -43,10 +43,6 @@ func (Maintenance) DescRsyncPauseJoern() string {
 func (Maintenance) DescServiceAccounts() string { return "Creates the disabled Gorum service account" }
 
 func (Maintenance) DescUptimed() string { return "Installs and enables the uptimed service" }
-
-func (Maintenance) DescWireGuardHosts() string {
-	return "Appends WireGuard mesh IPv4 and IPv6 host entries"
-}
 
 func (Monitoring) DescDTail() string {
 	return "Installs DTail from the signed fleet repository and enables dserver"

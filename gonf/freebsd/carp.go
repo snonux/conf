@@ -112,9 +112,6 @@ var carpMembers = List("f0", "f1")
 
 const carpFailbackHost = "f0"
 
-// carpFailbackNewsyslogLine keeps five compressed 1 MB generations.
-const carpFailbackNewsyslogLine = "/var/log/carp-auto-failback.log\t\troot:wheel\t644  5     1024  *     Z"
-
 // carpControlOldCopies are hand-made backups of earlier carpcontrol.sh
 // versions next to the live one on f0 and f1 (July 2025 and before the
 // f3s-mount-keys change of 2026-05-30). The repo history keeps both.
@@ -185,7 +182,7 @@ func (Carp) WhenScript() TaskOption { return WhenHostnameIn(carpMembers...) }
 
 // Script installs the carp state/management CLI on f0 and f1.
 func (Carp) Script() {
-	InstallFile(carpScript, paths.FHostAsset("carp/carp"), RootExec)
+	Script(carpScript, paths.FHostAsset("carp/carp"))
 }
 
 // DescFailbackScript returns the description for the failback script.
@@ -204,8 +201,7 @@ func (Carp) WhenFailbackScript() TaskOption { return WhenHostnameIn(carpFailback
 
 // FailbackScript installs the failback script on f0.
 func (Carp) FailbackScript() {
-	InstallFile(carpFailbackScript,
-		paths.FHostAsset("carp/carp-auto-failback.sh"), RootExec)
+	Script(carpFailbackScript, paths.FHostAsset("carp/carp-auto-failback.sh"))
 }
 
 // DescFailbackCron returns the description for the failback cron job.
@@ -222,9 +218,9 @@ func (Carp) OptsFailbackCron() TaskOptions {
 func (Carp) WhenFailbackNewsyslog() TaskOption { return WhenHostnameIn(carpFailbackHost) }
 
 // FailbackNewsyslog rotates /var/log/carp-auto-failback.log on f0 via
-// /etc/newsyslog.conf.
+// /etc/newsyslog.conf (five compressed 1 MB generations).
 func (Carp) FailbackNewsyslog() {
-	File("/etc/newsyslog.conf", WithLine(carpFailbackNewsyslogLine), WithMode(0o644))
+	Newsyslog(List("/var/log/carp-auto-failback.log root:wheel 644 5 1024 * Z"))
 }
 
 // WhenFailbackCron narrows the task to the failback host.
@@ -250,10 +246,8 @@ func (Carp) WhenControl() TaskOption { return WhenHostnameIn(carpMembers...) }
 // two stale copies beside it. The script only runs on a CARP transition
 // (devd), so replacing it never runs it.
 func (Carp) Control() {
-	InstallFile(carpControlScript, paths.FHostAsset("carp/carpcontrol.sh"), Perm(0o555, Root))
-	for _, old := range carpControlOldCopies {
-		NoFile(old)
-	}
+	Script(carpControlScript, paths.FHostAsset("carp/carpcontrol.sh"), Perm(0o555, Root))
+	NoFile(carpControlOldCopies)
 }
 
 // DescDevdHook returns the description for the devd CARP rule.
@@ -297,8 +291,7 @@ func (Carp) WhenLoaderConf() TaskOption { return WhenHostnameIn(carpMembers...) 
 // members; Loader owns the other lines of the file. The module is already
 // loaded on the running hosts, so nothing is kldloaded here.
 func (Carp) LoaderConf() {
-	File(loaderConf, WithShellVar("carp_load", "YES"),
-		RootOwned, WithName("loader-conf-carp"))
+	LoaderConf(List("carp_load", "YES"))
 }
 
 // DescRcConf returns the description for the CARP alias line.
@@ -325,7 +318,7 @@ func (Carp) DescRcConf() string {
 // The same line on the other interface (re0 or vm-public) is removed by its
 // exact content too: two alias0 lines would create the vhid twice at boot.
 // This task never moves the line between interfaces (the task 764 move did
-// that together with the host addresses): a guard refuses the write while
+// that together with the host addresses): it fails before the write while
 // rc.conf carries the other interface's alias0 key, i.e. while the
 // inventory and the host disagree. Rewriting the line onto the other
 // interface would put the VIP on an interface without the lab address at
@@ -341,13 +334,12 @@ func (Carp) RcConf() {
 		line := carpAliasLine(n.Interface, n, pass)
 		compat := strings.Replace(carpAliasLine(labMember, n, pass), "alias0=", "alias1=", 1)
 		compat = strings.ReplaceAll(compat, carpVIP, carpCompatVIP)
-		guard := Command("sh", List("-c", `! grep -q '^`+carpAliasKey(other)+`=' `+rcConf+
-			` || { echo 'rc.conf carries the VIP on `+other+`: CarpNode.Interface does not match the host' >&2; exit 1; }`),
-			WithName("rc-conf-carp-interface-guard"))
+		matches := Require("rc.conf must not carry the VIP on "+other+", because CarpNode.Interface is "+n.Interface,
+			"grep", List("-q", "^"+carpAliasKey(other)+"=", rcConf), ExpectExit(1))
 		File(rcConf, WithKeyedLine(carpAliasKey(n.Interface)+"=", line),
 			WithoutLine(carpAliasLine(other, n, pass)),
 			WithoutLine(compat),
-			RootOwned, WithName("rc-conf-carp"), DependsOn(guard))
+			RootOwned, WithName("rc-conf-carp"), DependsOn(matches))
 	})
 }
 
@@ -393,8 +385,6 @@ func (Carp) WhenBootGate() TaskOption { return WhenHostnameIn(carpMembers...) }
 // f1 before it: that took 21 s in the logged boot (cluster.go has the
 // numbers and the residual risk).
 func (Carp) BootGate() {
-	EnsureDir("/usr/local/libexec", RootOwned)
-	EnsureDir("/usr/local/etc", RootOwned)
 	EachHostWith(func(n CarpNode) {
 		deadline, err := carpGateDeadlineFor(n)
 		if err != nil {
@@ -402,8 +392,8 @@ func (Carp) BootGate() {
 			return
 		}
 		conf := File(carpGateConf, WithContent(carpGateConfContent(deadline)), RootOwned)
-		helper := InstallFile(carpGateHelper, paths.FHostAsset("carp/carp-gate"), RootExec, DependsOn(conf))
-		hook := InstallFile(carpGateRC, paths.FHostAsset("carp/rc-carp-gate"), RootExec, DependsOn(helper))
+		helper := Script(carpGateHelper, paths.FHostAsset("carp/carp-gate"), DependsOn(conf))
+		hook := Script(carpGateRC, paths.FHostAsset("carp/rc-carp-gate"), DependsOn(helper))
 		File(loaderConf, WithKeyedLine("net.inet.carp.allow=", carpGateLoaderLine),
 			RootOwned, WithName("loader-conf-carp-gate"), DependsOn(hook))
 	})

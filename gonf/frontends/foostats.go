@@ -32,7 +32,7 @@ func installFoostats(server Server, source, odds string) {
 	// these counters as www outside that chroot; www cannot write the tree.
 	EnsureDir("/var/db/foostats", Perm(0o750, "root:www"))
 	keyFile := File("/etc/foostats/ip-hmac.key", WithContent(key+"\n"), RootPrivate, WithSensitive)
-	script := InstallFile("/usr/local/bin/foostats.pl", source, Perm(0o500, Root), DependsOn(deps))
+	script := Script("/usr/local/bin/foostats.pl", source, Perm(0o500, Root), DependsOn(deps))
 	data := InstallFile("/etc/foostats/fooodds.txt", odds, RootOwned)
 	Dir("/var/www/htdocs/gemtexter/stats.foo.zone", RootOwned)
 	Dir("/var/gemini/stats.foo.zone", RootOwned)

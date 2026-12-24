@@ -42,7 +42,5 @@ searches=lan.buetow.org
 [global-dns-domain-*]
 servers=`+labdns.Resolver+`
 `), RootOwned)
-	// SELinux is enforcing and gonf keeps no labels (see rnodes.Base).
-	label := Sh("restorecon "+resolverDropIn, OnChange(conf))
-	Sh("nmcli general reload conf,dns-rc", OnChange(conf), DependsOn(label))
+	Sh("nmcli general reload conf,dns-rc", OnChange(conf))
 }

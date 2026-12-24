@@ -21,7 +21,6 @@ func (NAT66) Egress() {
 	// stays harmless across every rollback; router-rollback refuses to arm the
 	// NAT66 profile without it and retires an orphaned table on activation.
 	EnsureDir("/etc/gonf", RootPrivate)
-	script := InstallFile(nat66EgressCommand, paths.GonfAsset("triggerfish", "nat66-egress"), RootExec,
-		WithValidation("/bin/ksh", List("-n", CandidatePath)))
+	script := Script(nat66EgressCommand, paths.GonfAsset("triggerfish", "nat66-egress"))
 	CronAt("triggerfish-nat66-egress", "* * * * *", nat66EgressCommand, DependsOn(script))
 }

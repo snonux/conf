@@ -23,13 +23,9 @@ func (Unattended) DescWireguardWatchdogScript() string {
 	return "Install " + wireguardWatchdogScript + " (0755 root:wheel)"
 }
 
-// WireguardWatchdogScript installs the watchdog (after its directory, which
-// gonf orders as the parent).
+// WireguardWatchdogScript installs the watchdog.
 func (Unattended) WireguardWatchdogScript() {
-	EnsureDir("/usr/local/sbin", RootOwned)
-	InstallFile(wireguardWatchdogScript,
-		paths.GonfAsset("netbsd", "wireguard-watchdog"),
-		RootExec)
+	Script(wireguardWatchdogScript, paths.GonfAsset("netbsd", "wireguard-watchdog"))
 }
 
 // DescWireguardWatchdogCron returns the description for the cron job.

@@ -21,9 +21,7 @@ type Incam0 struct {
 
 const (
 	confDir = "/etc/incam0"
-	// /usr/local/bin: on Fedora /usr/local/sbin is a symlink to it, and gonf
-	// validates only below real directories.
-	tool = "/usr/local/bin/incam0-config"
+	tool    = "/usr/local/bin/incam0-config"
 )
 
 // setting is one Get/Set pair of the Reolink API: Value maps the objects
@@ -126,8 +124,7 @@ func (Incam0) Config() {
 	EnsureDir(confDir, RootPrivate)
 	desired := File(confDir+"/desired.json", WithContent(mustJSON(incam0State())), RootPrivate)
 	secret := File(confDir+"/credentials.json", WithContent(mustJSON(creds)), RootPrivate)
-	script := InstallFile(tool, paths.GonfAsset("camera", "incam0-config"), RootExec,
-		WithValidation("/usr/bin/python3", List("-I", "-c", "import ast, sys; ast.parse(open(sys.argv[1]).read())", CandidatePath)))
+	script := Script(tool, paths.GonfAsset("camera", "incam0-config"))
 	Command(tool, List("apply"), WithName("incam0-config apply"),
 		Unless(tool, List("check")), DependsOn(desired, secret, script))
 }

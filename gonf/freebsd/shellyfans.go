@@ -68,9 +68,8 @@ func (ShellyFans) Scripts() {
 	}
 	pin := File(shellyFansPin, WithContent(pinContent), RootOwned)
 	// The CA and pin are in place before a helper that requires them.
-	InstallFile(shellyFansScript, paths.FHostAsset("shelly-fans/shelly-fans-on"), Perm(0o555, Root),
-		WithValidation("/bin/sh", List("-n", CandidatePath)), DependsOn(ca, pin))
-	InstallFile(shellyFansRcScript, paths.FHostAsset("shelly-fans/shellyfans.rc"), Perm(0o555, Root))
+	Script(shellyFansScript, paths.FHostAsset("shelly-fans/shelly-fans-on"), Perm(0o555, Root), DependsOn(ca, pin))
+	Script(shellyFansRcScript, paths.FHostAsset("shelly-fans/shellyfans.rc"), Perm(0o555, Root))
 	EnsureDir("/usr/local/etc/rc.conf.d", RootOwned)
 	File("/usr/local/etc/rc.conf.d/shellyfans", RootOwned,
 		WithContent("# Managed rack fan address; the standalone helper uses the same default.\nshellyfans_ip=\"10.30.0.28\"\n"))
@@ -132,12 +131,8 @@ func (ShellyFans) OptsRcConf() TaskOptions {
 	return TaskOptions{Needs(ShellyFans.Scripts)}
 }
 
-// RcConf owns the single shellyfans_enable line in place; the rest of
-// rc.conf belongs to other recipes or stays hand-managed, hence the WithName.
-// The value is the one sysrc wrote on every host, so nothing changes.
+// RcConf owns the single shellyfans_enable line. The value is the one sysrc
+// wrote on every host.
 func (ShellyFans) RcConf() {
-	File(rcConf,
-		WithShellVar("shellyfans_enable", "YES"),
-		RootOwned,
-		WithName("rc-conf-shellyfans"))
+	RcConf(List("shellyfans_enable", "YES"))
 }

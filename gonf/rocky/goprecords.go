@@ -14,11 +14,7 @@ type Goprecords struct {
 	RequiresRoot
 }
 
-const (
-	uptimedConf       = "/etc/uptimed.conf"
-	uptimedDropInDir  = "/etc/systemd/system/uptimed.service.d"
-	uptimedDropInPath = uptimedDropInDir + "/time-sync.conf"
-)
+const uptimedConf = "/etc/uptimed.conf"
 
 // Uptimed installs the uptimed package, conf (LOG_MAXIMUM_ENTRIES=0), the
 // chronyc waitsync drop-in (no RTC on these Pis), and enables the daemon.
@@ -30,11 +26,10 @@ func (Goprecords) Uptimed() {
 	pkg := Package("uptimed")
 	conf := InstallFile(uptimedConf, paths.GonfAsset("goprecords", "uptimed.conf"),
 		RootOwned, DependsOn(pkg))
-	EnsureDir(uptimedDropInDir, RootOwned)
-	dropIn := InstallFile(uptimedDropInPath, paths.GonfAsset("rocky", "uptimed-time-sync.conf"),
-		RootOwned, DependsOn(pkg))
-	DaemonReload(OnChange(dropIn))
-	Service("uptimed", WithRestart, OnChange(conf, dropIn), DependsOn(pkg, conf, dropIn))
+	SystemdUnits(
+		FanIn(conf),
+		UnitFileAs("uptimed.service.d/time-sync.conf", paths.GonfAsset("rocky", "uptimed-time-sync.conf"), DependsOn(pkg)),
+		ActivateService("uptimed", WithRestart))
 }
 
 // OptsUpload records uptimed first: the client uploads its records file.
