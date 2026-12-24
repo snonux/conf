@@ -100,8 +100,8 @@ does not notice rules that somebody loaded by hand: `pfctl -f /etc/pf.conf`
 brings the managed ones back. Never use `pfctl -F all` as a reload procedure.
 
 Until 2026-12-24 the helper `frontend-activate.sh` did this with one digest per
-service, `/var/db/gonf-frontend-{pf,httpd,inetd}.sha256`. `frontends_pf`,
-`frontends_httpd` and `frontends_inetd` remove both from the hosts.
+service, `/var/db/gonf-frontend-{pf,httpd,inetd}.sha256`. Both are gone from the
+frontends.
 
 ## Approved canary procedure
 

@@ -77,7 +77,6 @@ func (Web) HTTPD() {
 		fallbackIndex := htdocs(server)
 		slowcgi := goVanity()
 		Service("httpd", WithFlags(""), WithRestart, OnChange(config), DependsOn(fallbackIndex, slowcgi))
-		retireActivateHelper("httpd")
 	})
 }
 
@@ -103,7 +102,6 @@ func (Web) Inetd() {
 		config := InstallFile("/etc/inetd.conf", legacyFrontendAsset("etc/inetd.conf"),
 			WithTemplateData(peer), RootOwned)
 		Service("inetd", WithFlags(""), WithRestart, OnChange(class, config))
-		retireActivateHelper("inetd")
 	})
 }
 
@@ -185,7 +183,6 @@ func pfAndExporter(server Server) {
 	// A disabled PF may hold any rules, so load them again before enabling it.
 	Command("sh", List("-ec", "pfctl -f /etc/pf.conf && pfctl -e"), DependsOn(load),
 		Unless("sh", List("-c", "pfctl -si | grep -q '^Status: Enabled'")))
-	retireActivateHelper("pf")
 	// Bound accidental shared-NAT bans; table timestamps survive rule reloads.
 	CronAt("frontend-ssh-bruteforce-expire", "*/5 * * * *",
 		"-ns /sbin/pfctl -t bruteforce -T expire 3600", DependsOn(config))
@@ -202,14 +199,6 @@ func pfAndExporter(server Server) {
 		return
 	}
 	Service("node_exporter", WithFlags(flags), WithRestart, DependsOn(collector, exporter), OnChange(exporter))
-}
-
-// retireActivateHelper removes the script that activated httpd, inetd and PF,
-// and the digest it kept per service to repeat a failed activation. gonf
-// remembers that itself since v0.28.0. Drop the cleanup once both frontends
-// had a push after 2026-12-24.
-func retireActivateHelper(service string) {
-	NoFile(List("/usr/local/sbin/frontend-activate.sh", "/var/db/gonf-frontend-"+service+".sha256"))
 }
 
 // nodeExporterFlags returns node_exporter's rc flags, set with `rcctl set
