@@ -8,8 +8,14 @@ Runs a patched build of the fork `~/git/filebrowser` (`snonux/filebrowser`),
 not the upstream image: upstream was archived on 2026-09-01 and left published
 security advisories unfixed. The image lives in the f3s registry, tagged with
 the fork's server release; a rebuild of the same release adds `-runtime<date>`
-(currently `v2.63.25-runtime20261203`: Go 1.27.4, busybox 1.38.0-musl runtime,
-Alpine 3.24 fetcher, task ds4; rollback is `v2.63.25`, built with Go 1.26.8).
+(currently `v2.63.26-runtime20261224`, built with Go 1.27.4, BusyBox 1.38.0-musl runtime
+and Alpine 3.24 fetcher). The previous image is `v2.63.25-runtime20261203`.
+
+On first start, v2.63.26 migrates the database from format 2 to 3. It flips
+the stored direction for names to preserve the order users see. Back up
+the database with the writer stopped before upgrading. For rollback, stop
+the writer and restore the matching pre-upgrade database with the previous
+image. Review any settings or user changes since the backup first.
 
 Volumes under `/data/nfs/k3svolumes/filebrowser/`: `data` (50Gi, also served
 by [WebDAV](../webdav/README.md)), `database` (1Gi), `config` (1Gi). Create
@@ -26,6 +32,10 @@ just status | logs [lines] | port-forward [8080] | sync | argocd-status | restar
 ```
 
 ## Build and deploy a new image
+
+The pod runs as UID 65534. Preserve the executable bit and read access
+for other users on the container scripts when unpacking the source. Run
+the image with its default entrypoint as UID 65534 before deploying it.
 
 The frontend needs Node >= 24 and pnpm, so it is built in a container; the
 `Dockerfile` then packages the locally built binary.

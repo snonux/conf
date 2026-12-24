@@ -83,7 +83,7 @@ spec:
         # The tag is the fork's server release, plus -runtime<date> for a
         # rebuild of the same release (Go 1.27.4, busybox 1.38.0, task ds4);
         # see ../../README.md to rebuild.
-        image: registry.lan.buetow.org:30001/filebrowser:v2.63.25-runtime20261203
+        image: registry.lan.buetow.org:30001/filebrowser:v2.63.26-runtime20261224
         # Memory from the 14-day peak working set (41Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
