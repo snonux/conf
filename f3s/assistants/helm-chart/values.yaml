@@ -7,8 +7,8 @@ assistants:
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261223-4"
-    digest: "sha256:7acde7ae1a659cef4a549f922590dfd27f39e4a96df529a597e5852724958852"
+    tag: "20261224-1"
+    digest: "sha256:7de7d475173ad4b64f5de2ce7229a11656e6b1608fcf0e8ef2718405731c3d7c"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
