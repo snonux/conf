@@ -36,6 +36,7 @@ const (
 	uptimedConf    = "/usr/local/etc/uptimed.conf"
 	pkgReposDir    = "/usr/local/etc/pkg/repos"
 	pkgRepoCustom  = pkgReposDir + "/custom.conf"
+	pkgRepoTrust   = "/usr/local/etc/pkg/fingerprints/f3s"
 	baseAssetsPath = "base/"
 )
 
@@ -89,9 +90,17 @@ func (Base) DescPkgRepo() string {
 	return "Install " + pkgRepoCustom + " (pkgrepo.f3s.buetow.org, dtail/f3sctl/...)"
 }
 
-// PkgRepo installs the client config of the homelab repository (f3s-pkgrepo
-// skill). It carries no secret: the repo is unsigned and served over HTTPS.
+// PkgRepo installs the client config of the homelab repository and the
+// fingerprint of the key that signs its catalog; pkg refuses the repository
+// without that signature. It carries no secret. Sign the live catalog
+// (make -C packages freebsd-reindex) before deploying this to a new host.
 func (Base) PkgRepo() {
 	EnsureDir(pkgReposDir, RootOwned)
-	InstallFile(pkgRepoCustom, paths.FHostAsset(baseAssetsPath+"pkg-custom.conf"), RootOwned)
+	EnsureDir(pkgRepoTrust, RootOwned)
+	EnsureDir(pkgRepoTrust+"/revoked", RootOwned)
+	EnsureDir(pkgRepoTrust+"/trusted", RootOwned)
+	key := InstallFile(pkgRepoTrust+"/trusted/pkgrepo.f3s.buetow.org",
+		paths.FHostAsset(baseAssetsPath+"pkg-custom.fingerprint"), RootOwned)
+	InstallFile(pkgRepoCustom, paths.FHostAsset(baseAssetsPath+"pkg-custom.conf"), RootOwned,
+		DependsOn(key))
 }

@@ -80,7 +80,14 @@ NETBSD_VERSION  := 11.0
 NETBSD_REPO     = netbsd/$(NETBSD_VERSION)/packages/aarch64
 ROCKY_VERSION   := 9
 ROCKY_REPO      := rockylinux/$(ROCKY_VERSION)
-CONTAINER_ENGINE ?= podman
+# Signing: the public halves are committed, the private keys stay on earth
+# (keys/README.md).
+KEYS               := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))keys
+SIGNING_HOME       ?= $(if $(XDG_DATA_HOME),$(XDG_DATA_HOME),$(HOME)/.local/share)/f3s-package-signing
+ROCKY_PUBLIC_KEY   := $(KEYS)/rocky-rpm.pub
+ROCKY_FINGERPRINT  := C54FFB27F88E18DB70E1EEA10B6F372191D127B6
+ROCKY_SIGNING_HOME ?= $(SIGNING_HOME)/gnupg
+FREEBSD_PUBLIC_KEY := $(KEYS)/freebsd-repo.pub
 
 # Defaults for package metadata
 COMMENT    ?= $(NAME)
@@ -90,6 +97,11 @@ WWW        ?= https://buetow.org
 ENTRY      ?= cmd/$(NAME)/main.go
 
 SCRIPTS := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))scripts
+# Goes before the ssh command that ends in freebsd-repo.sh and signs its
+# catalog. FREEBSD_SIGN_ARGS allows a reviewed local copy of a package the
+# signed catalog does not know, e.g. '--allow-file=/tmp/f3sctl-0.11.6.pkg'
+# for an older version taken back from .attic.
+FREEBSD_SIGN = $(SCRIPTS)/sign-freebsd-repo.py --key '$(SIGNING_HOME)/freebsd-repo.key' --public '$(FREEBSD_PUBLIC_KEY)' $(FREEBSD_SIGN_ARGS)
 
 # Extract version from internal/version.go, stripping the "v" prefix.
 #
@@ -119,7 +131,7 @@ DTAIL_NETBSD_VERSION = $(shell echo $(DTAIL_VERSION) | tr -d '-')
 CONF_FRONTENDS := $(abspath $(dir $(abspath $(lastword $(MAKEFILE_LIST))))../frontends)
 DTAIL_RPM_FILES := $(abspath $(dir $(abspath $(lastword $(MAKEFILE_LIST))))files/dtail-rocky)
 
-.PHONY: pkg pkg-freebsd pkg-openbsd pkg-netbsd netbsd-summary freebsd-reindex dtail-openbsd dtail-freebsd dtail-netbsd dtail-netbsd11 dtail-rocky check-vars check-dtail-version clean
+.PHONY: pkg pkg-freebsd pkg-openbsd pkg-netbsd netbsd-summary freebsd-reindex dtail-openbsd dtail-freebsd dtail-netbsd dtail-netbsd11 dtail-rocky dtail-rocky-prepare dtail-rocky-publish check-vars check-dtail-version clean
 .PHONY: buildvm-start buildvm-stop buildvm-ensure
 
 # --- Build VM management ---
@@ -169,8 +181,8 @@ pkg-freebsd: /tmp/$(NAME)-freebsd
 	@echo "Packaging $(NAME) $(VERSION) for FreeBSD..."
 	job=$$($(FREEBSD_SSH) $(FREEBSD_HOST) "umask 077; mktemp -d /tmp/pkg-freebsd.XXXXXXXXXX")
 	$(FREEBSD_SCP) /tmp/$(NAME)-freebsd "$(FREEBSD_HOST):$$job/$(NAME)"
-	$(FREEBSD_SCP) $(SCRIPTS)/pkg-freebsd.sh $(SCRIPTS)/freebsd-repo.sh "$(FREEBSD_HOST):$$job/"
-	$(FREEBSD_SSH) $(FREEBSD_HOST) "/bin/sh $$job/pkg-freebsd.sh \
+	$(FREEBSD_SCP) $(SCRIPTS)/pkg-freebsd.sh $(SCRIPTS)/freebsd-repo.sh '$(FREEBSD_PUBLIC_KEY)' "$(FREEBSD_HOST):$$job/"
+	$(FREEBSD_SIGN) --allow-name '$(NAME)' -- $(FREEBSD_SSH) $(FREEBSD_HOST) "/bin/sh $$job/pkg-freebsd.sh \
 		'$(NAME)' '$(VERSION)' '$(COMMENT)' '$(DESC)' '$(MAINTAINER)' '$(WWW)' \
 		'$(PV_BASE)/$(FREEBSD_REPO)'"
 	$(FREEBSD_SSH) $(FREEBSD_HOST) "rm -rf $$job"
@@ -187,8 +199,8 @@ pkg-freebsd: /tmp/$(NAME)-freebsd
 freebsd-reindex:
 	@echo "Regenerating the FreeBSD repo catalog..."
 	job=$$($(FREEBSD_SSH) $(FREEBSD_HOST) "umask 077; mktemp -d /tmp/freebsd-repo.XXXXXXXXXX")
-	$(FREEBSD_SCP) $(SCRIPTS)/freebsd-repo.sh "$(FREEBSD_HOST):$$job/freebsd-repo.sh"
-	$(FREEBSD_SSH) $(FREEBSD_HOST) "doas /bin/sh $$job/freebsd-repo.sh index '$(PV_BASE)/$(FREEBSD_REPO)'"
+	$(FREEBSD_SCP) $(SCRIPTS)/freebsd-repo.sh '$(FREEBSD_PUBLIC_KEY)' "$(FREEBSD_HOST):$$job/"
+	$(FREEBSD_SIGN) -- $(FREEBSD_SSH) $(FREEBSD_HOST) "doas /bin/sh $$job/freebsd-repo.sh index '$(PV_BASE)/$(FREEBSD_REPO)'"
 	$(FREEBSD_SSH) $(FREEBSD_HOST) "rm -rf $$job"
 
 # Build, package, sign, and upload the OpenBSD package
@@ -344,8 +356,8 @@ dtail-freebsd-publish:
 	python3 $(SCRIPTS)/verify-dtail-freebsd.py "$(DTAIL_FREEBSD_BUNDLE)" "$${artifacts[0]}"
 	job=$$($(FREEBSD_SSH) -oBatchMode=yes -oStrictHostKeyChecking=yes $(FREEBSD_HOST) "umask 077; mktemp -d /tmp/dtail-freebsd-publish.XXXXXXXXXX")
 	$(FREEBSD_SCP) -oBatchMode=yes -oStrictHostKeyChecking=yes "$${artifacts[0]}" "$(FREEBSD_HOST):$$job/artifact.pkg"
-	$(FREEBSD_SCP) -oBatchMode=yes -oStrictHostKeyChecking=yes $(SCRIPTS)/pkg-dtail-freebsd.sh $(SCRIPTS)/freebsd-repo.sh "$(FREEBSD_HOST):$$job/"
-	$(FREEBSD_SSH) -oBatchMode=yes -oStrictHostKeyChecking=yes $(FREEBSD_HOST) "doas sh '$$job/pkg-dtail-freebsd.sh' publish '$$job/artifact.pkg' '$(PV_BASE)/$(FREEBSD_REPO)'"
+	$(FREEBSD_SCP) -oBatchMode=yes -oStrictHostKeyChecking=yes $(SCRIPTS)/pkg-dtail-freebsd.sh $(SCRIPTS)/freebsd-repo.sh '$(FREEBSD_PUBLIC_KEY)' "$(FREEBSD_HOST):$$job/"
+	$(FREEBSD_SIGN) --allow-file "$${artifacts[0]}" -- $(FREEBSD_SSH) -oBatchMode=yes -oStrictHostKeyChecking=yes $(FREEBSD_HOST) "doas sh '$$job/pkg-dtail-freebsd.sh' publish '$$job/artifact.pkg' '$(PV_BASE)/$(FREEBSD_REPO)'"
 
 # Build and assemble for review; publication is always a separate command.
 # Recursive calls keep these stages serial even with make -j.
@@ -394,8 +406,15 @@ dtail-netbsd:
 	@$(MAKE) -C $(CURDIR) --no-print-directory netbsd-summary
 	@echo "NetBSD package dtail-$(DTAIL_NETBSD_VERSION) uploaded to repo"
 
-# Build RPMs for Rocky Linux 9 (x86_64 + aarch64), generate repodata, and upload to the PV.
-dtail-rocky:
+# Build RPMs for Rocky Linux 9 (x86_64 + aarch64), sign them and the repodata
+# on this machine, and upload to the PV. Prepare leaves the signed tree for
+# inspection; publish checks it again, uploads it and keeps the previous tree
+# as rockylinux/9.previous (it stops if an older one is still there).
+dtail-rocky: dtail-rocky-prepare
+	@$(MAKE) --no-print-directory dtail-rocky-publish
+
+dtail-rocky-prepare:
+	@$(SCRIPTS)/sign-rocky-repo.sh --check '$(ROCKY_PUBLIC_KEY)' '$(ROCKY_FINGERPRINT)' '$(ROCKY_SIGNING_HOME)'
 	@echo "Packaging dtail $(DTAIL_VERSION) for Rocky Linux $(ROCKY_VERSION)..."
 	rm -rf /tmp/dtail-rocky-repo /tmp/dtail-rocky-upload /tmp/dtail-rocky-aarch64-root
 	mkdir -p /tmp/dtail-rocky-repo/x86_64 /tmp/dtail-rocky-repo/aarch64
@@ -417,13 +436,20 @@ dtail-rocky:
 	$(ROCKY_ARM_SCP) $(ROCKY_ARM_BUILD_HOST):/tmp/dtail-rocky-aarch64-out/*.rpm /tmp/dtail-rocky-repo/aarch64/
 	$(ROCKY_ARM_SSH) $(ROCKY_ARM_BUILD_HOST) "rm -rf /tmp/dtail-rocky-aarch64-root /tmp/dtail-rocky-aarch64-out /tmp/pkg-dtail-rpm.sh"
 	rm -rf /tmp/dtail-rocky-aarch64-root
-	$(CONTAINER_ENGINE) run --rm -v /tmp/dtail-rocky-repo:/repo:Z docker.io/library/rockylinux:9 \
-		bash -lc 'dnf -qy install createrepo_c >/dev/null && createrepo_c /repo/x86_64 >/dev/null && createrepo_c /repo/aarch64 >/dev/null'
+	$(SCRIPTS)/sign-rocky-repo.sh /tmp/dtail-rocky-repo '$(ROCKY_PUBLIC_KEY)' '$(ROCKY_FINGERPRINT)' '$(ROCKY_SIGNING_HOME)'
 	mkdir -p /tmp/dtail-rocky-upload/$(ROCKY_VERSION)
 	cp -R /tmp/dtail-rocky-repo/x86_64 /tmp/dtail-rocky-upload/$(ROCKY_VERSION)/
 	cp -R /tmp/dtail-rocky-repo/aarch64 /tmp/dtail-rocky-upload/$(ROCKY_VERSION)/
-	$(FREEBSD_SCP) -r /tmp/dtail-rocky-upload $(FREEBSD_HOST):/tmp/dtail-rocky-upload
-	$(FREEBSD_SSH) $(FREEBSD_HOST) "doas mkdir -p $(PV_BASE)/rockylinux && doas rm -rf $(PV_BASE)/$(ROCKY_REPO) && doas cp -R /tmp/dtail-rocky-upload/$(ROCKY_VERSION) $(PV_BASE)/rockylinux/ && rm -rf /tmp/dtail-rocky-upload"
+	cp /tmp/dtail-rocky-repo/RPM-GPG-KEY-f3s-rocky /tmp/dtail-rocky-upload/$(ROCKY_VERSION)/
+	@echo "Signed tree ready at /tmp/dtail-rocky-upload/$(ROCKY_VERSION); nothing published yet"
+
+dtail-rocky-publish:
+	@$(SCRIPTS)/verify-rocky-repo.sh /tmp/dtail-rocky-upload/$(ROCKY_VERSION) '$(ROCKY_PUBLIC_KEY)' '$(ROCKY_FINGERPRINT)'
+	stage=$$($(FREEBSD_SSH) $(FREEBSD_HOST) 'mktemp -d /tmp/dtail-rocky-upload.XXXXXXXX')
+	[[ "$$stage" =~ ^/tmp/dtail-rocky-upload\.[A-Za-z0-9]+$$ ]]
+	$(FREEBSD_SCP) -r /tmp/dtail-rocky-upload/$(ROCKY_VERSION) $(SCRIPTS)/publish-rocky-repo.sh $(FREEBSD_HOST):"$$stage/"
+	$(FREEBSD_SSH) $(FREEBSD_HOST) "doas sh $$stage/publish-rocky-repo.sh $$stage/$(ROCKY_VERSION) $(PV_BASE)/$(ROCKY_REPO)"
+	$(FREEBSD_SSH) $(FREEBSD_HOST) "rm -rf $$stage"
 	rm -rf /tmp/dtail-rocky-repo /tmp/dtail-rocky-upload
 	@echo "Rocky Linux repo updated at $(PV_BASE)/$(ROCKY_REPO)"
 

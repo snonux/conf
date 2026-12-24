@@ -47,6 +47,8 @@ func Register() {
 	RegisterMethods(dtail.Deployment{}, WithPrefix("pis_netbsd_dtail_"), OnCluster(cluster.NameNetBSDPis))
 	// Standalone rocky has no dserver; keep its broader unattended role separate.
 	RegisterMethods(dtail.Deployment{}, WithPrefix("rocky_dtail_"), OnCluster(cluster.NameRockyDtail))
+	// The in-house repository only carries dtail, so the same hosts use it.
+	RegisterOnCluster(cluster.NameRockyDtail, rocky.PkgRepo{})
 	RegisterMethods(dtail.Deployment{}, WithPrefix("freebsd_dtail_"), OnCluster(cluster.NameFreeBSD))
 
 	RegisterMethods(netbsd.Unattended{}, WithPrefix("pis_netbsd_"), OnCluster(cluster.NameNetBSDPis))

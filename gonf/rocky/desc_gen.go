@@ -78,6 +78,10 @@ func (Mesh) DescZone() string {
 	return "Puts wg0 in a firewalld zone that drops everything except ICMP, the frontends' status reads and their motionEye requests to pi2, with a policy against forwarding"
 }
 
+func (PkgRepo) DescConfig() string {
+	return "Installs the pinned public key and requires RPM and metadata signatures"
+}
+
 func (PowerButton) DescUnit() string {
 	return "Installs and enables (without starting) the boot-time power-button catch-up unit on the hosts marked BhyveGuest"
 }

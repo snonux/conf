@@ -46,6 +46,11 @@ func PackageAsset(relativePath string) string {
 	return filepath.Join(Conf, "packages", "files", relativePath)
 }
 
+// PackageKey returns a source-controlled public package trust anchor.
+func PackageKey(name string) string {
+	return filepath.Join(Conf, "packages", "keys", name)
+}
+
 // GarageAsset returns the controller-local path of a source-controlled Garage
 // asset such as etc/garage.toml.tmpl.
 func GarageAsset(relativePath string) string {

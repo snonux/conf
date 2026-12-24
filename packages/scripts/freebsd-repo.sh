@@ -37,9 +37,18 @@
 # A lock directory serializes concurrent indexers. Every publisher indexes
 # after its own package is in place, so the last indexer sees all packages.
 #
-# Runs as root (doas) in production. The repository is unsigned
-# (signature_type "NONE" on the clients), so `pkg repo` gets no key; repo
-# signing would add the signer argument in index_repository only.
+# Signing: with the public key freebsd-repo.pub next to this script the
+# catalog is signed, which covers every package through its checksum. The
+# private key stays on the controller: this script sends the finished catalog
+# over stdout to sign-freebsd-repo.py, which checks it and answers with the
+# signatures on stdin. They are packed into the checked files as pkg's own
+# signing command mode does it (FILE.sig, FILE.pub, FILE). `pkg repo` is not
+# run a second time for that: with several packages it writes them in a
+# different order each time, so the second catalog would not match the
+# signature. Without the public key a signed live catalog is never replaced by
+# an unsigned one, as clients would reject it.
+#
+# Runs as root (doas) in production.
 set -eu
 
 # Archives first, the metadata last: meta.conf/meta carry the format only and
@@ -47,10 +56,12 @@ set -eu
 CATALOG_FILES='data.pkg packagesite.pkg meta.conf meta'
 # Seconds to wait for a concurrent indexer before giving up.
 LOCK_WAIT=${FREEBSD_REPO_LOCK_WAIT:-120}
+SIGN_PUBLIC=$(dirname -- "$0")/freebsd-repo.pub
 
 # State the EXIT trap cleans up; each is set only once it exists.
 temp_package=''
 stage=''
+signing=''
 lock=''
 
 fail() { printf 'freebsd-repo: %s\n' "$*" >&2; exit 1; }
@@ -58,6 +69,7 @@ fail() { printf 'freebsd-repo: %s\n' "$*" >&2; exit 1; }
 cleanup() {
     test -z "$temp_package" || rm -f "$temp_package"
     test -z "$stage" || rm -rf "$stage"
+    test -z "$signing" || rm -rf "$signing"
     test -z "$lock" || rmdir "$lock"
 }
 
@@ -163,6 +175,60 @@ $2
 EOF
 }
 
+# send_section NAME FILE: one base64 block for the controller.
+send_section() {
+    printf 'CATALOG-BEGIN %s\n' "$1"
+    openssl base64 -in "$2"
+    printf 'CATALOG-END %s\n' "$1"
+}
+
+# is_signed ARCHIVE: the archive carries a signature of its data member.
+is_signed() {
+    test -f "$1" && tar -tf "$1" | grep -qx 'data.sig'
+}
+
+# request_signatures REPOSITORY: send the staged catalog, and the live one if
+# it is signed, then store the two answers as FILE.sig.
+request_signatures() {
+    tar -xOf "$stage/data.pkg" data > "$signing/data"
+    tar -xOf "$stage/packagesite.pkg" packagesite.yaml > "$signing/packagesite.yaml"
+    if is_signed "$1/data.pkg"; then
+        tar -xOf "$1/data.pkg" data > "$signing/live-data"
+        tar -xOf "$1/data.pkg" data.sig > "$signing/live-data.sig"
+        send_section live-data "$signing/live-data"
+        send_section live-data.sig "$signing/live-data.sig"
+    fi
+    send_section data "$signing/data"
+    send_section packagesite.yaml "$signing/packagesite.yaml"
+    printf 'CATALOG-SIGN\n'
+    for file in data packagesite.yaml; do
+        read -r word sum signature || fail 'The controller did not sign the catalog'
+        test "$word" = SIGNATURE && test "$sum" = "$(sha256 -q "$signing/$file")" \
+            || fail "The controller sent no signature for $file"
+        printf '%s' "$signature" | openssl base64 -d -A > "$signing/$file.sig"
+    done
+}
+
+# pack_signed FILE ARCHIVE: check the signature as clients will, then write
+# the staged archive again with it.
+pack_signed() {
+    printf '%s' "$(sha256 -q "$signing/$1")" | openssl dgst -sha256 \
+        -verify "$SIGN_PUBLIC" -signature "$signing/$1.sig" > /dev/null \
+        || fail "Bad signature for $1"
+    cp "$SIGN_PUBLIC" "$signing/$1.pub"
+    chmod 644 "$signing/$1" "$signing/$1.sig" "$signing/$1.pub"
+    tar -C "$signing" --zstd --uid 0 --gid 0 --uname root --gname wheel \
+        -cf "$stage/$2" "$1.sig" "$1.pub" "$1"
+}
+
+# sign_catalog REPOSITORY: replace the staged archives by signed ones.
+sign_catalog() {
+    signing=$(mktemp -d "$1/.catalog-sign.XXXXXXXXXX")
+    request_signatures "$1"
+    pack_signed data data.pkg
+    pack_signed packagesite.yaml packagesite.pkg
+}
+
 index_repository() {
     repo=$1
     check_repository "$repo"
@@ -175,6 +241,12 @@ index_repository() {
     stage=$(mktemp -d "$repo/.catalog.XXXXXXXXXX")
     pkg repo -q -o "$stage" "$repo"
     verify_catalog "$stage" "$packages"
+    if test -f "$SIGN_PUBLIC"; then
+        sign_catalog "$repo"
+        verify_catalog "$stage" "$packages"
+    elif is_signed "$repo/data.pkg"; then
+        fail 'The live catalog is signed; publish through sign-freebsd-repo.py'
+    fi
     for file in $CATALOG_FILES; do
         chmod 644 "$stage/$file"
         mv -f "$stage/$file" "$repo/$file"

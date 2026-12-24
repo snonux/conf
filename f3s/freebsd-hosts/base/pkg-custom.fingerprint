@@ -1,0 +1,3 @@
+# SHA-256 of packages/keys/freebsd-repo.pub, the key that signs the catalog.
+function: "sha256"
+fingerprint: "84597bec40a1acfa54e6fe90df6efb5cc3d9e3ebaa51cee8c5e5cac40edc3dae"

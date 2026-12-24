@@ -1,0 +1,9 @@
+[f3s-dtail]
+name=f3s in-house packages
+baseurl=https://pkgrepo.f3s.buetow.org/rockylinux/9/$basearch/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-f3s-rocky
+skip_if_unavailable=0
+sslverify=1

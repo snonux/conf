@@ -134,6 +134,7 @@ EOF
 
 mkdir -p "$out_dir"
 rpmbuild --quiet \
+    --define '_rpmformat 4' \
     --define "_topdir $topdir" \
     --target "$rpm_arch" \
     -bb "$topdir/SPECS/dtail.spec"
