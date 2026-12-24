@@ -54,6 +54,11 @@ type BaselineHost struct {
 	// f0-f2 load it, f3 does not; its ZFS encryption works without, since
 	// ZFS brings its own crypto.
 	Cryptodev bool
+	// IfqMaxlen is net.link.ifqmaxlen in loader.conf, the default send queue
+	// length of a network interface in packets (FreeBSD default 50). "1024"
+	// on the k3s hosts f0-f2, see ifqMaxlenLine; "" leaves it unmanaged (f3
+	// runs no k3s guest and barely drops).
+	IfqMaxlen string
 }
 
 // baselineRcConfKeys are the rc.conf keys identical on f0-f3, in the live

@@ -16,7 +16,7 @@ import (
 // reboot (an f3sctl power cycle, say); nothing is reloaded here.
 //
 // Register with OnCluster(cluster.NameFreeBSD); every f-host carries a
-// BaselineHost (its Cryptodev field).
+// BaselineHost (its Cryptodev and IfqMaxlen fields).
 type Loader struct {
 	RequiresRoot
 }
@@ -88,9 +88,20 @@ const cryptodevLoadLine = `cryptodev_load="YES"`
 // (user decision 2026-09-26). Takes effect at the next boot.
 const jetkvmMassStorageIgnoreLine = `hw.usb.quirk.0="0x1d6b 0x0104 0x0000 0xffff UQ_MSC_IGNORE"`
 
+// ifqMaxlenLine lengthens the default interface send queue, which tap(4) uses
+// for the packets waiting for the bhyve k3s guest. With the default of 50 the
+// NFS replies from f0 to r0 overflowed tap0 in bursts: 77k of 22M packets
+// dropped in 4 h on 2026-12-24 (task yf5), counted again as Oerrs on
+// vm-public and resent by TCP. The tunable is read-only at runtime and tap0
+// copies it when it is created, so only a reboot applies it.
+func ifqMaxlenLine(packets string) string {
+	return `net.link.ifqmaxlen="` + packets + `"` + "\t" +
+		`# default 50 overflowed tap0 on NFS bursts to the k3s guest (yf5)`
+}
+
 // DescConf returns the description for the managed loader.conf lines.
 func (Loader) DescConf() string {
-	return "loader.conf lines: msgbuf timestamps, efi 1080p, vm.pmap.pcid_enabled=0, Intel microcode early load, coretemp/cryptodev (next boot)"
+	return "loader.conf lines: msgbuf timestamps, efi 1080p, vm.pmap.pcid_enabled=0, Intel microcode early load, coretemp/cryptodev, interface queue length (next boot)"
 }
 
 // OptsConf orders the loader lines after the microcode package, so
@@ -102,8 +113,9 @@ func (Loader) OptsConf() TaskOptions {
 // Conf manages the lines in place; the rest of loader.conf is untouched.
 // Each key ends in "=" so no key is a prefix of another, and the full
 // module names keep the *_load keys apart from the hand-kept zfs_load and
-// Carp's carp_load. cryptodev_load is managed only where BaselineHost.Cryptodev is
-// set; elsewhere the line is neither added nor removed.
+// Carp's carp_load. cryptodev_load and net.link.ifqmaxlen are managed only where
+// BaselineHost.Cryptodev and IfqMaxlen are set; elsewhere the line is neither
+// added nor removed.
 func (Loader) Conf() {
 	EachHost(func(h BaselineHost) {
 		opts := []FileOption{
@@ -118,6 +130,9 @@ func (Loader) Conf() {
 		}
 		if h.Cryptodev {
 			opts = append(opts, WithKeyedLine(`cryptodev_load=`, cryptodevLoadLine))
+		}
+		if h.IfqMaxlen != "" {
+			opts = append(opts, WithKeyedLine(`net.link.ifqmaxlen=`, ifqMaxlenLine(h.IfqMaxlen)))
 		}
 		File(loaderConf, opts...)
 	})

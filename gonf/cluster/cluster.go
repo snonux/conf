@@ -256,8 +256,8 @@ func registerFreeBSD() {
 	// Baseline keys that differ between the f-hosts, as found live on
 	// 2026-09-25 (task dk2). f3 is not a k3s host and lacks the 300 s
 	// rcshutdown_timeout, clear_tmp_enable and cryptodev_load; left as is.
-	f01Baseline := freebsd.BaselineHost{ClearTmp: true, ShutdownTimeout: "300", Cryptodev: true}
-	f2Baseline := freebsd.BaselineHost{ShutdownTimeout: "300", Cryptodev: true}
+	f01Baseline := freebsd.BaselineHost{ClearTmp: true, ShutdownTimeout: "300", Cryptodev: true, IfqMaxlen: "1024"}
+	f2Baseline := freebsd.BaselineHost{ShutdownTimeout: "300", Cryptodev: true, IfqMaxlen: "1024"}
 	f3Baseline := freebsd.BaselineHost{}
 	fhost := HostDefaults(lan("paul"),
 		WithPrivilege(PrivilegeDoas),
