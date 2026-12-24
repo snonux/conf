@@ -16,18 +16,19 @@ fixture tests as a non-root user) before the `runtime` stage. The source
 Dockerfile pins the Go and Alpine bases by digest. Every rebuild gets a NEW
 immutable tag; never re-push a deployed tag.
 
-Current image (app v0.6.3 rebuilt on Go 1.27.4, Alpine 3.24.4, task ds4):
+The v0.7.2 image includes the elapsed-time fix for task ki5. It uses Go
+1.27.4 and Alpine 3.24.4. The registry tag is immutable.
 
-- pushed as `r0.lan.buetow.org:30001/goprecords:0.6.3-runtime20261203`
-  (from the laptop through `kubectl -n infra port-forward
-  svc/docker-registry-service 35000:5000` as `localhost:35000/...`)
-- deployed as `registry.lan.buetow.org:30001/goprecords:0.6.3-runtime20261203`
-  (manifest `sha256:2d6b7ab8c632219bf1ed26ebdba58fe9efdf4201bbbd0cd4fe502e5e3544eb54`)
+- Build source [0dc59c3](https://github.com/snonux/goprecords/commit/0dc59c3db220441c4990a1e842ea5c1c82ab3c27)
+- Image `registry.lan.buetow.org:30001/goprecords:0.7.2-runtime20261224`
+- Manifest `sha256:cae6ee08f0ef1b61ea274ec03d0190be8406b394a39cf283726070209e041b5f`
 
-The previous image `goprecords:0.6.3-runtime20261114` (Go 1.27.3, manifest
-`sha256:3f52e0c8c79fa14638734b9760bac6619a64b2a515c6885d6d437c22b1d03066`)
-stays in the registry for rollback; `goprecords:0.6.2` (Go 1.21.13, Alpine
-3.20.10) only for emergencies.
+The image was pushed over a local port forward to
+`svc/docker-registry-service` in the `infra` namespace, port 5000.
+
+The previous image `goprecords:0.6.3-runtime20261203` remains in the
+registry for rollback. Its manifest is
+`sha256:2d6b7ab8c632219bf1ed26ebdba58fe9efdf4201bbbd0cd4fe502e5e3544eb54`.
 
 ## Updating the image safely
 
