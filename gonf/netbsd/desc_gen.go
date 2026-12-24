@@ -50,6 +50,10 @@ func (Periodic) DescLogs() string {
 	return "Creates /var/log/daily.log and weekly.log (0640) and rotates them with newsyslog"
 }
 
+func (PkgRepo) DescConfig() string {
+	return "Installs the certificate and pkg_install.conf for signed fleet packages"
+}
+
 func (Resolver) DescConf() string { return "Writes /etc/resolv.conf with the lab resolver" }
 
 func (ShellyTLS) DescAccount() string {

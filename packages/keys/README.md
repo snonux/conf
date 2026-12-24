@@ -8,13 +8,15 @@ ever get public keys and signed files.
 |---|---|---|---|
 | FreeBSD, RSA-4096 | `freebsd-repo.pub` | `freebsd-repo.key` | `Infra/pkgrepo-freebsd-rsa.pem.b64` |
 | Rocky, RSA-4096 OpenPGP | `rocky-rpm.pub` | `gnupg/`, export `rocky-rpm.sec.asc` | `Infra/pkgrepo-rocky-rpm.asc.b64` |
+| NetBSD, RSA-4096 X.509 | `netbsd-pkg.pem` | `netbsd-pkg.key` | `Infra/pkgrepo-netbsd-pkg.pem.b64` (key, then certificate) |
 
 Private files are in `~/.local/share/f3s-package-signing` (0700, files 0600).
 They are not encrypted there: protect earth's account and disk. The backups
-are base64 of the whole file. On 2026-12-24 both were read back and matched.
+are base64 of the whole file. On 2026-12-24 all three were read back and matched.
 
-OpenBSD packages are signed with signify on fishfinger and NetBSD packages are
-not signed; neither uses this directory yet.
+OpenBSD packages are signed with signify on fishfinger, and the build stops
+there if the key is missing. Clients already have its public key, so it is not
+listed here; the vault has a copy as `Infra/pkgrepo-openbsd-signify.sec.b64`.
 
 ## What is signed
 
@@ -30,7 +32,17 @@ not signed; neither uses this directory yet.
 - **Rocky**: every RPM and the repodata; see
   [the Rocky runbook](../../f3s/docs/rocky-rpm-signing.md).
 
-Note that `pkg update` exits 0 after it refused a signature: it prints
+- **NetBSD**: every new package. pi0 assembles it, then
+  `sign-netbsd-package.py` on earth compares each file with the local build and
+  signs. pi0 and pi1 (gonf `pis_netbsd_pkg_repo_config`) check the whole file
+  before installing it. The rule covers only our packages, because the official
+  pkgsrc ones are unsigned. By hand:
+  `pkg_add -C /etc/f3s-pkgrepo/pkg_install.conf URL`. `pkg_add` alone would
+  notice tampering only after removing the installed version. Of the packages
+  published before 2026-12-24 only dtail 4.3.2ng and f3sctl 0.12.0 are signed;
+  sign an older one before a rollback. The certificate is valid until 2056.
+
+Note that FreeBSD's `pkg update` exits 0 after it refused a signature: it prints
 "No trusted public keys found" and keeps the last good catalog.
 
 ## Restore a private key

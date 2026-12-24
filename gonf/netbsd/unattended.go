@@ -47,6 +47,12 @@ func (Unattended) Script() {
 		RootExec)
 }
 
+// OptsScript installs the package trust first: without it the script refuses
+// every fleet package.
+func (Unattended) OptsScript() TaskOptions {
+	return TaskOptions{Needs(PkgRepo.Config)}
+}
+
 // Services installs /etc/unattended-upgrade-services (0644 root:wheel).
 func (Unattended) Services() {
 	InstallFile("/etc/unattended-upgrade-services", unattendedServicesAsset(),

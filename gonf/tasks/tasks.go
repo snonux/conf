@@ -52,6 +52,7 @@ func Register() {
 	RegisterMethods(dtail.Deployment{}, WithPrefix("freebsd_dtail_"), OnCluster(cluster.NameFreeBSD))
 
 	RegisterMethods(netbsd.Unattended{}, WithPrefix("pis_netbsd_"), OnCluster(cluster.NameNetBSDPis))
+	RegisterMethods(netbsd.PkgRepo{}, WithPrefix("pis_netbsd_pkg_repo_"), OnCluster(cluster.NameNetBSDPis))
 	RegisterMethods(netbsd.Periodic{}, WithPrefix("pis_netbsd_periodic_"), OnCluster(cluster.NameNetBSDPis))
 	RegisterOnCluster(cluster.NameNetBSDPis, netbsd.Goprecords{})
 	RegisterMethods(netbsd.Network{}, WithPrefix("pis_netbsd_network_"), OnCluster(cluster.NameNetBSDPis))

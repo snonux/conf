@@ -16,6 +16,14 @@ VERSION="$2"
 COMMENT="$3"
 DESC="$4"
 
+# Stop before building anything if the key is missing: an unsigned package in
+# the repository fails on every client, or gets installed with -D unsigned.
+SIGNING_KEY=/etc/signify/custom-pkg.sec
+if ! doas test -f "$SIGNING_KEY"; then
+    echo "Error: $SIGNING_KEY not found, refusing to build an unsigned package" >&2
+    exit 1
+fi
+
 WORKDIR="/tmp/${NAME}-pkg"
 doas rm -rf "$WORKDIR"
 mkdir -p "$WORKDIR/stage/usr/local/bin" "$WORKDIR/out"
@@ -46,16 +54,14 @@ doas pkg_create \
     -p / \
     "$WORKDIR/out/${NAME}-${VERSION}.tgz"
 
-# Sign with signify if the key exists
-if [ -f /etc/signify/custom-pkg.sec ]; then
-    mkdir -p "$WORKDIR/signed"
-    doas pkg_sign -s signify2 -s /etc/signify/custom-pkg.sec \
-        -o "$WORKDIR/signed" "$WORKDIR/out/${NAME}-${VERSION}.tgz"
-    mv "$WORKDIR/signed/${NAME}-${VERSION}.tgz" "$WORKDIR/out/${NAME}-${VERSION}.tgz"
-    rm -rf "$WORKDIR/signed"
-    echo "Package signed with signify"
-else
-    echo "Warning: /etc/signify/custom-pkg.sec not found, package is unsigned"
-fi
+# Sign, then check the result against the public key the clients use.
+mkdir -p "$WORKDIR/signed"
+doas pkg_sign -s signify2 -s "$SIGNING_KEY" \
+    -o "$WORKDIR/signed" "$WORKDIR/out/${NAME}-${VERSION}.tgz"
+signify -Vz -q -p "${SIGNING_KEY%.sec}.pub" \
+    -x "$WORKDIR/signed/${NAME}-${VERSION}.tgz" -m /dev/null
+mv "$WORKDIR/signed/${NAME}-${VERSION}.tgz" "$WORKDIR/out/${NAME}-${VERSION}.tgz"
+rm -rf "$WORKDIR/signed"
+echo "Package signed with signify"
 
 echo "OpenBSD package ${NAME}-${VERSION} built in $WORKDIR/out/"

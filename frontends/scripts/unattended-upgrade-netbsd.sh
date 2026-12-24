@@ -2,7 +2,7 @@
 #
 # unattended-upgrade-netbsd — unattended package updates for NetBSD pi0/pi1.
 #
-#   pkgs    pkgin upgrade + probe-gated custom fleet pkg_add -u, restart daemons
+#   pkgs    pkgin upgrade + signed fleet packages (probe-gated), restart daemons
 #   reboot  reboot if the on-disk /netbsd kernel differs from the booted one
 #
 # Phase 1: no base-system updates (sysupdate not in pkgin; see plan §3).
@@ -25,6 +25,12 @@ umask 077
 LOG=/var/log/unattended-upgrade.log
 SERVICES=/etc/unattended-upgrade-services
 LOCK=/var/run/unattended-upgrade.lock
+
+# Our own packages, and the pkg_install.conf that accepts only those signed by
+# us (gonf netbsd.PkgRepo). It is passed per call instead of being the system
+# default, because the official pkgsrc packages pkgin installs are unsigned.
+readonly FLEET_PKGS='dtail f3sctl'
+readonly FLEET_CONF=/etc/f3s-pkgrepo/pkg_install.conf
 
 readonly LOOKUP_TIMEOUT=10
 readonly HEALTH_TRIES=3
@@ -142,6 +148,64 @@ restart_services() {
 	done <"$SERVICES"
 }
 
+# Prints the directory of our own packages for this release and architecture.
+fleet_url() {
+	print "https://pkgrepo.f3s.buetow.org/netbsd/$(uname -r)/packages/$(uname -p)/"
+}
+
+# Downloads package $1 (name-version) from URL $2 into $FLEET_TMP and accepts
+# it only if our certificate signed all of it and it holds the package its
+# file name claims. pkg_add checks signatures too, but only while unpacking:
+# a damaged or tampered package fails there after the old version is gone.
+fetch_fleet_pkg() {
+	local name=$1 url=$2 file="$FLEET_TMP/$1.tgz" real
+	ftp -V -o "$file" "$url" || { print "download failed"; return 1; }
+	# pkg_admin says nothing about a package without any signature.
+	pkg_admin -C "$FLEET_CONF" check-signature "$file" \
+		|| { print "no valid signature of ours"; return 1; }
+	real=$(pkg_info -X "$file" 2>/dev/null | sed -n 's/^PKGNAME=//p')
+	[ "$real" = "$name" ] || { print "$file contains '$real'"; return 1; }
+}
+
+# Installs the newest repo version of package stem $1 unless that version, or
+# a newer one, is installed already: an old signed package must not come back.
+upgrade_fleet_pkg() {
+	local stem=$1 installed url name out
+	installed=$(pkg_info -e "$stem")
+	url=$(PKG_PATH=$(fleet_url) pkg_admin findbest "$stem-[0-9]*") \
+		|| { log "$stem not found in $(fleet_url)"; return 1; }
+	name=${url##*/}
+	name=${name%.tgz}
+	[ "$name" = "$installed" ] && return 0
+	if [ -n "$installed" ] \
+		&& ! pkg_admin pmatch "$stem>${installed#"$stem"-}" "$name"; then
+		log "keeping $installed, the repo only has $name"
+		return 0
+	fi
+	if ! out=$(fetch_fleet_pkg "$name" "$url" 2>&1); then
+		log "$name REFUSED, keeping ${installed:-nothing}: $out"
+		return 1
+	fi
+	custom_changed=1
+	if ! out=$(pkg_add -C "$FLEET_CONF" -u "$FLEET_TMP/$name.tgz" 2>&1); then
+		log "pkg_add $name FAILED — investigate: $out"
+		return 1
+	fi
+	log "installed $name (was ${installed:-absent}): $out"
+}
+
+# Updates every fleet package; one failing does not hold back the others.
+upgrade_fleet_pkgs() {
+	local stem
+	FLEET_TMP=$(mktemp -d /var/tmp/unattended-upgrade.XXXXXX) \
+		|| { custom_failed=1; return; }
+	for stem in $FLEET_PKGS; do
+		upgrade_fleet_pkg "$stem" || custom_failed=1
+		rm -f "$FLEET_TMP"/*.tgz
+	done
+	rmdir "$FLEET_TMP"
+}
+
 case $mode in
 
 pkgs)
@@ -190,36 +254,14 @@ pkgs)
 		printf '%s\n' "$out" | tee -a "$LOG"
 	fi
 
-	# Custom fleet packages: bare-stem pkg_add -u with PKG_PATH (same
-	# wildcard semantics as OpenBSD). Probe-gated — skip with WARNING
-	# when k3s is asleep (not a hard failure). No-op lines look like
-	# "already recorded as installed"; anything else counts as a change.
-	ver=$(uname -r)
-	arch=$(uname -p)
-	custom="https://pkgrepo.f3s.buetow.org/netbsd/${ver}/packages/${arch}/"
+	# Our own packages, each signed on the laptop. Skipped with a WARNING
+	# when k3s is asleep (not a hard failure).
 	custom_changed=""
 	custom_failed=""
 	if pkgrepo_up; then
-		PKG_PATH="$custom"
-		export PKG_PATH
-		cout=$(pkg_add -u dtail f3sctl 2>&1)
-		crc=$?
-		if [ "$crc" -ne 0 ]; then
-			log "pkg_add -u dtail f3sctl FAILED (rc=$crc) — investigate"
-			printf '%s\n' "$cout" | tee -a "$LOG"
-			custom_failed=1
-			# Partial applies may have updated one stem before failing —
-			# bounce daemons so any new binaries are picked up.
-			custom_changed=1
-		elif [ -n "$cout" ] \
-			&& printf '%s\n' "$cout" | grep -qv 'already recorded as installed'
-		then
-			custom_changed=1
-			log "pkg_add -u dtail f3sctl:"
-			printf '%s\n' "$cout" | tee -a "$LOG"
-		fi
+		upgrade_fleet_pkgs
 	else
-		log "WARNING: ${custom} not operational — skipping custom-repo packages this window"
+		log "WARNING: $(fleet_url) not operational — skipping custom-repo packages this window"
 	fi
 
 	# Restart when pkgsrc changed even if custom pkg_add failed — otherwise

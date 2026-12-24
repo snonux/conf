@@ -25,6 +25,10 @@
 #   make buildvm-start   # boot the OpenBSD build VM
 #   make buildvm-stop    # shut it down
 #
+# Signing: every published package or catalog is signed. The FreeBSD, NetBSD
+# and Rocky keys live on this machine only (keys/README.md), the OpenBSD key on
+# $(OPENBSD_HOST); without its key a build stops instead of publishing.
+#
 # Required variables (single-binary):
 #   NAME  — package name (e.g. gogios)
 #   SRC   — path to the Go project root (must have cmd/$(NAME)/main.go
@@ -46,6 +50,10 @@ SHELL := /bin/bash
 # as tar succeeds on the (truncated) stream.
 .SHELLFLAGS := -e -o pipefail -c
 .ONESHELL:
+# Recipes call make through this name. "make -n" still executes every recipe
+# that mentions the MAKE variable itself, and with .ONESHELL that is the whole
+# recipe: a dry run would build, and publish, for real.
+SUBMAKE := $(MAKE)
 
 # SSH targets for production hosts
 FREEBSD_HOST := f0.lan.buetow.org
@@ -101,6 +109,10 @@ SCRIPTS := $(dir $(abspath $(lastword $(MAKEFILE_LIST))))scripts
 # catalog. FREEBSD_SIGN_ARGS allows a reviewed local copy of a package the
 # signed catalog does not know, e.g. '--allow-file=/tmp/f3sctl-0.11.6.pkg'
 # for an older version taken back from .attic.
+# NetBSD packages come back from pi0 unsigned and are signed here. The signer
+# compares every file with the local build, so list all of them (--expect).
+NETBSD_CERT := $(KEYS)/netbsd-pkg.pem
+NETBSD_SIGN = $(SCRIPTS)/sign-netbsd-package.py --key '$(SIGNING_HOME)/netbsd-pkg.key' --cert '$(NETBSD_CERT)'
 FREEBSD_SIGN = $(SCRIPTS)/sign-freebsd-repo.py --key '$(SIGNING_HOME)/freebsd-repo.key' --public '$(FREEBSD_PUBLIC_KEY)' $(FREEBSD_SIGN_ARGS)
 
 # Extract version from internal/version.go, stripping the "v" prefix.
@@ -236,14 +248,21 @@ pkg-netbsd: /tmp/$(NAME)-netbsd
 	$(NETBSD_SSH) $(NETBSD_BUILD_HOST) "/bin/sh /tmp/pkg-netbsd.sh \
 		'$(NAME)' '$(VERSION)' '$(COMMENT)' '$(DESC)'"
 	@echo "Copying package to PV via f0..."
-	$(NETBSD_SCP) $(NETBSD_BUILD_HOST):/tmp/$(NAME)-netbsd-pkg/out/$(NAME)-$(VERSION).tgz /tmp/$(NAME)-netbsd-$(VERSION).tgz
+	job=$$(mktemp -d /tmp/pkg-netbsd.XXXXXXXXXX)
+	$(NETBSD_SCP) $(NETBSD_BUILD_HOST):/tmp/$(NAME)-netbsd-pkg/out/$(NAME)-$(VERSION).tgz "$$job/"
+	rm -f /tmp/$(NAME)-netbsd-$(VERSION).tgz
+	@# The link is the CGI name of f3sctl, see pkg-netbsd.sh.
+	$(NETBSD_SIGN) --expect 'usr/local/bin/$(NAME)=/tmp/$(NAME)-netbsd' \
+		$(if $(filter f3sctl,$(NAME)),--link usr/local/libexec/cgi-bin/f3sctl=../../bin/f3sctl) \
+		"$$job/$(NAME)-$(VERSION).tgz" /tmp/$(NAME)-netbsd-$(VERSION).tgz
+	rm -r "$$job"
 	$(FREEBSD_SCP) /tmp/$(NAME)-netbsd-$(VERSION).tgz $(FREEBSD_HOST):/tmp/$(NAME)-netbsd-$(VERSION).tgz
 	$(FREEBSD_SSH) $(FREEBSD_HOST) "doas mkdir -p $(PV_BASE)/$(NETBSD_REPO) && \
 		doas cp /tmp/$(NAME)-netbsd-$(VERSION).tgz $(PV_BASE)/$(NETBSD_REPO)/$(NAME)-$(VERSION).tgz && \
 		rm /tmp/$(NAME)-netbsd-$(VERSION).tgz"
 	$(NETBSD_SSH) $(NETBSD_BUILD_HOST) "rm -rf /tmp/$(NAME)-netbsd-pkg /tmp/$(NAME)-netbsd /tmp/pkg-netbsd.sh"
 	rm -f /tmp/$(NAME)-netbsd /tmp/$(NAME)-netbsd-$(VERSION).tgz
-	@$(MAKE) -C $(CURDIR) --no-print-directory netbsd-summary
+	@$(SUBMAKE) -C $(CURDIR) --no-print-directory netbsd-summary
 	@echo "NetBSD package $(NAME)-$(VERSION) uploaded to repo"
 
 # Regenerate pkg_summary.gz from EVERY package in the NetBSD repo.
@@ -362,8 +381,8 @@ dtail-freebsd-publish:
 # Build and assemble for review; publication is always a separate command.
 # Recursive calls keep these stages serial even with make -j.
 dtail-freebsd:
-	@$(MAKE) --no-print-directory dtail-freebsd-build
-	@$(MAKE) --no-print-directory dtail-freebsd-package
+	@$(SUBMAKE) --no-print-directory dtail-freebsd-build
+	@$(SUBMAKE) --no-print-directory dtail-freebsd-package
 
 # Cross-compile dtail for NetBSD/aarch64 (CGO_ENABLED=0, nozstd), package with
 # pkg_create on the matching native host, upload the package via f0, then
@@ -395,15 +414,22 @@ dtail-netbsd:
 	@# OS-suffixed staging name: a dash-less version would make the OpenBSD
 	@# and NetBSD staging files collide in /tmp (locally and on f0). Only the
 	@# final repo copy uses the canonical dtail-<version>.tgz name.
-	$(NETBSD_SCP) $(NETBSD_BUILD_HOST):/tmp/dtail-netbsd-pkg/out/dtail-$(DTAIL_NETBSD_VERSION).tgz /tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz
+	job=$$(mktemp -d /tmp/pkg-netbsd.XXXXXXXXXX)
+	$(NETBSD_SCP) $(NETBSD_BUILD_HOST):/tmp/dtail-netbsd-pkg/out/dtail-$(DTAIL_NETBSD_VERSION).tgz "$$job/"
+	built=/tmp/dtail-netbsd-binaries
+	$(NETBSD_SIGN) $(foreach bin,$(DTAIL_BINARIES),--expect usr/local/bin/$(bin)=$$built/$(bin)) \
+		--expect "usr/local/bin/dserver-update-key-cache.sh=$$built/dserver-update-key-cache.sh" \
+		--expect "etc/dserver/dtail.json=$$built/dtail.json" --expect "etc/rc.d/dserver=$$built/dserver.rc" \
+		"$$job/dtail-$(DTAIL_NETBSD_VERSION).tgz" /tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz
+	rm -r "$$job"
 	$(FREEBSD_SCP) /tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz $(FREEBSD_HOST):/tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz
 	$(FREEBSD_SSH) $(FREEBSD_HOST) "doas mkdir -p $(PV_BASE)/$(NETBSD_REPO) && doas cp /tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz $(PV_BASE)/$(NETBSD_REPO)/dtail-$(DTAIL_NETBSD_VERSION).tgz && rm /tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz"
 	@# Clean up remote and local temp files
 	$(NETBSD_SSH) $(NETBSD_BUILD_HOST) "rm -rf /tmp/dtail-netbsd-pkg /tmp/dtail-netbsd-binaries /tmp/pkg-dtail-netbsd.sh"
 	rm -rf /tmp/dtail-netbsd-binaries /tmp/dtail-netbsd-$(DTAIL_NETBSD_VERSION).tgz
 	@# -C $(CURDIR): with .ONESHELL the "cd $(DTAIL_SRC)" above still applies
-	@# here, and a plain $(MAKE) would look for netbsd-summary in the dtail tree.
-	@$(MAKE) -C $(CURDIR) --no-print-directory netbsd-summary
+	@# here, and a plain $(SUBMAKE) would look for netbsd-summary in the dtail tree.
+	@$(SUBMAKE) -C $(CURDIR) --no-print-directory netbsd-summary
 	@echo "NetBSD package dtail-$(DTAIL_NETBSD_VERSION) uploaded to repo"
 
 # Build RPMs for Rocky Linux 9 (x86_64 + aarch64), sign them and the repodata
@@ -411,7 +437,7 @@ dtail-netbsd:
 # inspection; publish checks it again, uploads it and keeps the previous tree
 # as rockylinux/9.previous (it stops if an older one is still there).
 dtail-rocky: dtail-rocky-prepare
-	@$(MAKE) --no-print-directory dtail-rocky-publish
+	@$(SUBMAKE) --no-print-directory dtail-rocky-publish
 
 dtail-rocky-prepare:
 	@$(SCRIPTS)/sign-rocky-repo.sh --check '$(ROCKY_PUBLIC_KEY)' '$(ROCKY_FINGERPRINT)' '$(ROCKY_SIGNING_HOME)'
