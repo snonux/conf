@@ -2,5 +2,5 @@ apiVersion: v2
 name: xplayer
 description: Extra Player media app instance for f3s
 type: application
-version: 0.1.26
-appVersion: "bddcaaa8"
+version: 0.1.27
+appVersion: "a0a615fb"

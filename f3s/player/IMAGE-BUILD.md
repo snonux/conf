@@ -1,5 +1,24 @@
 # Player image acceptance
 
+## v0.27.1 — 2026-12-24
+
+The player 0.1.32 and xplayer 0.1.27 charts pin
+`registry.lan.buetow.org:30001/player:a0a615fb` from release v0.27.1
+(`a0a615fbc9d64c9b22bb4cb2a4c6ffad2f77be81`). The registry manifest digest is
+`sha256:f898374f9e53e49e6629a5cbb6a3ea54706d5c017e4c14117442a17cd7b20abf`. The build uses the pinned Dockerfile
+and a clean export of player-server. The push created only the new tag.
+
+Both instances keep SQLite rollback journaling and full synchronization.
+[SQLite WAL requires local storage](https://www.sqlite.org/wal.html) and
+the database volumes use NFS. Keep the explicit transcode cache path when
+setting pragmas in DB_PATH. The new image migrated a sample v0.26.1
+database as UID 65534. SQLite quick_check, the catalog triggers, the new
+tag index, journal mode, health, readiness and login page checks passed.
+
+Before upgrading each instance, stop its writer and back up media.db.
+If a downgrade is necessary, restore the matching pre-upgrade database
+while the writer is stopped. Keep the trash-test instance separate.
+
 ## v0.26.1 — 2026-12-13
 
 Player and xplayer run registry.lan.buetow.org:30001/player:bddcaaa8, built
