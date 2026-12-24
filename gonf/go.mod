@@ -2,7 +2,7 @@ module git.buetow.org/conf/gonf
 
 go 1.26.4
 
-require git.buetow.org/gonf v0.28.0
+require git.buetow.org/gonf v0.28.1
 
 require (
 	filippo.io/age v1.3.2 // indirect

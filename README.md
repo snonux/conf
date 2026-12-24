@@ -21,7 +21,7 @@ Helm charts, host scripts.
 
 The library is `git.buetow.org/gonf` (`~/git/gonf`, its
 [reference](https://github.com/snonux/gonf/blob/main/docs/reference.md)).
-The recipes pin gonf v0.28.0 in `gonf/go.mod`, which reads and writes plan
+The recipes pin gonf v0.28.1 in `gonf/go.mod`, which reads and writes plan
 schemas up to 33.
 This repo only holds recipes: `gonf/cmd/gonf/main.go` (secret provider),
 `gonf/cluster/` (inventory), `gonf/tasks/tasks.go` (task registration and
