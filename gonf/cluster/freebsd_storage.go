@@ -116,6 +116,11 @@ var (
 			{Pattern: "zroot/bhyve/freebsd", Include: false},
 			{Pattern: "zroot/bhyve/rocky", Include: false},
 			{Pattern: "zroot/bhyve/homelabfs-lab<", Include: false},
+			// Throwaway data of the HomelabFS canary (2026-12-25): no job may
+			// snapshot it. Snapshots would keep deleted test data for months
+			// and block the removal of the run's dataset; the canary's setup
+			// refuses to start while a job selects it.
+			{Pattern: "zroot/hfs-canary<", Include: false},
 		},
 	}
 	f3Keys = freebsd.KeyDatasets{Datasets: []string{"zroot/bhyve"}}
