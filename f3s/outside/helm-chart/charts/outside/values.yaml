@@ -1,0 +1,74 @@
+# Image built from image/Dockerfile (just image).
+image:
+  repository: outside
+  tag: latest
+  # Prefer pinning a digest ("sha256:..."); it wins over the tag.
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# The Secret is not created by this chart. Its key "password" is what
+# you sign in with, on the web page and in the apps (12+ characters;
+# wrong guesses are throttled).
+secret:
+  existingSecret: ""
+
+# The list of places is all there is to keep. Without persistence it is
+# gone with the pod, and comes back from the first app that syncs.
+persistence:
+  enabled: true
+  existingClaim: ""
+  size: 100Mi
+  storageClassName: ""
+  accessModes:
+    - ReadWriteOnce
+
+# Containers that must succeed before the server starts, such as a check
+# that a network volume is really mounted: on an empty directory in its
+# place the server would start with no places. The volume's name is "data".
+extraInitContainers: []
+
+# The server writes as this user and group. On a volume that cannot
+# change its owner (NFS with root squash), create the directory for it.
+user: 1000
+
+# The addresses of the weather services; empty: the public ones. For an
+# Open-Meteo of your own.
+services:
+  forecast: ""
+  air: ""
+  search: ""
+  alerts: ""
+
+# Count wrong passwords per client address as the ingress says it
+# (X-Real-Ip). Only when nothing but the ingress reaches the server.
+trustProxy: false
+
+resources:
+  requests: {memory: 32Mi, cpu: 10m}
+  limits: {memory: 128Mi}
+
+service:
+  port: 8080
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts: []
+  #  - outside.example.org
+  tls: []
+  #  - secretName: outside-tls
+  #    hosts: [outside.example.org]
+
+# Out to the internet and DNS only, never to private address ranges; in
+# only to the server's port. Needs a CNI that enforces NetworkPolicy.
+networkPolicy:
+  enabled: true
+  dnsNamespace: kube-system
+  dnsPodLabels:
+    k8s-app: kube-dns
+  # Private ranges the pod may reach after all, such as that of your own
+  # Open-Meteo.
+  allowedCIDRs: []
+  # Who may reach the server's port. Empty: anything.
+  ingressFrom: []

@@ -1,0 +1,35 @@
+# A static hostPath PV on the NFS share (/data/nfs/k3svolumes, mounted on
+# r0-r2), like the other f3s charts. type Directory: the directory and its
+# .nfs-sentinel must exist on the NFS server first; see ../README.md. It
+# holds one file, places.json.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: outside-data-pv
+spec:
+  capacity:
+    storage: 100Mi
+  volumeMode: Filesystem
+  accessModes:
+    - ReadWriteOnce
+  persistentVolumeReclaimPolicy: Retain
+  claimRef:
+    namespace: services
+    name: outside-data-pvc
+  hostPath:
+    path: /data/nfs/k3svolumes/outside/data
+    type: Directory
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: outside-data-pvc
+  namespace: services
+spec:
+  storageClassName: ""
+  volumeName: outside-data-pv
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 100Mi

@@ -1,0 +1,46 @@
+# Values of the vendored generic chart (charts/outside). The release is
+# named "outside", so are its Deployment and Service.
+outside:
+  image:
+    repository: registry.lan.buetow.org:30001/outside
+    tag: "20261225-1"
+    digest: "sha256:0169f521bfcb06e945521701768c9f1bf46a9d4ec93b449bbc5894515bd8e0ff"
+
+  # Secret outside-secrets (key password) is not in git. Restore copy:
+  # foostore pass/outside.f3s.buetow.org.txt, field Password.
+  secret:
+    existingSecret: outside-secrets
+
+  # Static NFS volume (templates/persistent-volume.yaml).
+  persistence:
+    enabled: true
+    existingClaim: outside-data-pvc
+
+  # A node that lost its NFS mount would give the pod the empty local
+  # directory underneath, and the server would start with no places
+  # (f3s/docs/nfs-sentinel-initcontainer.md).
+  extraInitContainers:
+    - name: nfs-check-data
+      image: busybox:1.36.1
+      command: ["sh", "-c", "test -f /mnt/.nfs-sentinel || (echo 'ERROR: NFS sentinel missing at /mnt/.nfs-sentinel'; echo 'refusing to start; node likely has NFS unmounted'; exit 1)"]
+      volumeMounts:
+        - {name: data, mountPath: /mnt, readOnly: true}
+
+  # Wrong passwords are counted per client, whom Traefik names in
+  # X-Real-Ip. Safe because the policy below lets only Traefik in.
+  trustProxy: true
+  networkPolicy:
+    enabled: true
+    ingressFrom:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+            app.kubernetes.io/instance: traefik-kube-system
+
+  # The two routers are in templates/ingress.yaml: one generic Ingress
+  # cannot be on two entrypoints.
+  ingress:
+    enabled: false

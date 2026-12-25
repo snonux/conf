@@ -1,0 +1,80 @@
+{{- if not .Values.secret.existingSecret }}
+{{- fail "secret.existingSecret is required: a Secret with the key password" }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "outside.name" . | quote }}
+  labels:
+    {{- include "outside.labels" . | nindent 4 }}
+spec:
+  # One pod: it writes one file.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      {{- include "outside.labels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "outside.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.user | int64 }}
+        runAsGroup: {{ .Values.user | int64 }}
+        fsGroup: {{ .Values.user | int64 }}
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      {{- with .Values.extraInitContainers }}
+      initContainers:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: server
+          image: {{ include "outside.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 30
+          env:
+            - name: OUTSIDE_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: {{ .Values.secret.existingSecret }}, key: password}
+            {{- if .Values.trustProxy }}
+            - name: OUTSIDE_TRUST_PROXY
+              value: "true"
+            {{- end }}
+            {{- range $name, $url := .Values.services }}
+            {{- with $url }}
+            - name: OUTSIDE_{{ upper $name }}_URL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          {{- if .Values.persistence.enabled }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "outside.name" .) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
