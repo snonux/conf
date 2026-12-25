@@ -306,16 +306,16 @@ ten tasks, using each task's destination guards. It manages no user dotfiles.
 | Tasks | Destination scope |
 |-------|-------------------|
 | `pkg_opendoas`, `pkg_fish_tools`, `pkg_taskwarrior`, `pkg_helix`, `pkg_fedora` | Fedora profile only |
-| `system_hosts`, `system_wireguard` | earth only |
-| `system_uptimed`, `system_timezone` | earth and zen |
+| `system_hosts`, `system_wireguard`, `system_uptimed`, `system_timezone` | earth and zen |
 | `system_fish_shell` | earth, zen and rocky |
 
 The package set includes desktop packages and removes legacy Rex; it is not
 a server baseline. `system_hosts` changes only the GONF fleet block, sharing
 `gonf/etchosts` inventory with the server recipes and adding earth-only names.
 Unmanaged loopback and hyperstack wg1 rows remain outside that block.
-`system_wireguard` manages directory/config permissions and enables existing
-tunnels at boot only; config contents, keys and running tunnels retain their
+`system_wireguard` manages directory/config permissions, enables the existing
+wg1 and wg2 tunnels at boot and keeps wg0 disabled at boot (start it by hand
+with `wg-quick up wg0`); config contents, keys and running tunnels retain their
 existing owners. `system_fish_shell` installs fish and manages only paul's
 login shell on an existing account. `system_timezone` links Europe/Sofia.
 

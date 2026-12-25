@@ -65,11 +65,12 @@ func (System) OptsWireguard() TaskOptions {
 //
 // wg-quick@wg1 and wg-quick@wg2 are enabled for auto-start at boot for each
 // tunnel whose config exists (user decision 2026-09-25 for earth; zen set
-// up the same way on 2026-12-06). wg-quick@wg0 is enabled on earth only: on
-// zen it stays a manual "wg-quick up wg0" (user decision 2026-12-06), since
-// its fishfinger peer carries 0.0.0.0/0 and makes it a full tunnel. Enable
-// only, via Service WithEnableOnly: a deploy must never bring a tunnel up
-// or down on these roaming laptops.
+// up the same way on 2026-12-06). wg-quick@wg0 is kept disabled at boot and
+// stays a manual "wg-quick up wg0": on zen since 2026-12-06, because its
+// fishfinger peer carries 0.0.0.0/0 and makes it a full tunnel, and on earth
+// since 2026-12-25 (both user decisions). Enabling and disabling both use
+// WithEnableOnly: a deploy must never bring a tunnel up or down on these
+// roaming laptops.
 //
 // The directory also holds files neither generator writes (dated backups,
 // the single-gateway variants wg0-blowfish.conf and wg0-fishfinger.conf).
@@ -81,13 +82,12 @@ func (System) Wireguard() {
 	for _, conf := range wireGuardConfigs {
 		WhenPathExists(conf, func() {
 			EnsureFile(conf, RootPrivate)
-			tunnel := strings.TrimSuffix(filepath.Base(conf), ".conf")
-			enable := func() { Service("wg-quick@"+tunnel, WithEnableOnly, DependsOn(pkg)) }
-			if tunnel == "wg0" {
-				WhenHostname("earth", enable)
+			unit := "wg-quick@" + strings.TrimSuffix(filepath.Base(conf), ".conf")
+			if unit == "wg-quick@wg0" {
+				NoService(unit, WithEnableOnly, DependsOn(pkg))
 				return
 			}
-			enable()
+			Service(unit, WithEnableOnly, DependsOn(pkg))
 		})
 	}
 }
