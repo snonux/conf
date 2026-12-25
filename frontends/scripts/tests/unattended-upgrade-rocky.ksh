@@ -2,7 +2,7 @@
 # Exercise the reboot decision of unattended-upgrade-rocky.sh (task p82)
 # without a Rocky host: needs-restarting, rpm, uname, timedatectl,
 # systemctl, hostname, ping, dnf and curl are faked; /proc/stat is a
-# fixture, and so is the boot id. Runs the script with ksh when installed, else with bash (the
+# fixture, and so are the boot id and the Pi's /boot. Runs the script with ksh when installed, else with bash (the
 # script uses only syntax both accept; set TEST_SHELL to force one).
 #
 # Regression covered: needs-restarting -r takes the boot time from
@@ -14,8 +14,8 @@
 # a Pi clock never synchronised this boot (which also skips dnf; a later
 # NTP blip does not block the reboot check), unreadable btime,
 # needs-restarting errors, a kernel mismatch that survived its reboot, the
-# once-per-day stamp, the partner gate and the r-node weekday stagger must
-# all prevent the reboot.
+# once-per-day stamp, the partner gate, the r-node weekday stagger and
+# missing Pi boot files (pi2, 2026-12-24) must all prevent the reboot.
 
 set -eu
 
@@ -174,6 +174,11 @@ reset_case() {
 	fake_weekday=
 	printf 'cpu 1 2 3\nbtime %s\nprocesses 1\n' "$BOOT" >"$work/stat"
 	printf 'boot-a\n' >"$work/boot_id"
+	rm -rf "$work/boot"
+	mkdir "$work/boot"
+	for f in bootcode.bin start.elf fixup.dat kernel8.img; do
+		printf 'x\n' >"$work/boot/$f"
+	done
 	default_rpm_db >"$work/rpmdb"
 	listing glibc systemd dbus-broker linux-firmware >"$work/nr.out"
 	nr_rc=1
@@ -192,6 +197,7 @@ run_script() {
 		UNATTENDED_UPGRADE_TEST_STAMP_DIR="$state" \
 		UNATTENDED_UPGRADE_TEST_PROC_STAT="$work/stat" \
 		UNATTENDED_UPGRADE_TEST_BOOT_ID="$work/boot_id" \
+		UNATTENDED_UPGRADE_TEST_BOOT_DIR="$work/boot" \
 		FAKE_SYSTEMCTL_LOG="$work/systemctl.log" \
 		FAKE_RPM_DB="$work/rpmdb" \
 		FAKE_NR_OUT="$work/nr.out" FAKE_NR_RC="$nr_rc" \
@@ -477,10 +483,39 @@ grep -q 'reboot check deferred: partner(s) not reachable' "$state/log" \
 reset_case fresh-day
 run_script || fail "daily path: script failed"
 expect_no_reboot "daily path"
-grep -q '^-y upgrade' "$work/dnf.log" || fail "daily path: dnf did not run"
-grep -q -e '--exclude' "$work/dnf.log" && fail "daily path: hold applied off rocky"
+# The Pis never update their firmware and kernel packages unattended.
+grep -qxF -e '-y upgrade --exclude=kernel-rpi*,raspberrypi2*' "$work/dnf.log" \
+	|| fail "daily path: Pi firmware and kernel hold missing"
 [ "$(cat "$state/last-daily")" = "$(date +%F)" ] \
 	|| fail "daily path: daily stamp missing"
+
+# 14a. A Pi with a boot file missing or empty never reboots, although glibc
+# is fresh, and says so once a day, also while its partner is down.
+for broken in bootcode.bin start.elf fixup.dat kernel8.img empty; do
+	reset_case
+	sed -i "s/^glibc $BEFORE/glibc $AFTER/" "$work/rpmdb"
+	if [ "$broken" = empty ]; then
+		broken=start.elf
+		: >"$work/boot/$broken"
+	else
+		rm "$work/boot/$broken"
+	fi
+	fake_ping=down
+	run_script || fail "boot files: script failed"
+	fake_ping=up
+	run_script || fail "boot files: second run failed"
+	expect_no_reboot "boot files: $broken"
+	[ "$(grep -c "WARNING: boot files missing or empty in .*: $broken " "$state/log")" = 1 ] \
+		|| fail "boot files: $broken not logged exactly once"
+done
+
+# 14b. The r-nodes boot from their own disk: no boot file check, no hold.
+r_node_case fresh-day
+rm -r "$work/boot"
+sed -i "s/^glibc $BEFORE/glibc $AFTER/" "$work/rpmdb"
+run_script || fail "r-node boot files: script failed"
+expect_reboot "r-node boot files" 'core packages updated since boot: glibc$'
+grep -qxF -e '-y upgrade' "$work/dnf.log" || fail "r-node: hold applied"
 
 # Standalone rocky updates packages but never automatically reboots, even
 # when a fresh core update would reboot an r-node in its allowed window.

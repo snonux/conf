@@ -144,14 +144,28 @@ systemd `unattended-upgrade-rocky.timer`: `OnBootSec=10min`, hourly
    `dbus-broker`/`dbus`, `systemd-logind`, `systemd-*`, `user@`/`getty@`,
    `auditd` (logged as `not restarting <unit> live`; a live dbus-broker
    restart on 2026-12-11 left logind off the bus and SSH logins on rocky
-   took ~2 min). Stamp only on success.
+   took ~2 min). Stamp only on success. On the Pis dnf leaves out
+   `kernel-rpi*` and `raspberrypi2*`: see "Pi boot files" below.
 5. Reboot check every tick, at most one reboot a day (`last-reboot`), partners
    up, r-nodes only on their weekday (`date +%u % 3`: r0 Mon/Thu/Sun, r1
    Tue/Fri, r2 Wed/Sat). Reboots when `needs-restarting -r` lists a package
    installed after `btime` from `/proc/stat` (its own boot time is wrong on
    the RTC-less Pis), or on the Pis when the newest `raspberrypi2-kernel4`
    differs from `uname -r` (once per target; a kernel that still isn't
-   running after its reboot logs a daily WARNING instead).
+   running after its reboot logs a daily WARNING instead). A Pi with a boot
+   file missing never reboots and logs a daily WARNING.
+
+Pi boot files: on 2026-12-21 `kernel-rpi-firmware` replaced
+`raspberrypi2-firmware` on pi2. It installs into `/boot/efi`; the Pi's boot
+ROM reads the top of `/boot`, where the old package's removal had deleted
+`bootcode.bin`, `start.elf` and `fixup.dat`. pi2 did not come back from its
+reboot on 2026-12-24. So Pi firmware and kernel updates are manual: update,
+check that `bootcode.bin`, `start.elf`, `fixup.dat` and `kernel8.img` are in
+`/boot`, then reboot with somebody able to reach the SD card. They get no
+security fixes until then. A Pi that has lost the files sends five
+DHCPDISCOVERs (network boot; triggerfish `/var/log/daemon`) and goes silent;
+repair: copy the files of `raspberrypi2-firmware-6.1.31-v8.1.el9.altarch` to
+the top of the card's first partition.
 
 Logs: journal and the log file. Test harness:
 `frontends/scripts/tests/unattended-upgrade-rocky.ksh`.

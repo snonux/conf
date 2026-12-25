@@ -43,12 +43,28 @@ CLOCK_LATCH=$STAMP_DIR/clock-synced-boot
 CLOCK_WARN_STAMP=$STAMP_DIR/last-clock-warning
 PROC_STAT=${UNATTENDED_UPGRADE_TEST_PROC_STAT:-/proc/stat}
 BOOT_ID_FILE=${UNATTENDED_UPGRADE_TEST_BOOT_ID:-/proc/sys/kernel/random/boot_id}
+# The FAT partition the Pi's boot ROM reads (Pis only, see pi_bootable).
+BOOT_DIR=${UNATTENDED_UPGRADE_TEST_BOOT_DIR:-/boot}
+# Day of the last "boot files missing" warning.
+BOOT_WARN_STAMP=$STAMP_DIR/last-boot-files-warning
 
 # The pi2/pi3 SIG AltArch kernel. needs-restarting only knows the stock
 # kernel names (kernel, kernel-rt), so a Pi kernel update is detected by
 # comparing the running release with the most recently installed package.
 # Its presence also marks a host as RTC-less (see pi_host).
 readonly PI_KERNEL_PKG=raspberrypi2-kernel4
+
+# Never update the Pi firmware and kernel unattended. On 2026-12-21
+# kernel-rpi-firmware replaced raspberrypi2-firmware: it installs into
+# /boot/efi, but on pi2/pi3 the boot ROM reads the top of /boot, where the
+# removal of the old package deleted bootcode.bin and start.elf. The next
+# reboot (pi2 on 2026-12-24) did not come back. Such an update needs someone
+# at the Pi: update by hand, check /boot, then reboot.
+readonly PI_BOOT_HOLD='--exclude=kernel-rpi*,raspberrypi2*'
+# What a Pi 3 needs at the top of /boot (no config.txt: the defaults boot
+# kernel8.img). A missing one leaves the Pi off the network until its SD
+# card is repaired.
+readonly PI_BOOT_FILES='bootcode.bin start.elf fixup.dat kernel8.img'
 
 readonly LOOKUP_TIMEOUT=10
 readonly HEALTH_TRIES=3
@@ -387,6 +403,28 @@ restart_services() {
 	done
 }
 
+# 0 when this host can boot again as far as its boot files tell: always on
+# r0/r1/r2 and rocky, on the Pis when every $PI_BOOT_FILES is there and not
+# empty (an unmounted /boot fails too). The missing ones go to BOOT_MISSING.
+pi_bootable() {
+	BOOT_MISSING=
+	pi_host || return 0
+	for pb_file in $PI_BOOT_FILES; do
+		[ -s "$BOOT_DIR/$pb_file" ] || BOOT_MISSING="$BOOT_MISSING $pb_file"
+	done
+	[ -z "$BOOT_MISSING" ]
+}
+
+# Log (at most once a day) that this Pi would not survive a reboot.
+warn_not_bootable() {
+	if [ -f "$BOOT_WARN_STAMP" ] \
+		&& [ "$(cat "$BOOT_WARN_STAMP")" = "$today" ]; then
+		return 0
+	fi
+	log "WARNING: boot files missing or empty in $BOOT_DIR:$BOOT_MISSING — not rebooting, this Pi would not come back; restore them first"
+	write_atomic "$BOOT_WARN_STAMP" "$today"
+}
+
 # Stamp the day (and the target kernel of a kernel reboot, so a mismatch
 # that survives the reboot is not rebooted for again), release the lock and
 # reboot.
@@ -405,12 +443,17 @@ do_reboot() {
 # The reboot check. Needs a trusted clock (before the first NTP sync of a
 # Pi boot, "today" and btime are wrong; the main flow warns about that).
 # The stuck-kernel warning comes before the gates so that it shows even
-# while a partner is down or the host already rebooted today.
+# while a partner is down or the host already rebooted today. The same goes
+# for missing boot files, which rule out any reboot, needed or not.
 maybe_reboot() {
 	typeset mr_rc
 	clock_trusted || return 0
 	pi_kernel_classify
 	[ "$PK_STATE" != stuck ] || warn_kernel_mismatch
+	if ! pi_bootable; then
+		warn_not_bootable
+		return 0
+	fi
 	reboot_window_open || return 0
 	reboot_needed
 	mr_rc=$?
@@ -465,19 +508,24 @@ else
 	disable_dtail=1
 fi
 
+# Packages this host does not update unattended (a dnf --exclude option).
+hold=""
+if pi_host; then
+	hold=$PI_BOOT_HOLD
+fi
+
 # TEMPORARY (2026-12-16) until the HomelabFS project is done: its zq3 lab
 # runs on standalone rocky pin the stock kernel, podman and crun, so a
 # nightly update of one of them invalidates a prepared run (a kernel also
 # needs an extra reboot). Every other package keeps updating. The held
 # packages get no security fixes meanwhile, hence the daily log line.
-# Remove this block and $hold when the project ends.
-hold=""
+# Remove this block when the project ends ($hold stays for the Pis).
 if [ "$(hostname -s)" = rocky ]; then
 	hold="--exclude=kernel*,podman*,crun*"
 	log "HomelabFS hold: not updating kernel*, podman*, crun* (temporary)"
 fi
 
-# ${hold:+"$hold"}: no argument at all on the other hosts, and no globbing.
+# ${hold:+"$hold"}: no argument at all on r0/r1/r2, and no globbing.
 if [ -n "$disable_dtail" ]; then
 	out=$(dnf -y upgrade ${hold:+"$hold"} --disablerepo=f3s-dtail 2>&1)
 	rc=$?
