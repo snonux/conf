@@ -1,0 +1,22 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+ssh root@assistants "dnf -qy install nginx openssl >/dev/null"
+kubectl apply -f certificate.yaml
+kubectl wait -n services --for=condition=Ready certificate/assistants-guest --timeout=60s
+# Only the guest leaf key travels over SSH. Never put it in argv or a local file.
+kubectl -n services get secret assistants-guest-tls -o json |
+ssh -T root@assistants 'set -e
+install -d -m700 /etc/nginx/guest
+cd /etc/nginx/guest
+umask 077
+python3 -c "
+import base64,json,sys,pathlib
+data=json.load(sys.stdin)[\"data\"]
+for k in (\"ca.crt\",\"tls.crt\",\"tls.key\"):
+    pathlib.Path(k).write_bytes(base64.b64decode(data[k],validate=True))
+"
+openssl verify -CAfile ca.crt -verify_hostname assistants.lan.buetow.org tls.crt
+install -D -m644 ca.crt /etc/assistants/ca/lan.pem
+restorecon -R /etc/nginx/guest
+if systemctl is-active --quiet nginx; then nginx -t && systemctl reload nginx; fi'

@@ -30,6 +30,8 @@ fd02:ca0b:f1cb:20::121 r1.lan6 r1.lan6.buetow.org
 fd02:ca0b:f1cb:20::122 r2.lan6 r2.lan6.buetow.org
 10.20.0.123 rocky rocky.lan rocky.lan.buetow.org
 10.20.0.123 rocky.new.lan rocky.new.lan.buetow.org
+10.20.0.129 assistants assistants.lan assistants.lan.buetow.org
+10.20.0.129 assistants.new.lan assistants.new.lan.buetow.org
 10.20.0.125 pi0 pi0.lan pi0.lan.buetow.org
 10.20.0.125 pi0.new.lan pi0.new.lan.buetow.org
 fd02:ca0b:f1cb:20::125 pi0.lan6 pi0.lan6.buetow.org

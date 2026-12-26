@@ -1,0 +1,24 @@
+#!/bin/bash
+# Explicit copy only. Never extract into mounted service volumes.
+set -euo pipefail
+test "$(kubectl -n services get deployment assistants -o jsonpath='{.status.readyReplicas}')" = 1
+base=/var/lib/assistants/snapshots
+dir=$(ssh root@assistants "install -d -m700 $base && mktemp -d $base/copy.XXXXXXXX")
+[[ $dir =~ ^/var/lib/assistants/snapshots/copy\.[a-zA-Z0-9]{8}$ ]]
+# Wait for tar on the source to succeed before marking anything verified.
+# Do not log filenames from private chats.
+ssh root@r0 'cd /data/nfs/k3svolumes/assistants &&
+    tar --numeric-owner --one-file-system --exclude=.cache --exclude=.nfs-sentinel -czpf - home config' 2>/dev/null |
+    ssh root@assistants "umask 077; cat > $dir/volumes.tar.gz" ||
+    { echo "Source or transport failed. Incomplete copy in $dir" >&2; exit 1; }
+ssh root@assistants "cd $dir && bash -se" <<'RESTORE'
+umask 077
+mkdir restored
+cd restored
+tar --numeric-owner --same-permissions -xzf ../volumes.tar.gz 2>/dev/null
+tar --numeric-owner --compare -zf ../volumes.tar.gz >/dev/null 2>&1
+test -d home && test -d config
+touch ../verified
+pwd
+du -sh home config
+RESTORE

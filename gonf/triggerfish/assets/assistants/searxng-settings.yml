@@ -1,0 +1,9 @@
+use_default_settings:
+  engines:
+    keep_only: [duckduckgo, yahoo]
+search:
+  formats: [json]
+server:
+  public_instance: false
+  limiter: false
+  image_proxy: false

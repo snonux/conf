@@ -1742,7 +1742,7 @@ grep -q 'inet6 fd02:ca0b:f1cb:20::1 ' "$base/interfaces/igc1"
 grep -q ' inet 192.168.1.2 ' "$base/interfaces/igc0"
 # dhcpd also serves igc3 for the indoor camera's reservation.
 grep -qx 'rcctl set dhcpd flags igc1 igc2 igc3' "$base/operations"
-for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 pf.conf dhcpd.conf rad.conf; do cmp -s "$fin/$f" "$fixture/etc/$f"; done
+for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 hostname.bridge0 pf.conf dhcpd.conf rad.conf; do cmp -s "$fin/$f" "$fixture/etc/$f"; done
 # Confirmation needs a lab-host new receipt and the VPN receipt, no recovery one.
 print '' > "$base/router-state/preexisting-connections"
 print 'tcp 0 0 10.20.0.1.22 10.99.0.2.47231 ESTABLISHED' > "$base/sockets"
@@ -1762,6 +1762,8 @@ print 0 > "$base/router-state/deadline"
 grep -q ' inet 10.98.0.1 ' "$base/interfaces/igc1"
 grep -q ' inet 10.20.0.1 ' "$base/interfaces/igc1"
 for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 pf.conf dhcpd.conf rad.conf; do cmp -s "$fixture/lab.saved/$f" "$fixture/etc/$f"; done
+# The lab-igc1 snapshot had no guest bridge; restore must drop the trial file.
+[[ ! -e $fixture/etc/hostname.bridge0 ]]
 # Confirmed with new and VPN receipts.
 "$fixture/run" stage j24fin02 lab-final 180
 review lab-final isp-uplink-only
@@ -1815,7 +1817,7 @@ review lab-final isp-uplink-only
 "$fixture/run" activate j24fin03
 "$fixture/run" boot_restore
 [[ $(cat "$base/router-state/status") == restored-at-boot && ! -f $base/router-state/pending ]]
-for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 pf.conf dhcpd.conf rad.conf; do cmp -s "$fixture/final.saved/$f" "$fixture/etc/$f"; done
+for f in hostname.igc0 hostname.igc1 hostname.igc2 hostname.igc3 hostname.bridge0 pf.conf dhcpd.conf rad.conf; do cmp -s "$fixture/final.saved/$f" "$fixture/etc/$f"; done
 # ss4: lab-final with the aux forward activates its host aliases after each
 # port's /24 gateway (dhcpd binds a port by its first IPv4 address), and a
 # timed restore removes them again.

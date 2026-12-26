@@ -1,0 +1,28 @@
+#!/bin/bash
+# Keep the assistants containers off the LAN and other private ranges.
+# Replies to clients on the LAN stay allowed: those connections started
+# from outside. New connections from a container to a private address
+# are dropped. Containers may talk to each other, and to the internet.
+set -euo pipefail
+
+
+nft -f - <<'EOF'
+add table inet assistants_fence
+delete table inet assistants_fence
+table inet assistants_fence {
+	chain input {
+		type filter hook input priority -10; policy accept;
+		ct state established,related accept
+		ip saddr 10.89.0.0/24 ip daddr 10.89.0.1 meta l4proto { tcp, udp } th dport 53 accept
+		ip saddr 10.89.0.0/24 ip daddr 10.20.0.129 tcp dport 443 accept
+		ip saddr 10.89.0.0/24 drop
+	}
+	chain forward {
+		type filter hook forward priority -10; policy accept;
+		ct state established,related accept
+		ip saddr 10.89.0.0/24 ip daddr 10.89.0.0/24 accept
+		ip saddr 10.89.0.0/24 ip daddr { 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10 } drop
+		ip6 saddr != ::1 ip6 daddr { fc00::/7, fe80::/10, 64:ff9b::/96 } drop
+	}
+}
+EOF

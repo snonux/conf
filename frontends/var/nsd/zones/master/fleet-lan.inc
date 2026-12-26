@@ -31,6 +31,8 @@ r2.new.lan.buetow.org. 60 IN A 10.20.0.122
 r2.lan6.buetow.org. 60 IN AAAA fd02:ca0b:f1cb:20::122
 rocky.lan.buetow.org. 60 IN A 10.20.0.123
 rocky.new.lan.buetow.org. 60 IN A 10.20.0.123
+assistants.lan.buetow.org. 60 IN A 10.20.0.129
+assistants.new.lan.buetow.org. 60 IN A 10.20.0.129
 pi0.lan.buetow.org. 60 IN A 10.20.0.125
 pi0.new.lan.buetow.org. 60 IN A 10.20.0.125
 pi0.lan6.buetow.org. 60 IN AAAA fd02:ca0b:f1cb:20::125

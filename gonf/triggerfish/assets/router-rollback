@@ -11,7 +11,7 @@ STATE=$BASE/router-state
 SELF=$BASE/router-rollback
 LOCK=$BASE/router-lock
 # /etc/rad.conf is owned since o34; snapshots taken before it may omit it.
-FILES='/etc/hostname.igc0 /etc/hostname.igc1 /etc/hostname.igc2 /etc/hostname.igc3 /etc/mygate /etc/pf.conf /etc/dhcpd.conf /etc/ntpd.conf /var/unbound/etc/unbound.conf /etc/sysctl.conf /etc/rc.conf.local /etc/resolv.conf /etc/rad.conf'
+FILES='/etc/hostname.igc0 /etc/hostname.igc1 /etc/hostname.igc2 /etc/hostname.igc3 /etc/hostname.bridge0 /etc/mygate /etc/pf.conf /etc/dhcpd.conf /etc/ntpd.conf /var/unbound/etc/unbound.conf /etc/sysctl.conf /etc/rc.conf.local /etc/resolv.conf /etc/rad.conf'
 SERVICES='dhcpd unbound ntpd rad resolvd'
 # o34 NAT66 runtime dependency (triggerfish.NAT66.Egress), checked before arming.
 NAT66_EGRESS=$BASE/nat66-egress
@@ -150,6 +150,7 @@ net.inet6.ip6.forwarding=$forward6" ]] || fail 'unexpected sysctl fragment'
  validate_hostnames "$d"
  validate_host_aliases "$d" "$p"
  validate_prefixes "$d" "$p"
+ validate_lab_bridge "$d" "$p"
  case $p in
  wifi-ipv6-nat66|camera-igc3) grep -qx 'dhcpd_interfaces=igc2' "$d/services.conf" || fail 'wrong Wi-Fi DHCP binding';;
  lab-igc1) grep -qx 'dhcpd_interfaces=igc1 igc2' "$d/services.conf" || fail 'wrong DHCP binding';;
@@ -903,6 +904,13 @@ persist_candidate() {
   install -m 600 "$d/$f" "/etc/$f.gonf-next"
   mv -f "/etc/$f.gonf-next" "/etc/$f"
  done
+ # lab-final joins igc1 to the guest tap. Older profiles have no bridge file.
+ if [[ -f $d/hostname.bridge0 ]]; then
+  install -m 600 "$d/hostname.bridge0" /etc/hostname.bridge0.gonf-next
+  mv -f /etc/hostname.bridge0.gonf-next /etc/hostname.bridge0
+ else
+  rm -f /etc/hostname.bridge0
+ fi
  # Every stageable profile serves DHCP (igc2, igc1 after b24, igc3 in lab-final).
  install -m 600 "$d/dhcpd.conf" /etc/dhcpd.conf.gonf-next
  mv -f /etc/dhcpd.conf.gonf-next /etc/dhcpd.conf
@@ -1019,6 +1027,46 @@ apply_addresses() {
   done < "$STATE/candidate/hostname.$i"
  done
  route -n add -inet default 192.168.1.1 >/dev/null
+ apply_lab_bridge
+}
+# validate_lab_bridge keeps the guest bridge on lab-final only: igc1 stays
+# the lab port, and the bridge file may only add that port.
+validate_lab_bridge() {
+ typeset d=$1 p=$2
+ if [[ $p == lab-final ]]; then
+  [[ -s $d/hostname.bridge0 && ! -L $d/hostname.bridge0 ]] || fail 'lab-final needs hostname.bridge0'
+  [[ $(cat "$d/hostname.bridge0") == "add igc1
+up" ]] || fail 'lab bridge must only add igc1'
+  grep -q '10.20.0.129' "$d/pf.conf" || fail 'lab-final PF lacks the assistants guest'
+  # The tap spoof block is not quick, so the later DHCP permit can match.
+  grep -q 'block drop in on tap0 inet from ! 10.20.0.129 to any' "$d/pf.conf" || fail 'lab-final PF lacks guest DHCP'
+  grep -q 'fixed-address 10.20.0.129' "$d/dhcpd.conf" || fail 'lab-final DHCP lacks the assistants reservation'
+ else
+  [[ ! -e $d/hostname.bridge0 ]] || fail 'only lab-final may carry hostname.bridge0'
+ fi
+}
+# apply_lab_bridge creates bridge0 and adds igc1 when the candidate asks
+# for it. igc1 keeps 10.20.0.1; the bridge only carries guest frames.
+apply_lab_bridge() {
+ if [[ -f $STATE/candidate/hostname.bridge0 ]]; then
+  ifconfig bridge0 >/dev/null 2>&1 || ifconfig bridge0 create
+  # A lab-final reapply finds igc1 already on the bridge.
+  ifconfig bridge0 | grep -q 'igc1' || ifconfig bridge0 add igc1
+  ifconfig bridge0 up
+ else
+  ifconfig bridge0 destroy >/dev/null 2>&1 || true
+ fi
+}
+# restore_lab_bridge returns the bridge to the snapshot: recreate it when
+# the saved profile had hostname.bridge0, otherwise destroy a trial bridge.
+restore_lab_bridge() {
+ if [[ -f $STATE/saved/files/etc/hostname.bridge0 ]]; then
+  ifconfig bridge0 >/dev/null 2>&1 || ifconfig bridge0 create
+  ifconfig bridge0 | grep -q 'igc1' || ifconfig bridge0 add igc1
+  ifconfig bridge0 up
+ else
+  ifconfig bridge0 destroy >/dev/null 2>&1 || true
+ fi
 }
 activate() {
  need_token "$1"
@@ -1143,6 +1191,7 @@ restore_runtime() {
   if grep -q '<UP,' "$STATE/saved/flags/$i"; then ifconfig "$i" up; else ifconfig "$i" down; fi
  done
  print 'restoring: physical interfaces restored'
+ restore_lab_bridge
  for family in inet inet6; do
   while read -r destination gateway flags priority; do
    restore_gateway_route "$family" "$destination" "$gateway" "$flags" "$priority"

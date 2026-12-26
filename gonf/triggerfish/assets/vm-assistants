@@ -1,0 +1,160 @@
+#!/bin/ksh
+# Drive the triggerfish vmd guest "assistants": unattended Rocky install
+# from the remastered ISO, then a serial-console boot check. PF currently
+# drops the guest tap, so the console is the verification path.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin:/usr/local/bin:/usr/local/sbin
+export PATH
+set -eu
+# Job control would stop the capture loop when it has no tty.
+set +m
+
+vm=assistants
+iso=/home/vm/rocky-10.3-unattended.iso
+disk=/home/vm/assistants.img
+logdir=/home/vm
+install_log=$logdir/assistants-install.console
+boot_log=$logdir/assistants-boot.console
+ready_file=$logdir/assistants.ready
+installed_file=$logdir/assistants.installed
+install_timeout=2400
+boot_timeout=300
+# PID of the console capture loop. Kept in the main shell: $(...) would
+# wait until that loop exits, because the loop inherits the pipe stdout.
+cap=
+
+die() {
+	print -u2 "vm-assistants: $*"
+	exit 1
+}
+
+vm_running() {
+	vmctl status -r "$vm" 2>/dev/null | grep -q " $vm\$"
+}
+
+console_tty() {
+	# status columns: ID PID VCPUS MAXMEM CURMEM TTY OWNER STATE NAME
+	vmctl status "$vm" | awk -v n="$vm" 'NR>1 && $NF==n {print $6}'
+}
+
+stop_vm() {
+	if vm_running; then
+		vmctl stop -fw "$vm" || true
+	fi
+}
+
+start_capture() {
+	log=$1
+	tty=$(console_tty)
+	[ -n "$tty" ] && [ "$tty" != "???" ] || die "no console tty for $vm"
+	: > "$log"
+	# A single cat on the pty can exit while the guest is still printing.
+	# Re-open until the VM stops so the install log stays complete.
+	# Close stdio so the loop is not stopped for a missing tty and so a
+	# caller cannot block on its stdout.
+	(
+		while vm_running; do
+			stty -f "/dev/$tty" 115200 raw -echo -onlcr || true
+			cat "/dev/$tty" >> "$log" || true
+			sleep 1
+		done
+	) </dev/null >/dev/null 2>&1 &
+	cap=$!
+}
+
+stop_capture() {
+	[ -n "$cap" ] || return 0
+	# OpenBSD ksh ignores SIGTERM while it waits on cat of the guest
+	# pty, so the capture loop has to be killed hard. cat can outlive
+	# the loop and keep the console open.
+	pkill -KILL -P "$cap" 2>/dev/null || true
+	kill -KILL "$cap" 2>/dev/null || true
+	wait "$cap" 2>/dev/null || true
+	cap=
+}
+
+wait_stopped() {
+	seconds=$1
+	elapsed=0
+	while vm_running; do
+		[ "$elapsed" -lt "$seconds" ] || return 1
+		sleep 5
+		elapsed=$((elapsed + 5))
+	done
+	return 0
+}
+
+wait_ready() {
+	seconds=$1
+	elapsed=0
+	while [ "$elapsed" -lt "$seconds" ]; do
+		# Serial logs can contain binary bytes; -a keeps grep matching.
+		# Match the release line; systemd status can overwrite the same
+		# serial bytes and leave a torn ROCKY_VM_READY fragment.
+		if grep -a -q 'ROCKY_VM_READY Rocky Linux' "$boot_log" 2>/dev/null; then
+			return 0
+		fi
+		vm_running || return 1
+		sleep 5
+		elapsed=$((elapsed + 5))
+	done
+	return 1
+}
+
+install_guest() {
+	[ -f "$iso" ] || die "missing $iso"
+	[ -f "$disk" ] || die "missing $disk"
+	[ -S /var/run/vmd.sock ] || die "vmd is not running"
+	# Boot-check writes ready_file later; skip a second CD boot once the
+	# installer has already powered the guest off cleanly.
+	if [ -f "$installed_file" ] || [ -f "$ready_file" ]; then
+		print "vm-assistants: $vm already installed"
+		return 0
+	fi
+	stop_vm
+	vmctl start -B cdrom "$vm"
+	sleep 2
+	start_capture "$install_log"
+	if wait_stopped "$install_timeout"; then
+		stop_capture
+	else
+		stop_capture
+		stop_vm
+		die "install still running after ${install_timeout}s; see $install_log"
+	fi
+	if grep -a -q 'boot has failed' "$install_log"; then
+		die "installer could not find the ISO; see $install_log"
+	fi
+	grep -a -qiE 'Power down|Powering off|reboot: Power down' "$install_log" \
+		|| die "install stopped without a clean poweroff; see $install_log"
+	print "installed" > "$installed_file"
+	print "vm-assistants: install powered off; see $install_log"
+}
+
+boot_check() {
+	[ -f "$disk" ] || die "missing $disk"
+	[ -S /var/run/vmd.sock ] || die "vmd is not running"
+	stop_vm
+	vmctl start -B disk "$vm"
+	sleep 2
+	start_capture "$boot_log"
+	if wait_ready "$boot_timeout"; then
+		# Capture can reopen the pty and replay the marker on one line.
+		grep -a -o 'ROCKY_VM_READY Rocky Linux release [^(]*([^)]*) [^R]*' \
+			"$boot_log" | head -1 | tee "$ready_file"
+		# Stop the guest first so cat sees EOF if the loop is already gone.
+		stop_vm
+		stop_capture
+		print "vm-assistants: boot check passed"
+		return 0
+	fi
+	stop_capture
+	stop_vm
+	die "guest did not announce ROCKY_VM_READY Rocky Linux; see $boot_log"
+}
+
+mode=${1:-}
+case $mode in
+install) install_guest ;;
+boot-check) boot_check ;;
+*) die "usage: $0 install|boot-check" ;;
+esac

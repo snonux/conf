@@ -72,6 +72,12 @@ func labFiles(s routerStage, data RouterProfiles) map[string]string {
 		// the camera gateway too. The older profiles keep their bytes.
 		files["ntpd.conf"] = strings.Replace(files["ntpd.conf"],
 			"listen on 10.30.0.1\n", "listen on 10.30.0.1\nlisten on 10.40.0.1\n", 1)
+		// The fallback guest joins the lab on bridge0. igc1 keeps
+		// 10.20.0.1 so dhcpd, PF macros and the rollback helper stay
+		// on the lab port; only lab-final carries these files.
+		files["hostname.bridge0"] = labBridgeHostname()
+		files["pf.conf"] = labGuestAntiSpoof(files["pf.conf"]) + labGuestPF()
+		files["dhcpd.conf"] += labGuestDHCP()
 	}
 	if ifBoundStage(s.name) {
 		files["pf.conf"] = ifBoundStates(files["pf.conf"])
@@ -184,6 +190,8 @@ after every host answers the laptop through its 10.20.0.1 default
 %s with the JetKVM MAC reservations.
 l24: every PF pass rule keeps if-bound states (global policy still floating),
 so a device on %s cannot match states of other ports.
+The Rocky guest assistants is bridged onto igc1 (hostname.bridge0) with
+DHCP reservation 10.20.0.129; PF admits that guest on tap0.
 Confirmation needs a fresh new receipt from a lab host and the VPN receipt. A timed or boot restore returns the snapshot: the running profile before the
 trial (lab-igc1 with recovery the first time, floating lab-final for l24). Activate only through router-rollback.
 `, s.name, s.lab, s.wifi, s.camera, indoorCamera, "DHCP: "+dhcpState(s), s.camera)

@@ -1,0 +1,12 @@
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: assistants-guest
+  namespace: services
+spec:
+  secretName: assistants-guest-tls
+  dnsNames: [assistants.lan.buetow.org]
+  ipAddresses: ["10.20.0.129"]
+  issuerRef:
+    name: selfsigned-ca-issuer
+    kind: ClusterIssuer

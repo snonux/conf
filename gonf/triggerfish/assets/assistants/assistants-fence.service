@@ -1,0 +1,13 @@
+[Unit]
+Description=Keep assistants containers off the LAN
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/assistants-fence
+RemainAfterExit=yes
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

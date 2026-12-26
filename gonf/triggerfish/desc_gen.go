@@ -79,3 +79,35 @@ func (Unattended) DescCron() string {
 func (Unattended) DescNewsyslog() string { return "Rotates the private unattended-upgrade log" }
 
 func (Unattended) DescScript() string { return "Installs the router's base, package and audit wrapper" }
+
+func (VM) DescBoot() string {
+	return "Starts the installed guest from disk and checks the serial console"
+}
+
+func (VM) DescDisk() string { return "Installs the staged ISO under /home/vm" }
+
+func (VM) DescHost() string { return "Enables vmd, writes vm.conf and installs the guest helper" }
+
+func (VM) DescInstall() string {
+	return "Starts the unattended Rocky install and waits for the guest to power off"
+}
+
+func (VMImage) DescCopy() string { return "Scps the remastered ISO to the router's staging path" }
+
+func (VMImage) DescGuestDeploy() string {
+	return "Installs the stopped fallback stack without copying chat data"
+}
+
+func (VMImage) DescGuestSecrets() string { return "Provisions missing Podman secrets on the guest" }
+
+func (VMImage) DescGuestSnapshot() string {
+	return "Copies home and config into an offline restore on the guest"
+}
+
+func (VMImage) DescGuestTLS() string {
+	return "Issues or refreshes the guest leaf certificate and reloads nginx"
+}
+
+func (VMImage) DescRemaster() string {
+	return "Writes the serial-console kickstart ISO used by the vmd guest"
+}

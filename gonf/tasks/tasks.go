@@ -37,6 +37,9 @@ func Register() {
 	RegisterMethods(triggerfish.Profiles{}, WithPrefix("triggerfish_profiles_"), OnCluster(cluster.NameTriggerfish))
 	RegisterMethods(triggerfish.Rollback{}, WithPrefix("triggerfish_rollback_"), OnCluster(cluster.NameTriggerfish))
 	RegisterMethods(triggerfish.NAT66{}, WithPrefix("triggerfish_nat66_"), OnCluster(cluster.NameTriggerfish))
+	// Controller remaster/copy stay off the cluster: they run on the laptop.
+	RegisterMethods(triggerfish.VMImage{}, WithPrefix("triggerfish_vm_"))
+	RegisterMethods(triggerfish.VM{}, WithPrefix("triggerfish_vm_"), OnCluster(cluster.NameTriggerfish))
 	AggregatePrefix("triggerfish", "Configure the LAN OpenBSD host")
 	RegisterGroup([]any{
 		openbsd.Unattended{}, frontends.Maintenance{}, frontends.Monitoring{},

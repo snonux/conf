@@ -156,6 +156,7 @@ old = sorted(n.split('.')[0] for n in fqdns if '.old.' in n)
 assert old == ['freebsd', 'triggerfish'], old
 assert rows['triggerfish'] == '192.168.1.2' and rows['triggerfish.lab.lan'] == '10.20.0.1'
 assert rows['f0'] == '10.20.0.130' and rows['pi3'] == '10.20.0.128' and rows['f3s-storage-ha'] == '10.20.0.138'
+assert rows['assistants'] == '10.20.0.129' and rows['assistants.lan'] == '10.20.0.129'
 # zen roams on DHCP like earth: no fleet row since 2026-12-06.
 assert rows['shelly1'] == '10.30.0.28' and 'zen' not in rows
 assert rows['openwrt'] == '10.30.0.2' and rows['openwrt.new.lan'] == '10.30.0.2'

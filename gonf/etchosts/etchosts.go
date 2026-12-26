@@ -87,6 +87,9 @@ var lanHosts = []lanHost{
 	{name: "r1", ip: "192.168.1.121", zone: labZone, ula: "fd02:ca0b:f1cb:20::121", oldRetired: true},
 	{name: "r2", ip: "192.168.1.122", zone: labZone, ula: "fd02:ca0b:f1cb:20::122", oldRetired: true},
 	{name: "rocky", ip: "192.168.1.123", zone: labZone, oldRetired: true},
+	// Rocky guest on triggerfish, k3s-down fallback. It never held a
+	// 192.168.1.x address, so the lab address is the explicit target.
+	{name: "assistants", ip: "10.20.0.129", zone: labZone, target: "10.20.0.129", oldRetired: true},
 	{name: "pi0", ip: "192.168.1.125", zone: labZone, ula: "fd02:ca0b:f1cb:20::125", oldRetired: true},
 	{name: "pi1", ip: "192.168.1.126", zone: labZone, ula: "fd02:ca0b:f1cb:20::126", oldRetired: true},
 	{name: "pi2", ip: "192.168.1.127", zone: labZone, ula: "fd02:ca0b:f1cb:20::127", oldRetired: true},
