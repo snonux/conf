@@ -2,11 +2,11 @@ apiVersion: v2
 name: outside
 description: outside (weather and air, web page and sync of places) on f3s
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.2.0
+appVersion: "0.2.0"
 # The generic chart of github.com/snonux/outside is vendored under
 # charts/outside (`just vendor` in ../docker-image); this chart adds what
 # is f3s: the NFS volume and the two names.
 dependencies:
   - name: outside
-    version: 0.1.0
+    version: 0.2.0

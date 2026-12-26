@@ -32,11 +32,12 @@ extraInitContainers: []
 user: 1000
 
 # The addresses of the weather services; empty: the public ones. For an
-# Open-Meteo of your own.
+# Open-Meteo of your own, or for address (streets, districts) a Nominatim.
 services:
   forecast: ""
   air: ""
   search: ""
+  address: ""
   alerts: ""
 
 # Count wrong passwords per client address as the ingress says it

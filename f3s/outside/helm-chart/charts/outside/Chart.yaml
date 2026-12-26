@@ -2,8 +2,8 @@ apiVersion: v2
 name: outside
 description: "Outside: the weather and the air, a web page and the place where the apps meet"
 type: application
-version: 0.1.0
-appVersion: "0.1.0"
+version: 0.2.0
+appVersion: "0.2.0"
 home: https://github.com/snonux/outside
 sources:
   - https://github.com/snonux/outside

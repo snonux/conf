@@ -3,8 +3,8 @@
 outside:
   image:
     repository: registry.lan.buetow.org:30001/outside
-    tag: "20261225-1"
-    digest: "sha256:0169f521bfcb06e945521701768c9f1bf46a9d4ec93b449bbc5894515bd8e0ff"
+    tag: "20261226-1"
+    digest: "sha256:5a923ebe5bd5ffc37b1c4e59e19938af4d86e5c44c5318feffc3a1fc43fe9b5c"
 
   # Secret outside-secrets (key password) is not in git. Restore copy:
   # foostore pass/outside.f3s.buetow.org.txt, field Password.
