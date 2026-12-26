@@ -1,14 +1,20 @@
 # Values of the vendored generic chart (charts/assistants). The release
 # is named "assistants", so are its Deployment and Service.
 assistants:
+  journal:
+    existingClaim: assistants-journal-v1
+    peer: https://10.20.0.129:9443
+    peerName: peer.assistants.internal
+    tlsSecret: assistants-replica-v1
+    peerCIDR: 10.20.0.129/32
   # Trust only the TLS ingress, at whatever address it has right now: this
   # is a headless Service of f3s/traefik-config, which the server looks up.
   # Its X-Real-Ip also names the client whose wrong passwords are counted.
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261225-3"
-    digest: "sha256:e9801e25d9915995700d2ad3d88af4e5c6f3609af55fc8f8019dc7f4d016646b"
+    tag: "20261226-3"
+    digest: "sha256:fee7633f83f9625ca2558ead748fd9f447ce187f682e9488b181bc4d441d9235"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
