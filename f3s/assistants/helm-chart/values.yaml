@@ -2,6 +2,7 @@
 # is named "assistants", so are its Deployment and Service.
 assistants:
   journal:
+    autoModel: openrouter/google/gemma-4-31b-it
     existingClaim: assistants-journal-v1
     peer: https://10.20.0.129:9443
     peerName: peer.assistants.internal
@@ -13,8 +14,8 @@ assistants:
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261226-5"
-    digest: "sha256:68b878db4386b7058e852db2b148f60f5eeb3ab6e989de5b35fc2e728c420cc2"
+    tag: "20261226-6"
+    digest: "sha256:b04217ebb70aa076642d5c162d505a8113450a3af85320480dfc68289bb019fa"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
