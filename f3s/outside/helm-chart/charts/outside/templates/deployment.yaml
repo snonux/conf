@@ -56,6 +56,11 @@ spec:
             - name: OUTSIDE_PASSWORD
               valueFrom:
                 secretKeyRef: {name: {{ .Values.secret.existingSecret }}, key: password}
+            {{- with .Values.secret.officialTokenKey }}
+            - name: OUTSIDE_WAQI_TOKEN
+              valueFrom:
+                secretKeyRef: {name: {{ $.Values.secret.existingSecret }}, key: {{ . }}}
+            {{- end }}
             {{- if .Values.trustProxy }}
             - name: OUTSIDE_TRUST_PROXY
               value: "true"

@@ -11,6 +11,10 @@ image:
 # wrong guesses are throttled).
 secret:
   existingSecret: ""
+  # A second key in the same Secret, with your own token for aqicn.org
+  # (free: https://aqicn.org/data-platform/token/). With it the page
+  # offers the official measuring stations. Empty: there is none.
+  officialTokenKey: ""
 
 # The list of places is all there is to keep. Without persistence it is
 # gone with the pod, and comes back from the first app that syncs.
@@ -33,12 +37,17 @@ user: 1000
 
 # The addresses of the weather services; empty: the public ones. For an
 # Open-Meteo of your own, or for address (streets, districts) a Nominatim.
+# sensors is Sensor.Community, official is aqicn.org, tiles the pictures
+# of the map, with {z}, {x} and {y} in the address.
 services:
   forecast: ""
   air: ""
   search: ""
   address: ""
   alerts: ""
+  sensors: ""
+  official: ""
+  tiles: ""
 
 # Count wrong passwords per client address as the ingress says it
 # (X-Real-Ip). Only when nothing but the ingress reaches the server.
