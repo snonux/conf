@@ -3,6 +3,7 @@
 assistants:
   journal:
     full: true
+    mailRelay: true
     autoModel: openrouter/google/gemma-4-31b-it
     existingClaim: assistants-journal-v1
     peer: https://10.20.0.129:9443
@@ -15,8 +16,8 @@ assistants:
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261226-7"
-    digest: "sha256:4b4dc483e57265c9a32195b731e49624eaf94370f4598dd4089abd76bd427ff6"
+    tag: "20261226-8"
+    digest: "sha256:56ec283cd14d5e28907e776491a7c78329d2d23139e275230d411da8e2391eb7"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
