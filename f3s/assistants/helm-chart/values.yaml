@@ -13,8 +13,8 @@ assistants:
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261226-4"
-    digest: "sha256:ce87b82a1291049b8c4ea9a6a46bde3e954359a367486f2a150142207d270ced"
+    tag: "20261226-5"
+    digest: "sha256:68b878db4386b7058e852db2b148f60f5eeb3ab6e989de5b35fc2e728c420cc2"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -54,7 +54,6 @@ assistants:
         # Secret assistants-mail is not in git. Restore copy:
         # foostore Infra/assistants/mail-config, field Notes.
         secretKeyRef: {name: assistants-mail, key: config}
-    - {name: ASSISTANTS_CONFIRM_PUSH_ORIGIN, value: "https://ntfy.f3s.buetow.org"}
     # Web search, in this order: the server goes on to the next when one
     # fails and stays there until it restarts. DuckDuckGo now and then
     # answers the home address with a CAPTCHA. The last one needs no

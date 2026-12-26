@@ -64,22 +64,7 @@ foostore read --backend keepass --exact --raw --non-interactive --field Password
 The mail password inside that JSON is also `Infra/protonbridge-password`.
 Losing `vault-key` makes the saved vault logins unreadable.
 
-## Browser approval alerts on Android
-
-1. Install [ntfy from F-Droid](https://f-droid.org/packages/io.heckel.ntfy/)
-   in the same Android profile as Assistants. On GrapheneOS, grant
-   Network access to both apps.
-2. In ntfy, open **Settings → General → Default server** and enter
-   `https://ntfy.f3s.buetow.org`. Enable UnifiedPush if it is off.
-   The f3s relay uses automatically generated topics. It needs no ntfy
-   account or manual topic subscription.
-3. In Assistants, turn on **Settings → Notifications → Browser approval
-   alerts**, grant notification permission, and select ntfy. Look for
-   **Push is registered on this device**.
-
-If ntfy is down, open the waiting chat directly on Android or the web.
-The normal approval deadline still applies. Missed alerts are not
-replayed, and new alerts can be delivered once ntfy reconnects.
+Browser approvals appear in the waiting chat on each client.
 
 ## Storage
 

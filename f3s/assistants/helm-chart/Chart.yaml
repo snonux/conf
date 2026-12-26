@@ -3,10 +3,10 @@ name: assistants
 description: assistants (personal LLM bots) on f3s
 type: application
 version: 0.1.0
-appVersion: "0.14.1"
+appVersion: "0.14.2"
 # The generic chart of github.com/snonux/assistants is vendored under
 # charts/assistants (`just vendor` in ../docker-image); this chart adds
 # what is f3s: the NFS volumes and the two names.
 dependencies:
   - name: assistants
-    version: 0.14.1
+    version: 0.14.2
