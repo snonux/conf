@@ -80,7 +80,9 @@ def verify_content(client, version):
     expected = {"list_citizenship_materials", "get_citizenship_plan", "get_citizenship_lesson",
                 "record_citizenship_progress", "get_citizenship_question", "check_citizenship_answer",
                 "get_citizenship_exam", "grade_citizenship_exam", "save_vocabulary",
-                "list_vocabulary", "delete_vocabulary"}
+                "list_vocabulary", "delete_vocabulary", "get_vocabulary_drill",
+                "record_vocabulary_review", "log_mistake", "get_mistake_quiz",
+                "record_mistake_review", "list_mistakes", "delete_mistake"}
     assert names == expected, "tool discovery"
     catalog = client.tool("list_citizenship_materials")
     rules = [item for item in catalog["materials"] if item["material_id"].startswith("study/grammar-rules/") and not item["material_id"].endswith("/README")]
@@ -112,7 +114,13 @@ def verify_content(client, version):
     after = client.tool("get_citizenship_plan")
     assert after["latest_exams"] == plan["latest_exams"], "incomplete submissions must not record scores"
     client.tool("list_vocabulary")
-    print(f"PASS v{version}, 11 tools, {len(catalog['materials'])} documents, {len(rules)} grammar chapters, {len(catalog['tests'])} exams, {plan['total_sections']} study sections")
+    drill = client.tool("get_vocabulary_drill")
+    assert 0 <= drill["due_count"] <= drill["total_saved"], "vocabulary drill counts"
+    mistakes = client.tool("list_mistakes")
+    assert 0 <= mistakes["returned"] <= mistakes["total_matching"], "mistake list counts"
+    quiz = client.tool("get_mistake_quiz")
+    assert 0 <= quiz["due_count"] <= quiz["total_logged"], "mistake quiz counts"
+    print(f"PASS v{version}, {len(names)} tools, {len(catalog['materials'])} documents, {len(rules)} grammar chapters, {len(catalog['tests'])} exams, {plan['total_sections']} study sections")
 
 
 def verify_notebook(client):
@@ -130,7 +138,7 @@ def verify_notebook(client):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="https://bgtutor-mcp.f3s.buetow.org")
-    parser.add_argument("--version", default="0.30.0")
+    parser.add_argument("--version", default="0.31.1")
     parser.add_argument("--write", action="store_true", help="verify vocabulary writes with a temporary entry")
     args = parser.parse_args()
     token = os.environ.get("BGTUTOR_TOKEN")

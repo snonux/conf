@@ -1,7 +1,7 @@
 # Deploy and verify bgtutor on f3s
 
 The current deployment uses the standalone `~/git/bgtutor-mcp` checkout,
-release 0.30.0, and `~/git/bgtutor-assets/citizenship-test`. The public connector
+release 0.31.1, and `~/git/bgtutor-assets/citizenship-test`. The public connector
 URL and existing bearer secret stay the same. See `README.md` for image builds,
 content upload and smoke-test commands; see server `CITIZENSHIP.md` for teaching.
 
@@ -56,11 +56,11 @@ in the AI connector after mode changes.
 ## Rollback
 
 Revert the workload release commit on conf master and push the revert to
-Forgejo. ArgoCD restores the previous image and mode. For the current runtime-only
-rebuild, restore the accepted0.30.0 image in citizenship mode. The original
-first citizenship migration formerly used0.1.2/podcast; that historical
-configuration is not the rollback target for this runtime update. Do not delete the ArgoCD app or
-PVC to roll back. Prepared assets and learner files stay on NFS.
+Forgejo. ArgoCD restores `0.30.0-runtime20261203-sdk141` in citizenship mode.
+Preserve new learner writes before a downgrade. Version 0.30.0 predates
+review scheduling and the mistake log, so retain `vocabulary/mistakes.json`
+and the full vocabulary file with review metadata. Keep the ArgoCD app,
+PVC and prepared assets in place.
 
 For the UID0 -> 1000:1000 change itself (task c44), set the chart back to
 `runAsUser: 0` on the app container and drop the pod-level `runAsNonRoot`;
