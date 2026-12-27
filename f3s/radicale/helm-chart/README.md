@@ -19,12 +19,13 @@ helm install radicale . --namespace services --create-namespace
 
 ## Image
 
-Radicale 3.9.2 is built from `../docker-image` (Alpine 3.24.4, UID 1000).
+Radicale 3.9.4 is built from `../docker-image` (Alpine 3.24.4, UID 1000).
 The image contains configuration only; the existing PVC supplies `/auth/htpasswd`.
 
 ```sh
-podman build -t r0.lan.buetow.org:30001/radicale:3.9.2 ../docker-image
-podman push --tls-verify=false r0.lan.buetow.org:30001/radicale:3.9.2
+kubectl -n infra port-forward svc/docker-registry-service 35000:5000 &
+podman build -t localhost:35000/radicale:3.9.4 ../docker-image
+podman push --tls-verify=false localhost:35000/radicale:3.9.4
 ```
 
 ## Patch upgrade to 3.9.2, 2026-12-02 (task lr4)
