@@ -7,15 +7,15 @@ DNS and ad blocking. Production runs on pi2 (10.20.0.127) and pi3
 
 ## On the Pis
 
-Docker Compose in `~/pihole` on each Pi. The desired image is
-`pihole/pihole:2026.10.1` (task 344, 2026-11-08). This refreshes the ARM64
-runtime to Alpine 3.24.3 while retaining Core 6.5 / Web 6.6.1 / FTL 6.8.
-Each Pi retains a verified stopped backup at
-`/var/backups/344-pihole-20261108/pihole-before.tgz` (root-private), with
-verified copies on Earth under `~/.local/state/conf/344-pihole-20261108/`.
-Full parsed Pi-hole configuration, credentials, upstreams and dnsmasq files
-are compared against those backups. The ordinary recipe must be applied
-while the old container is running, as described below.
+Docker Compose in `~/pihole` on each Pi. Both run
+[`pihole/pihole:2026.12.0`](https://github.com/pi-hole/docker-pi-hole/releases/tag/2026.12.0)
+with Core 6.7, Web 6.6.2 and FTL 6.9.1 (uf5, 2026-12-27).
+Each Pi has a verified root-private backup of its stopped 2026.10.1 state
+at `/var/backups/uf5-pihole-20261227/pihole-before.tgz`. After the serial
+upgrade (pi3 first), the parsed Pi-hole settings, `.env` and dnsmasq files
+matched each host's backup. Both passed UDP and TCP DNS checks, including
+blocking, LAN records and NXDOMAIN, the admin UI and the native version API.
+An unchanged gonf preview on each Pi reported zero changes.
 
 Historical October maintenance: Pi3 was upgraded after the approved logind repair restored prompt SSH/sudo;
 no rack power cycle or reboot was needed. See the
