@@ -2,8 +2,8 @@
 
 `https://anki.f3s.buetow.org`. Namespace `services`, ArgoCD app
 `anki-sync-server`, PVC `anki-data-pvc` mounted at `/anki_data`. Image built
-from `docker-image/`, pinned to Anki 26.09.4; image tag
-`26.09.4-runtime20261203` (rollback: `26.09.4`).
+from `docker-image/`, pinned to Anki 26.11 with image tag
+`26.11-runtime20261227` (previous tag `26.09.4-runtime20261203`).
 
 The login comes from secret `anki-sync-server-secret` (env `SYNC_USER1`,
 `user:password`), not in git:

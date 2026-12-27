@@ -42,7 +42,7 @@ spec:
       - name: anki-sync-server
         securityContext:
           allowPrivilegeEscalation: false
-        image: registry.lan.buetow.org:30001/anki-sync-server:26.09.4-runtime20261203
+        image: registry.lan.buetow.org:30001/anki-sync-server:26.11-runtime20261227
         # Memory from the 14-day peak working set (16Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
