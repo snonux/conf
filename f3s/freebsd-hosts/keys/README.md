@@ -50,11 +50,12 @@ doas sysrc zfskeys_datasets="zdata/enc zdata/enc/nfsdata zroot/bhyve zroot/garag
 # f1
 doas sysrc zfskeys_datasets="zdata/enc zroot/bhyve zroot/garage zdata/sink/f0/zdata/enc/nfsdata"
 
-# f2
+# f2 (removed from the cluster on 2026-12-25 due to a hardware defect;
+# its Garage dataset is on f3 now)
 doas sysrc zfskeys_datasets="zdata/enc zroot/bhyve zroot/garage zdata/sink/f3/zroot/bhyve/freebsd zdata/sink/f3/zroot/bhyve/rocky"
 
 # f3
-doas sysrc zfskeys_datasets="zroot/bhyve"
+doas sysrc zfskeys_datasets="zroot/bhyve zroot/garage"
 ```
 
 Replicated encrypted sinks use file keylocations so boot can load them without

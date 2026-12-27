@@ -45,7 +45,7 @@ spec:
         # /tmp/f3s_taken_down like every Prometheus-derived check.
         - alert: GoprecordsFleetUploadStale
           expr: |
-            (time() - goprecords_host_records_last_update_timestamp_seconds{host=~"f[0-3]|blowfish|fishfinger|pi[0-3]"})
+            (time() - goprecords_host_records_last_update_timestamp_seconds{host=~"f[013]|blowfish|fishfinger|pi[0-3]"})
             > (26 * 3600)
           for: 2h
           labels:
@@ -62,18 +62,18 @@ spec:
               goprecords client installed).
         # A fleet host whose series vanished (records file deleted, scrape
         # broken, goprecords down) would never trip the rule above, so a
-        # short count is an alert of its own: 10 = f0-f3 + 2 frontends +
-        # pi0-pi3. Keep it in step with the host regex above.
+        # short count is an alert of its own: 9 = f0, f1 and f3 + 2 frontends +
+        # pi0-pi3 (f2 left out for now: removed on 2026-12-25, hardware defect). Keep it in step with the host regex above.
         - alert: GoprecordsFleetSeriesMissing
           expr: |
-            (count(goprecords_host_records_last_update_timestamp_seconds{host=~"f[0-3]|blowfish|fishfinger|pi[0-3]"}) < 10)
-            or absent(goprecords_host_records_last_update_timestamp_seconds{host=~"f[0-3]|blowfish|fishfinger|pi[0-3]"})
+            (count(goprecords_host_records_last_update_timestamp_seconds{host=~"f[013]|blowfish|fishfinger|pi[0-3]"}) < 9)
+            or absent(goprecords_host_records_last_update_timestamp_seconds{host=~"f[013]|blowfish|fishfinger|pi[0-3]"})
           for: 1h
           labels:
             severity: warning
             component: goprecords
           annotations:
-            summary: "goprecords exposes fewer than 10 fleet hosts (f0-f3, blowfish, fishfinger, pi0-pi3)"
+            summary: "goprecords exposes fewer than 9 fleet hosts (f0, f1, f3, blowfish, fishfinger, pi0-pi3)"
             description: >
               goprecords_host_records_last_update_timestamp_seconds lacks at
               least one fleet host, or the goprecords-service scrape is failing.

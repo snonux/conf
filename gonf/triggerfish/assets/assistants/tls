@@ -4,6 +4,11 @@ cd "$(dirname "$0")"
 ssh root@assistants "dnf -qy install nginx openssl >/dev/null"
 kubectl apply -f certificate.yaml
 kubectl wait -n services --for=condition=Ready certificate/assistants-guest --timeout=60s
+for i in {1..60}; do
+    if kubectl -n services get secret assistants-guest-tls -o jsonpath='{.data.tls\.crt}' | base64 -d | openssl x509 -noout -ext subjectAltName | grep -Fq DNS:assistants-vm.f3s.lan.buetow.org; then break; fi
+    sleep 2
+done
+test "$i" -lt 60
 # Only the guest leaf key travels over SSH. Never put it in argv or a local file.
 kubectl -n services get secret assistants-guest-tls -o json |
 ssh -T root@assistants 'set -e
@@ -17,6 +22,7 @@ for k in (\"ca.crt\",\"tls.crt\",\"tls.key\"):
     pathlib.Path(k).write_bytes(base64.b64decode(data[k],validate=True))
 "
 openssl verify -CAfile ca.crt -verify_hostname assistants.lan.buetow.org tls.crt
+openssl verify -CAfile ca.crt -verify_hostname assistants-vm.f3s.lan.buetow.org tls.crt
 install -D -m644 ca.crt /etc/assistants/ca/lan.pem
 restorecon -R /etc/nginx/guest
 if systemctl is-active --quiet nginx; then nginx -t && systemctl reload nginx; fi'

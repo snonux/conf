@@ -28,7 +28,7 @@
         "ssh_port": 22,
         "ssh_user": "f3sctl",
         "mac": "e8:ff:1e:d7:1c:a0",
-        "standalone": false
+        "standalone": true
       },
       {
         "name": "f3",
@@ -37,7 +37,8 @@
         "ssh_port": 22,
         "ssh_user": "f3sctl",
         "mac": "e8:ff:1e:d7:f3:d7",
-        "standalone": true
+        "standalone": false,
+        "guest_autostart": true
       },
       {
         "name": "r0",

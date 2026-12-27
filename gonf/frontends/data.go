@@ -91,8 +91,8 @@ var f3sHosts = []string{
 	"syncthing.f3s.buetow.org",
 	"term.f3s.buetow.org",
 	"assistants.f3s.buetow.org",
+	"assistants-vm.f3s.buetow.org",
 	"outside.f3s.buetow.org",
-	"ntfy.f3s.buetow.org",
 	"koreader.f3s.buetow.org",
 	"filebrowser.f3s.buetow.org",
 	"eye.f3s.buetow.org",
@@ -110,7 +110,7 @@ var garageBuckets = []string{"taskwarrior", "quicklog", "comicredr", "comicredr-
 // garageNodes are the Garage cluster members (cluster.NameGarage in
 // gonf/cluster, which this package cannot import without a cycle). Gogios
 // checks each one's admin /health endpoint over WireGuard (addGarageChecks).
-var garageNodes = []string{"f0", "f1", "f2"}
+var garageNodes = []string{"f0", "f1", "f3"}
 
 // Per-site exceptions to the default site policy (see SiteFor). A site
 // without an entry is served over HTTPS on 443 by relayd's generic routing,
@@ -126,7 +126,6 @@ var (
 		"webdav.f3s.buetow.org":  "HTTP/1.1 401",
 		// term's Traefik basicAuth rejects an anonymous request.
 		"term.f3s.buetow.org":     "HTTP/1.1 401",
-		"ntfy.f3s.buetow.org":     "HTTP/1.1 200",
 		"koreader.f3s.buetow.org": "HTTP/1.1 412",
 		"anki.f3s.buetow.org":     "HTTP/1.1 404",
 		"pkgrepo.f3s.buetow.org":  "HTTP/1.1 404",
@@ -137,10 +136,7 @@ var (
 		// relayd answers its own denial with HTTP/1.0.
 		gogiosHost: "HTTP/1.0 403",
 	}
-	// siteHTTPSPaths are the paths HTTPS checks request instead of /. The
-	// push relay's ingress routes only its topics and /v1/health; Traefik
-	// itself answers 404 on /, also when the relay is down (task af5).
-	siteHTTPSPaths = map[string]string{"ntfy.f3s.buetow.org": "/v1/health"}
+
 	// sitesOffCluster are f3s names whose backend is not in k3s. They stay
 	// up, and stay checked, while the cluster is taken down (task qf5).
 	sitesOffCluster = map[string]bool{"eye.f3s.buetow.org": true}
@@ -150,8 +146,9 @@ var (
 	// siteRelaydUpstreams are f3s sites relayd forwards to a dedicated
 	// table instead of its generic f3s routing.
 	siteRelaydUpstreams = map[string]string{
-		"f3s.buetow.org":      "f3s_static_proxy",
-		"anki.f3s.buetow.org": "f3s_anki",
+		"f3s.buetow.org":               "f3s_static_proxy",
+		"anki.f3s.buetow.org":          "f3s_anki",
+		"assistants-vm.f3s.buetow.org": "assistants_vm",
 		// motionEye runs on pi2 (gonf motioneye), not in k3s, so eye
 		// goes straight to pi2's wg0 address and stays up while f3s is off.
 		"eye.f3s.buetow.org": "f3s_eye",
@@ -208,10 +205,11 @@ var wireGuardAddresses = []WireGuardAddress{
 
 // standaloneWireGuardAddresses are mesh peers (wireguardmeshgenerator.yaml)
 // kept out of wireGuardAddresses on purpose, so they stay out of the
-// frontends' own peer lists. f3 is the standalone bhyve host (not a k3s
-// node): the f3s hosts resolve it via gonf/etchosts, and the frontends only
-// ping it by address (addPingChecks) so a broken f3<->gateway tunnel cannot
-// go unnoticed again. This is the one place f3's wg0 addresses are written
+// frontends' own peer lists. f3 started as the standalone bhyve host; since
+// 2026-12-25 it runs r2 and a Garage node. The f3s hosts resolve it via
+// gonf/etchosts, and the frontends only use it by address: relayd's garage
+// table, its Garage health check (addGarageChecks) and its ping
+// (addPingChecks), so a broken f3<->gateway tunnel cannot go unnoticed again. This is the one place f3's wg0 addresses are written
 // down.
 var standaloneWireGuardAddresses = []WireGuardAddress{
 	{Name: "f3", IPv4: "192.168.2.133", IPv6: "fd42:beef:cafe:2::133"},
@@ -237,8 +235,6 @@ type Site struct {
 	F3S bool
 	// HTTPSPort is the dedicated TLS port, "" for 443.
 	HTTPSPort string
-	// HTTPSPath is the path the HTTPS check requests, "" for /.
-	HTTPSPath string
 	// HTTPSStatus is the status line the HTTPS check expects, "" for any.
 	HTTPSStatus string
 	// HTTPSCheck is false for a site that is served but not HTTPS-checked.
@@ -258,7 +254,6 @@ func SiteFor(name string) Site {
 		Name:           name,
 		F3S:            contains(TemplateData().F3SHosts, name) && !sitesOffCluster[name],
 		HTTPSPort:      siteHTTPSPorts[name],
-		HTTPSPath:      siteHTTPSPaths[name],
 		HTTPSStatus:    siteHTTPSStatus[name],
 		HTTPSCheck:     !sitesWithoutHTTPSCheck[name],
 		RelaydUpstream: siteRelaydUpstreams[name],
@@ -350,11 +345,12 @@ func StandaloneWireGuardAddresses() []WireGuardAddress {
 }
 
 // wireGuardAddressFor returns host's row of the WireGuard inventory (a
-// frontend's or a Garage node's). A host without a row is returned as an
+// frontend's or a Garage node's), the standalone peers included: f3 has been a
+// Garage node since 2026-12-25. A host without a row is returned as an
 // error for the caller to report (Refuse, or a panic for static lists such
 // as garageNodes); either way the recording fails before any SSH connection.
 func wireGuardAddressFor(host string) (WireGuardAddress, error) {
-	for _, peer := range wireGuardAddresses {
+	for _, peer := range append(WireGuardAddresses(), standaloneWireGuardAddresses...) {
 		if peer.Name == host {
 			return peer, nil
 		}

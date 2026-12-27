@@ -173,6 +173,10 @@ unit). Upper bound for kernel-CNA CVEs only. Re-baseline: delete
 
 ## FreeBSD f0-f3
 
+**f2 was removed from the cluster on 2026-12-25 due to a hardware defect** and is
+off. The script still names it as a reboot partner, so f0 and f1 do not reboot
+by themselves until that is changed.
+
 Hourly root cron at f0 `:05`, f1 `:25`, f2 `:45`, f3 `:15`:
 
 1. Stamp `/var/lib/unattended-upgrade/last-daily` is today: reboot check only.

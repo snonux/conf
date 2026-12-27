@@ -1,0 +1,32 @@
+#!/bin/bash
+# Provision only the guest's dedicated reverse forwards. Pin the host keys
+# through the controller's existing authenticated frontend connections.
+set -euo pipefail
+ssh root@assistants '
+set -e
+id assistrelay >/dev/null 2>&1 || useradd -r -m -d /var/lib/assistrelay -s /sbin/nologin assistrelay
+cd /var/lib/assistrelay
+test -s id_ed25519 || runuser -u assistrelay -- ssh-keygen -q -N "" -t ed25519 -f id_ed25519
+install -d /etc/assistants'
+hosts=$(mktemp)
+trap 'rm "$hosts"' EXIT
+for server in fishfinger blowfish; do
+    host=$server.buetow.org
+    ssh -p 2 "rex@$host" 'cat /etc/ssh/ssh_host_ed25519_key.pub' |
+        awk -v h="[$host]:2" '$1=="ssh-ed25519" {print h,$1,$2}' >>"$hosts"
+    ssh root@assistants cat /var/lib/assistrelay/id_ed25519.pub |
+        ssh -p 2 "rex@$host" 'doas -n sh -ec '\''
+        id _assistvm >/dev/null 2>&1 || useradd -d /var/assistvm -s /sbin/nologin _assistvm
+        test "$(getent passwd _assistvm | cut -d: -f6)" = /var/assistvm
+        install -d -o root -g wheel -m 755 /var/assistvm /var/assistvm/.ssh
+        cd /var/assistvm/.ssh
+        read type key rest
+        test "$type" = ssh-ed25519 && test -n "$key"
+        echo "restrict,port-forwarding,permitlisten=\"127.0.0.1:18482\",permitopen=\"127.0.0.1:18482\",command=\"/usr/bin/false\" $type $key" > authorized_keys.new
+        chmod 644 authorized_keys.new
+        mv authorized_keys.new authorized_keys
+        '\'''
+done
+test "$(wc -l <"$hosts")" -eq 2
+scp -q "$hosts" root@assistants:/etc/assistants/relay-hosts
+ssh root@assistants 'chmod 644 /etc/assistants/relay-hosts; restorecon /etc/assistants/relay-hosts'

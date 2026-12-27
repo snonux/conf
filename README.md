@@ -126,7 +126,11 @@ family.
 | `rocky-k3s` | r0, r1, r2 | `root@rN.lan.buetow.org`, sudo | 3 |
 | `rocky-all` | pi2, pi3, r0, r1, r2 | | 5 |
 | `freebsd-hosts` | f0, f1, f2, f3 | `paul@fN.lan.buetow.org`, doas | 5 |
-| `garage` | f0, f1, f2 | | 1 |
+| `garage` | f0, f1, f3 | | 1 |
+
+f2 was removed from the cluster on 2026-12-25 due to a hardware defect. Its
+k3s guest r2 and its Garage node run on f3 now. f2 stays in `freebsd-hosts` until
+its backups have a new home.
 
 ### Tasks
 
@@ -228,7 +232,7 @@ FreeBSD (cluster `freebsd-hosts`) and Garage (cluster `garage`):
 | `freebsd_cron` | hourly root cron (needs script, services, stamp dir) |
 | `freebsd_newsyslog` | log rotation |
 | `garage` | aggregate `^garage_` |
-| `garage_config` | Garage TOML on f0-f2 (config only; Garage must already be installed) |
+| `garage_config` | Garage TOML on f0, f1 and f3 (config only; Garage must already be installed) |
 
 A new `frontends_*` task joins the `frontends` aggregate unless its `OptsX`
 marks it `Operational()`.
@@ -300,7 +304,7 @@ ten tasks, using each task's destination guards. It manages no user dotfiles.
 # On earth or zen (Fedora); root operations use the selected privilege mode:
 ./gonf.sh -privilege=sudo workstation
 # Only the existing fish login-shell task targets standalone rocky:
-./gonf.sh push root@rocky.lan system_fish_shell
+./gonf.sh push root@rocky.lan system_fish_shell   # rocky is off by default: stop r2 on f3 first
 ```
 
 | Tasks | Destination scope |

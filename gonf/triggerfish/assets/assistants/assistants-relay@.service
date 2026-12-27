@@ -1,0 +1,16 @@
+[Unit]
+Description=Publish Assistants through %i
+PartOf=assistants.target
+Wants=network-online.target nginx.service
+After=network-online.target nginx.service assistants-server.service
+StartLimitIntervalSec=0
+
+[Service]
+User=assistrelay
+ExecStart=/usr/local/sbin/assistants-publish %i
+Restart=always
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict

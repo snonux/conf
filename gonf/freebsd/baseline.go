@@ -56,8 +56,8 @@ type BaselineHost struct {
 	Cryptodev bool
 	// IfqMaxlen is net.link.ifqmaxlen in loader.conf, the default send queue
 	// length of a network interface in packets (FreeBSD default 50). "1024"
-	// on the k3s hosts f0-f2, see ifqMaxlenLine; "" leaves it unmanaged (f3
-	// runs no k3s guest and barely drops).
+	// on the k3s hosts (f0, f1, f3 since r2 moved there on 2026-12-25, and
+	// f2, its former host), see ifqMaxlenLine; "" leaves it unmanaged.
 	IfqMaxlen string
 }
 

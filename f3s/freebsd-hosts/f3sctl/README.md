@@ -17,7 +17,7 @@ verb and never hands anything to a shell:
 | `zusb-unload` | yes |
 | `carp-quiesce` | yes |
 | `poweroff` | yes |
-| `vm-start` | yes (starts the k3s guest `rocky`; f0-f2 only, since v0.12.0) |
+| `vm-start` | yes (starts the k3s guest `rocky`; sent to f0/f1 only, r2 autostarts on f3) |
 
 Layers:
 

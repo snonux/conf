@@ -432,8 +432,14 @@ func addPingCheck(checks map[string]gogiosCheck, host string, proto int, address
 	checks[fmt.Sprintf("Check Ping%d %s", proto, host)] = check
 }
 
+// unpingedPeers are the WireGuard mesh peers Gogios does not ping: the roaming
+// clients, the rocky VM (off by default, as it shares f3 with r2) and, for now,
+// f2, which was removed from the cluster on 2026-12-25 due to a hardware defect
+// and is off. Take f2 out of this list if it ever comes back into service.
+var unpingedPeers = map[string]bool{"earth": true, "pixel7pro": true, "rocky": true, "f2": true}
+
 // addPingChecks pings the master/standby service names and every WireGuard
-// mesh peer except the roaming clients and the rocky VM. The standalone
+// mesh peer except unpingedPeers. The standalone
 // peers (f3) are pinged by address too, although the frontends' /etc/hosts
 // does not list them; like every non-frontend peer they pause while
 // /var/db/f3s/monitoring/f3s_taken_down exists (`f3sctl power all off` sets it and powers f3
@@ -445,7 +451,7 @@ func addPingChecks(checks map[string]gogiosCheck) {
 		}
 	}
 	for _, peer := range append(WireGuardAddresses(), StandaloneWireGuardAddresses()...) {
-		if peer.Name == "earth" || peer.Name == "pixel7pro" || peer.Name == "rocky" {
+		if unpingedPeers[peer.Name] {
 			continue
 		}
 		for _, proto := range []int{4, 6} {
@@ -654,9 +660,6 @@ func addHTTPSChecks(checks map[string]gogiosCheck, site Site) {
 	args := List("--sni", "-S", "-H", site.Name)
 	if site.HTTPSPort != "" {
 		args = append(args, "-p", site.HTTPSPort)
-	}
-	if site.HTTPSPath != "" {
-		args = append(args, "-u", site.HTTPSPath)
 	}
 	if site.HTTPSStatus != "" {
 		args = append(args, "-e", site.HTTPSStatus)

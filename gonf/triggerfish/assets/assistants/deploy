@@ -2,7 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 repo=$HOME/git/assistants
+bash relay
 ssh root@assistants 'dnf -qy install podman nftables nginx openssl >/dev/null && install -d -m700 /etc/assistants/stage'
-scp -q install fence nginx.conf assistants-fence.service searxng-settings.yml \
+scp -q install fence publish assistants-relay@.service nginx.conf assistants-fence.service searxng-settings.yml \
     "$repo"/deploy/seccomp/assistants-browser.json "$repo"/deploy/quadlet/* root@assistants:/etc/assistants/stage/
 ssh root@assistants bash /etc/assistants/stage/install

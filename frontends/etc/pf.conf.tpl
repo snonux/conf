@@ -67,7 +67,7 @@ pass out on wg0 proto tcp to { 192.168.2.203 192.168.2.204 } port 80    label "d
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 31637 label "dst_traefik"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30800 label "dst_anki"
 pass out on wg0 proto tcp to { 192.168.2.120 192.168.2.121 192.168.2.122 } port 30222 label "dst_forgejo_ssh"
-pass out on wg0 proto tcp to { 192.168.2.130 192.168.2.131 192.168.2.132 } port 3900  label "dst_garage"
+pass out on wg0 proto tcp to { 192.168.2.130 192.168.2.131 192.168.2.133 } port 3900  label "dst_garage"
 pass out on wg0 proto tcp to 192.168.2.203 port 8765  label "dst_motioneye"
 
 # pi2 and pi3 are mesh members only so that the frontends can connect to them.

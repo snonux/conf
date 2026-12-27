@@ -244,9 +244,11 @@ func registerRockyK3s(pi2, pi3 HostRef) {
 }
 
 // registerFreeBSD registers the FreeBSD hypervisor hosts (f0–f3) and their
-// freebsd-hosts / garage clusters. f0–f2 are also Garage nodes (each carries
-// the garage.Node the Garage recipe reads); f3 stays out of the Garage
-// cluster. f3 never auto-reboots: unattended-upgrade-freebsd hardcodes that.
+// freebsd-hosts / garage clusters. f0, f1 and f3 are also Garage nodes (each
+// carries the garage.Node the Garage recipe reads) and run the k3s guests
+// r0-r2. f2 was removed from the cluster on 2026-12-25 due to a hardware
+// defect: its Garage node and its guest r2 moved to f3. f3 never auto-reboots:
+// unattended-upgrade-freebsd hardcodes that.
 // The zrepl jobs and ZFS key datasets (fNZrepl, fNKeys) live in
 // freebsd_storage.go.
 func registerFreeBSD() {
@@ -254,11 +256,13 @@ func registerFreeBSD() {
 	// poll it there (by IP, so apcupsd never depends on name resolution).
 	const upsServer = "10.20.0.130:3551"
 	// Baseline keys that differ between the f-hosts, as found live on
-	// 2026-09-25 (task dk2). f3 is not a k3s host and lacks the 300 s
-	// rcshutdown_timeout, clear_tmp_enable and cryptodev_load; left as is.
+	// 2026-09-25 (task dk2). f3 lacks clear_tmp_enable and cryptodev_load; left
+	// as is. It got the 300 s rcshutdown_timeout of the k3s hosts with r2 on
+	// 2026-12-25: a guest that stops slowly must not hit the 90 s watchdog.
+	// IfqMaxlen came with r2 too, as on every k3s host.
 	f01Baseline := freebsd.BaselineHost{ClearTmp: true, ShutdownTimeout: "300", Cryptodev: true, IfqMaxlen: "1024"}
 	f2Baseline := freebsd.BaselineHost{ShutdownTimeout: "300", Cryptodev: true, IfqMaxlen: "1024"}
-	f3Baseline := freebsd.BaselineHost{}
+	f3Baseline := freebsd.BaselineHost{ShutdownTimeout: "300", IfqMaxlen: "1024"}
 	fhost := HostDefaults(lan("paul"),
 		WithPrivilege(PrivilegeDoas),
 		WithPlatform("freebsd/amd64"),
@@ -312,6 +316,8 @@ func registerFreeBSD() {
 		WithData(freebsd.UPSClient{Server: upsServer, NISIP: "127.0.0.1"}),
 		WithData(garage.Node{RPCPublicAddr: "10.20.0.131:3901", AdminAPIBindAddr: "192.168.2.131:3903"}),
 	)
+	// Removed from the cluster (hardware defect, see above), still in the
+	// inventory because the laptop backups and f3's zrepl sink live on it.
 	f2 := Host("f2", fhost,
 		WithData(dtail.ServerHost{BindAddress: "10.20.0.132", Platform: "freebsd"}),
 		WithData(freebsd.UnattendedSchedule{Minute: "45"}),
@@ -320,9 +326,8 @@ func registerFreeBSD() {
 		WithData(freebsd.NodeExporterHost{ListenAddress: "192.168.2.132:9100"}),
 		WithData(freebsd.GoprecordsClient{Host: "f2"}),
 		WithData(f2Baseline),
-		WithData(k3sBhyve),
+		WithData(f2Bhyve),
 		WithData(freebsd.UPSClient{Server: upsServer, NISIP: "127.0.0.1"}),
-		WithData(garage.Node{RPCPublicAddr: "10.20.0.132:3901", AdminAPIBindAddr: "192.168.2.132:3903"}),
 	)
 	f3 := Host("f3", fhost,
 		WithData(dtail.ServerHost{BindAddress: "10.20.0.133", Platform: "freebsd"}),
@@ -334,7 +339,9 @@ func registerFreeBSD() {
 		WithData(f3Baseline),
 		WithData(f3Bhyve),
 		WithData(freebsd.UPSClient{Server: upsServer, NISIP: "127.0.0.1"}),
+		// f2's former node: same node ID and data, new address (2026-12-25).
+		WithData(garage.Node{RPCPublicAddr: "10.20.0.133:3901", AdminAPIBindAddr: "192.168.2.133:3903"}),
 	)
 	Cluster(NameFreeBSD, f0, f1, f2, f3)
-	Cluster(NameGarage, f0, f1, f2).Parallel(1)
+	Cluster(NameGarage, f0, f1, f3).Parallel(1)
 }

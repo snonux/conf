@@ -61,7 +61,7 @@ type Deployment struct {
 }
 
 // Config renders private admin/metrics settings and installs Garage TOML
-// on f0, f1, and f2 (config only;
+// on f0, f1, and f3 (config only;
 // Garage must already be installed and provisioned).
 //
 // Config installs each node's Garage configuration and only restarts Garage

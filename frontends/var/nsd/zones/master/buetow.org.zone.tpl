@@ -124,3 +124,4 @@ paul IN MX 42 fishfinger.buetow.org.
 *    IN MX 20 blowfish.buetow.org.
 
 *.f3s.lan 60 IN A 10.20.0.138
+assistants-vm.f3s.lan 60 IN A 10.20.0.129

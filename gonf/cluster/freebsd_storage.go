@@ -50,8 +50,9 @@ var (
 	}
 )
 
-// f2 receives f3's VM datasets below zdata/sink. The sink moved off zroot
-// on 2026-10-17 after backup snapshots filled the OS/active-VM pool.
+// f2 (removed from the cluster on 2026-12-25 due to a hardware defect, so these
+// runs fail while it is off) receives f3's VM datasets below zdata/sink. The sink
+// moved off zroot on 2026-10-17 after backup snapshots filled the OS/active-VM pool.
 // Raw-received VM datasets are unlocked at boot with f3's bhyve key;
 // the local snapshot job excludes the sink so only the push job prunes it.
 var (
@@ -123,5 +124,6 @@ var (
 			{Pattern: "zroot/hfs-canary<", Include: false},
 		},
 	}
-	f3Keys = freebsd.KeyDatasets{Datasets: []string{"zroot/bhyve"}}
+	// zroot/garage came with f2's Garage node on 2026-12-25.
+	f3Keys = freebsd.KeyDatasets{Datasets: []string{"zroot/bhyve", "zroot/garage"}}
 )

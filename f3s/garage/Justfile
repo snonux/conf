@@ -1,4 +1,4 @@
-# Garage cluster on FreeBSD f0–f2. The recipes call the repository's
+# Garage cluster on FreeBSD f0, f1 and f3. The recipes call the repository's
 # gonf.sh wrapper, which works from any directory.
 ssh_host := "paul@f0.lan.buetow.org"
 _garage_dir := justfile_directory()
@@ -8,7 +8,7 @@ _garage_dir := justfile_directory()
 # Deploy one node, verify health/quorum/metrics, then continue with the next.
 # Package, garage account, local data and cluster layout must already exist.
 deploy host:
-    @case {{quote(host)}} in f0|f1|f2) ;; *) echo 'choose f0, f1 or f2' >&2; exit 2;; esac
+    @case {{quote(host)}} in f0|f1|f3) ;; *) echo 'choose f0, f1 or f3' >&2; exit 2;; esac
     "{{_garage_dir}}/../../gonf.sh" push -privilege=doas -- -p22 -oBatchMode=yes -oStrictHostKeyChecking=yes "paul@{{host}}.lan.buetow.org" garage_config
 
 # Read-only check of the external metrics Secret against its vault entry.

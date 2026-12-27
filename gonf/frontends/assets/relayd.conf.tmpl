@@ -30,6 +30,7 @@ table <f3s_static_proxy> {
   127.0.0.1 retry 2
   ::1 retry 2
 }
+table <assistants_vm> { 127.0.0.1 }
 table <f3s_anki> {
   192.168.2.120
   192.168.2.121
@@ -43,7 +44,7 @@ table <f3s_eye> {
 table <garage> {
   192.168.2.130
   192.168.2.131
-  192.168.2.132
+  192.168.2.133
 }
 table <forgejo_ssh> {
   192.168.2.120
@@ -124,6 +125,7 @@ relay "https4" {
     forward to <f3s_static_proxy> port 18080 check tcp
     forward to <f3s_anki> port 30800 check tcp
     forward to <f3s_eye> port 8765 check tcp
+    forward to <assistants_vm> port 18482 check tcp
     forward to <garage> port 3900 check tcp
 }
 
@@ -136,6 +138,7 @@ relay "https6" {
     forward to <f3s_static_proxy> port 18080 check tcp
     forward to <f3s_anki> port 30800 check tcp
     forward to <f3s_eye> port 8765 check tcp
+    forward to <assistants_vm> port 18482 check tcp
     forward to <garage> port 3900 check tcp
 }
 

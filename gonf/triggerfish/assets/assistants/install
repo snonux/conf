@@ -13,10 +13,9 @@ fi
 for key in password ollama openrouter browser-token vault-key search-secret; do
     podman secret exists "assistants-$key"
 done
-podman tag localhost:35021/assistants:20261225-3 localhost/assistants:fallback
+podman tag localhost/assistants:0.14.6 localhost/assistants:fallback
 podman tag localhost:35021/assistants-browser:20261223-3 localhost/assistants-browser:fallback
 podman tag docker.io/searxng/searxng@sha256:f8722f426612075bfad6877757da0c2a86f8f2b3e63afa0908f9c63297914c96 localhost/assistants-search:fallback
-podman tag docker.io/binwiederhier/ntfy@sha256:109bdc09ada118b9664f1c768b005501ba35a40d7989f26b51751ef5f16e542f localhost/assistants-ntfy:fallback
 # Initialise only new volumes. Existing homes contain per-bot owners.
 init_volume() {
     local volume=assistants-$1
@@ -31,23 +30,34 @@ init_volume() {
 init_volume home 1000 0750
 init_volume config 1001 0755
 init_volume run 1000 0750
-init_volume ntfy 10001 0750
 install -d -o977 -g977 /var/lib/assistants/searxng
 install -m644 assistants-browser.json searxng-settings.yml /etc/assistants/
 install -m755 fence /usr/local/sbin/assistants-fence
+install -m755 publish /usr/local/sbin/assistants-publish
+restorecon /usr/local/sbin/assistants-publish
 restorecon /usr/local/sbin/assistants-fence
-install -m644 assistants-fence.service assistants.target /etc/systemd/system/
+install -m644 assistants-fence.service assistants-relay@.service assistants.target /etc/systemd/system/
 install -d /etc/containers/systemd
 install -m644 *.container *.pod *.volume *.network /etc/containers/systemd/
 cd /etc/containers/systemd
-sed -i 's|TZ=UTC|TZ=Europe/Sofia|;s|http://assistants-ntfy:8080|https://10.20.0.129|' assistants-*.container
+sed -i 's|TZ=UTC|TZ=Europe/Sofia|' assistants-*.container
 cat >> assistants-server.container <<'END'
 
 [Container]
 Volume=/etc/assistants/ca:/etc/assistants-ca:ro,Z
 Environment=SSL_CERT_DIR=/etc/assistants-ca
-Environment=ASSISTANTS_CONFIRM_PUSH_ORIGIN=https://10.20.0.129
-Environment=ASSISTANTS_PUBLIC_URL=https://assistants.lan.buetow.org
+Environment=ASSISTANTS_SYNC_FULL=1
+Environment=ASSISTANTS_SYNC_MAIL=1
+Environment=ASSISTANTS_MAIL_SEND=1
+Environment=ASSISTANTS_DEVICE_PROXY_CIDR=10.89.0.1/32
+Environment=ASSISTANTS_PUBLIC_URL=https://assistants-vm.f3s.buetow.org
+END
+sed -i "s/ (manual start only)//" /etc/systemd/system/assistants.target
+cat >> /etc/systemd/system/assistants.target <<'END'
+Wants=nginx.service assistants-relay@fishfinger.service assistants-relay@blowfish.service
+
+[Install]
+WantedBy=multi-user.target
 END
 systemctl daemon-reload
 systemctl restart assistants-fence.service
@@ -60,3 +70,9 @@ firewall-cmd --remove-service=http
 firewall-cmd --permanent --remove-service=http
 systemctl enable --now nginx
 systemctl reload nginx
+for i in {1..20}; do
+    if ss -Hln "sport = :8008" | grep -q 127.0.0.1:8008; then break; fi
+    sleep 1
+done
+ss -Hln "sport = :8008" | grep -q 127.0.0.1:8008
+systemctl enable assistants.target

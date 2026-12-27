@@ -12,6 +12,11 @@ import (
 // owner installs the public f3s Shelly CA certificate at f3sctl's default CA
 // path. The CA's private key never leaves the controller host.
 //
+// f3 took f2's place in the k3s cluster on 2026-12-25, when f2 was
+// removed due to a hardware defect, so f2 is the standalone host. f3's "guest_autostart" needs f3sctl >= v0.14.0: an older binary ignores
+// it and would start f3's unrelated "rocky" VM next to r2, so update the
+// package before this overlay.
+//
 // The overlay's gogios_url reads blowfish's Gogios report over wg0 (task
 // or4): the public report pages admit only the home egress addresses, so
 // f3sctl's default https://gogios.buetow.org/index.json would depend on the

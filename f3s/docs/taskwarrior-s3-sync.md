@@ -9,7 +9,7 @@ cluster.
 | Endpoint | `https://garage.f3s.buetow.org` |
 | Bucket | `taskwarrior` |
 | Wire hostname | `taskwarrior.garage.f3s.buetow.org` |
-| Garage | `root_domain = ".garage.f3s.buetow.org"` on f0/f1/f2 |
+| Garage | `root_domain = ".garage.f3s.buetow.org"` on f0/f1/f3 (f2 was removed on 2026-12-25 due to a hardware defect) |
 | Credentials | `~/.config/garage/taskwarrior-sync.env` (0600) |
 | Sync | `tasksync` (fish), or `AWS_ENDPOINT_URL_S3="$GARAGE_ENDPOINT" task sync` |
 | Config | `dotfiles:taskwarrior/taskrc`, dotfiles gonf task `home_taskwarrior` (Linux only) |

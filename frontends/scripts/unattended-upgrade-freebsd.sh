@@ -58,6 +58,9 @@ log() {
 # Weekday stagger is offset from r0/r1/r2 so hypervisor and guest do not
 # share a reboot day (f0→%3==2, f1→0, f2→1; r-nodes use 1/2/0).
 # R_NODES are the k3s nodes on the other two hosts.
+# f2 was removed from the cluster on 2026-12-25 due to a hardware defect (r2 runs
+# on f3). It is still a partner here, so f0 and f1 do not auto-reboot while it
+# is off.
 host=$(hostname -s)
 case $host in
 f0) PARTNERS="10.20.0.131 10.20.0.132"; R_NODES="10.20.0.121 10.20.0.122"; ALLOW_REBOOT=1; REBOOT_SLOT=2 ;;

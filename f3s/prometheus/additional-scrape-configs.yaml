@@ -3,7 +3,8 @@
     - targets:
       - '192.168.2.130:9100'  # f0 via WireGuard
       - '192.168.2.131:9100'  # f1 via WireGuard
-      - '192.168.2.132:9100'  # f2 via WireGuard
+      # f2 (192.168.2.132:9100) is not scraped for now: it was removed from the
+      # cluster on 2026-12-25 due to a hardware defect and is off.
       - '192.168.2.133:9100'  # f3 via WireGuard
       labels:
         os: freebsd
@@ -21,7 +22,7 @@
     - targets:
         - '192.168.2.130:3903'  # f0 via WireGuard
         - '192.168.2.131:3903'  # f1 via WireGuard
-        - '192.168.2.132:3903'  # f2 via WireGuard
+        - '192.168.2.133:3903'  # f3 via WireGuard
       labels:
         os: freebsd
 

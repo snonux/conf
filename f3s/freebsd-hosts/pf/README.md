@@ -5,6 +5,9 @@
 `relayd/pf.conf`, `freebsd_relayd_pf` and `freebsd_relayd_rc_conf` are retired.
 Relayd depends on the firewall task. The `freebsd` aggregate includes it.
 
+f2 was removed from the cluster on 2026-12-25 due to a hardware defect; the dated
+records below still name it.
+
 **PF deployed to f0–f2, 2026-10-22.** User approved the guarded f1/f0/f2 rollout
 and CARP tests. On 2026-10-23 the user authorized ordinary power-on of f3s;
 all four hosts booted and f3 was inspected. **The owner approved the f3-only rollout on 2026-10-25;

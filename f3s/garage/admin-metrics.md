@@ -45,6 +45,9 @@ listed below. The unrelated ho3 cached certificate alert is tracked separately.
 
 ## Scope and baseline before rollout
 
+(f2 was removed from the cluster on 2026-12-25 due to a hardware defect; its
+Garage node runs on f3 since then. The text below describes the rollout as it was.)
+
 Garage runs on f0/f1/f2. Their approved rm3 firewall rollout is complete; fresh
 read-only checks confirm PF enabled, reviewed configuration and successful-load
 checksums matching, active default deny and WireGuard access. F3 is not a Garage
