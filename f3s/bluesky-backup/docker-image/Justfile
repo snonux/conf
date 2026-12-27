@@ -1,8 +1,8 @@
-GOAT_VERSION := "v0.2.10"
+GOAT_VERSION := "v0.2.11"
 # Immutable tag: goat version plus -<n> for a rebuild of the same version on
 # newer bases. Bump it for every rebuild; never re-push a deployed tag, and
 # update the CronJob image in ../helm-chart/templates/cronjob.yaml to match.
-TAG := "0.2.10-1"
+TAG := "0.2.11-1"
 IMAGE := "r0.lan.buetow.org:30001/goat:" + TAG
 
 build:
