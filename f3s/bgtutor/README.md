@@ -2,23 +2,26 @@
 
 The standalone [bgtutor-mcp](https://github.com/snonux/bgtutor-mcp) server runs
 in citizenship mode at `https://bgtutor-mcp.f3s.buetow.org/mcp`.
-Release: **0.30.0**. Prepared content comes from
+Release **0.31.1** uses prepared content from
 [bgtutor-assets](https://github.com/snonux/bgtutor-assets), `citizenship-test/`.
 
 The connected AI teaches interactive classes using 36 grammar chapters,
 reading/listening practice and interview preparation. Six complete practice
 and official sample exams have separate answer-key grading. See the server's
-`CITIZENSHIP.md` for the teaching plan and all eleven tools. Podcast mode remains
+`CITIZENSHIP.md` for the teaching plan. The 18 tools include vocabulary drills
+and a mistake log for review quizzes. Podcast mode remains
 available by starting a separate server with `BGTUTOR_MODE=podcast`.
 
 ## Runtime
 
 - Namespace `services`, Deployment `bgtutor`, Service `bgtutor-service`.
-- Image `registry.lan.buetow.org:30001/bgtutor:0.30.0-runtime20261203-sdk141` (app0.30.0, Go1.27.4, pinned Debian13 distroless CA/runtime).
+- Image `registry.lan.buetow.org:30001/bgtutor:0.31.1-runtime20261227-sdk191`
+  (Go 1.27.4, MCP SDK 1.9.1, Debian 13 distroless runtime).
 - Secret `bgtutor-secret`, key `BGTUTOR_TOKEN`; retain it when updating.
 - NFS volume `/data/nfs/k3svolumes/bgtutor/data`, mounted at `/data`.
 - Prepared content is in `citizenship-test/`; personal files are
-  `vocabulary/saved.json` and `citizenship-progress/saved.json`.
+  `vocabulary/saved.json`, `vocabulary/mistakes.json` and
+  `citizenship-progress/saved.json`.
 - A sentinel init container checks NFS, followed by `validate-citizenship`,
   which validates prepared tests before the app starts.
 - One replica with `Recreate` prevents concurrent personal-data writers.
@@ -56,8 +59,9 @@ Use a fresh immutable tag for runtime-only rebuilds too; appVersion stays the
 application release and the chart version increments. BGTUTOR_TAG can override
 the build helper tag. Never overwrite a deployed tag.
 
-For a new release, change the image tag in `docker-image/Justfile`, both images
-in `helm-chart/templates/deployment.yaml`, and `helm-chart/Chart.yaml` together.
+For a new release, change the image tag in `docker-image/Justfile`, update
+both tags and manifest digests in `helm-chart/templates/deployment.yaml`,
+and update `helm-chart/Chart.yaml` and the citizenship smoke test together.
 Validate with `helm lint`, `helm template` and a Kubernetes server dry run.
 Commit only the workload files and push conf master to Forgejo; ArgoCD deploys
 it automatically. See `HANDOVER.md` for verification and rollback.
@@ -127,10 +131,8 @@ Native backups and verification receipts are private under
 zdata/enc/nfsdata@944-before-bgtutor-sdk141-20261108, hold944-bgtutor-sdk141.
 The earlier first-candidate snapshot/hold944-bgtutor-runtime is retained too.
 Never roll back shared NFS; stop this writer and restore only its selected
-files/tree, preserving later learner changes. The current runtime-only rollback
-is the previous accepted0.30.0 runtime image in citizenship mode, with no
-schema change. That older candidate lacks the MCP SDK1.4.1 security fixes;
-any emergency downgrade must account for that regression.
+files/tree, preserving later learner changes. For current rollback instructions
+see [HANDOVER.md](HANDOVER.md#rollback).
 
 Verify the SDK transport protections read-only, with the existing token in the
 environment (never a command argument or log):
