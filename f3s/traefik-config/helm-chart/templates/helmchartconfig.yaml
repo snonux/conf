@@ -16,6 +16,21 @@ spec:
       repository: docker.io/library/traefik
       tag: "3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09"
 
+    # Give each relay target its own ingress controller. Count each rollout
+    # revision separately so a surge pod can start before the old one exits.
+    deployment:
+      replicas: 3
+    topologySpreadConstraints:
+      - maxSkew: 1
+        topologyKey: kubernetes.io/hostname
+        whenUnsatisfiable: DoNotSchedule
+        matchLabelKeys:
+          - pod-template-hash
+        labelSelector:
+          matchLabels:
+            app.kubernetes.io/name: traefik
+            app.kubernetes.io/instance: traefik-kube-system
+
     # Local NodePort routing preserves the frontend source and admits only
     # ready local endpoints. relayd TCP checks select the matching nodes.
     # Public relayd uses this existing NodePort directly. ServiceLB hostPort

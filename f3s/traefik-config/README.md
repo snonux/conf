@@ -32,6 +32,14 @@ requests that came through Traefik; no traffic goes through it.
 relayd health checks choose nodes with ready local endpoints. TLS and
 Prometheus configuration remain in the same HelmChartConfig.
 
+The HelmChartConfig requests three Traefik replicas, spread across the
+three r-nodes by hostname. Separate counts for each pod template revision
+allow a surge during rolling updates. Check placement with
+`kubectl -n kube-system get pod -l app.kubernetes.io/name=traefik -o wide`.
+One ready controller per r-node keeps both relay paths available when a
+node fails. Application availability also depends on ready Service endpoints.
+Traefik's in-memory rate limits apply per replica.
+
 Validate this configuration with `helm lint helm-chart`, render with
 `helm template traefik-config helm-chart`, and server dry-run the result.
 Before publishing an image update, pull its immutable reference on all three
