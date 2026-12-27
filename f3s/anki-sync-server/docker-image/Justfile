@@ -1,8 +1,8 @@
-VERSION := "26.09.4"
+VERSION := "26.11"
 # Immutable image tag: the Anki release plus -runtime<date> for a rebuild of
 # the same release on newer bases (Rust builder, Alpine packages). Bump it for
 # every rebuild; never re-push a deployed tag.
-TAG := "26.09.4-runtime20261203"
+TAG := "26.11-runtime20261227"
 IMAGE := "r0.lan.buetow.org:30001/anki-sync-server:" + TAG
 
 build:
