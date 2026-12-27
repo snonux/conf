@@ -23,6 +23,20 @@ just status | logs [lines] | logs-postgres | port-forward [8080] | port-forward-
 just sync | argocd-status | restart | restart-postgres | psql
 ```
 
+## Miniflux 2.3.7 and PostgreSQL 19.0 (task uf5)
+
+Run the database upgrade with Argo auto-sync paused and the server scaled
+to zero. Take a custom-format dump of the `miniflux` database as role
+`miniflux`. Start PostgreSQL 19 with a separate `PGDATA` at
+`/var/lib/postgresql/19/f3s`. Restore with `pg_restore --single-transaction
+--exit-on-error` and compare user, feed, entry and API key counts before
+starting the server. Miniflux 2.3.7 adds two Gotify columns to `feeds`.
+
+For rollback, stop the server, preserve any new writes, and restore the
+18.7 chart with `PGDATA=/var/lib/postgresql/18/f3s` and Miniflux 2.3.6.
+The retained PG18 directory predates any writes to PG19. Reconcile those
+writes before resuming service. Keep the two data directories separate.
+
 ## Upgrade to 2.3.6 and PostgreSQL 18.7 (2026-12-02, task lr4)
 
 PostgreSQL went from 18.6 to 18.7 (minor, same data files; no index uses a
