@@ -1,14 +1,23 @@
 # Values of the vendored generic chart (charts/assistants). The release
 # is named "assistants", so are its Deployment and Service.
 assistants:
+  journal:
+    full: true
+    mailRelay: true
+    autoModel: openrouter/google/gemma-4-31b-it
+    existingClaim: assistants-journal-v1
+    peer: https://10.20.0.129:9443
+    peerName: peer.assistants.internal
+    tlsSecret: assistants-replica-v1
+    peerCIDR: 10.20.0.129/32
   # Trust only the TLS ingress, at whatever address it has right now: this
   # is a headless Service of f3s/traefik-config, which the server looks up.
   # Its X-Real-Ip also names the client whose wrong passwords are counted.
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261226-2"
-    digest: "sha256:e7f1f9d1142dc52ec3702ee9c705a3530ebb4218aed2c41c46be1286767d3e0f"
+    tag: "20261227-3"
+    digest: "sha256:cb1f6cbf79af1573bf7f1fd75ac4fd094c75803f53917bb30cf949db1d2ebb3f"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -21,8 +30,8 @@ assistants:
     enabled: true
     image:
       repository: registry.lan.buetow.org:30001/assistants-browser
-      tag: "20261223-3"
-      digest: "sha256:7543404787a82997267379e0a9c5cdb536ca1002b8d59bd9136ccffd0c88705e"
+      tag: "20261227-1"
+      digest: "sha256:b81ff068850da35689579e8ad58e4d12b4378fc52bf0282628d5ae164627b9a0"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
   # openrouter-api-key, browser-token, vault-key) is not in git.

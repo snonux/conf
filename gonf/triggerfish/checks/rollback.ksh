@@ -1581,9 +1581,6 @@ cam_dhcp_refuses '{print} /^ option ntp-servers 10[.]40[.]0[.]1;$/ {print " rang
 # shellcheck disable=SC2016
 cam_dhcp_refuses 'prev ~ /^ option ntp-servers 10[.]40[.]0[.]1;$/ && /^ deny unknown-clients;$/ {prev = $0; next} {prev = $0; print}' dhcpd.conf 'camera DHCP must be reservations only'
 cam_dhcp_refuses '{sub(/fixed-address 10[.]40[.]0[.]15;/, "fixed-address 10.40.0.1;"); print}' dhcpd.conf 'camera DHCP must be reservations only'
-if grep -qx 'inet alias 10.40.0.87 255.255.255.255' "$fin/hostname.igc3"; then
- cam_dhcp_refuses '{sub(/fixed-address 10[.]40[.]0[.]15;/, "fixed-address 10.40.0.87;"); print}' dhcpd.conf 'camera DHCP must be reservations only'
-fi
 # Control: the same permits for another camera host (an outdoor address)
 # still validate; a web permit for earth alone does not (the text shape is
 # the reviewed laptop pair).
@@ -1658,7 +1655,8 @@ aux_forward() {
 }
 aux_forward
 "$fixture/run" validate "$fin" lab-final
-rm -rf "$fin"; cp -Rp "$fixture/final.saved" "$fin"
+# Use the synthetic igc3 alias from aux_hosts, even on a site without aliases.
+cam_dhcp_refuses '{sub(/fixed-address 10[.]40[.]0[.]15;/, "fixed-address 10.40.0.9;"); print}' dhcpd.conf 'camera DHCP must be reservations only'
 # A host alias outside every /24 of its port, or on its network or
 # broadcast address, refuses; so does any other netmask.
 aux_forward

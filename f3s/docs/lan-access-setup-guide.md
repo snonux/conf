@@ -20,8 +20,19 @@ LAN:      client -> CARP VIP 10.20.0.138 (f0/f1 relayd, TCP) -> Traefik :443 on 
 
 ## Add a service
 
-Add a second ingress to the chart and push; nothing changes on relayd,
-DNS or cert-manager.
+Every Argo CD ingress hostname `X.f3s.buetow.org` needs a matching
+`X.f3s.lan.buetow.org`. Use the same namespace, paths, services, ports and
+access controls, including middleware. Keep aliases that clients already
+use. Check new namespaces for a local certificate and add SANs for nested
+hosts. A wildcard covers only one DNS label. Publish through the owning
+chart and Argo CD.
+
+Clients on the lab network or authorised WireGuard routes reach the shared
+VIP. Home Wi-Fi alone does not grant access. Never pin clients to an r-node.
+CARP protects the relay address. The relays check TCP port 443 on each
+r-node and Traefik runs three replicas spread across the nodes. If a node
+drops, new connections can reach the others once relayd detects the failure.
+An active stream may need to reconnect. The app still needs a ready endpoint.
 
 ```yaml
 apiVersion: networking.k8s.io/v1
@@ -30,7 +41,7 @@ metadata:
   name: <app>-ingress-lan
   namespace: services
   annotations:
-    traefik.ingress.kubernetes.io/router.entrypoints: web,websecure
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
 spec:
   ingressClassName: traefik
   tls:
@@ -55,11 +66,11 @@ This is `navidrome/helm-chart/templates/ingress.yaml`'s LAN ingress.
 
 ```sh
 doas sockstat -4 -l | grep 10.20.0.138        # on f0/f1: relayd :80/:443, stunnel :2323
-ifconfig re0 | grep carp                      # MASTER/BACKUP
+ifconfig vm-public | grep carp                      # MASTER/BACKUP
 doas relayctl show hosts                      # backend health
 doas relayd -n                                # config check
 doas grep relayd /var/log/daemon.log | tail -50
-curl -k -H "Host: navidrome.f3s.lan.buetow.org" https://10.20.0.120    # Traefik direct
+curl --resolve navidrome.f3s.lan.buetow.org:443:10.20.0.120 https://navidrome.f3s.lan.buetow.org/    # from the lab with CA trust
 kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik
 kubectl get ingress -n services | grep lan
 ```
@@ -67,7 +78,7 @@ kubectl get ingress -n services | grep lan
 | Symptom | Look at |
 |---|---|
 | name doesn't resolve | Pi-hole wildcard on pi2/pi3 |
-| connection refused | relayd running on the CARP master, `ifconfig re0 | grep carp` |
+| connection refused | relayd running on the CARP master, `ifconfig vm-public | grep carp` |
 | 502 / timeout | k3s nodes reachable from f0/f1, Traefik pods, `relayctl show hosts` |
 | 404 | the `*-ingress-lan` object exists and points at the right service |
 | cert warning | CA not trusted, or stale `f3s-lan-tls` in that namespace |
@@ -75,5 +86,10 @@ kubectl get ingress -n services | grep lan
 After changing relayd TLS settings: `doas service relayd restart` on f0
 and f1, never `reload`.
 
-Failover test: `doas ifconfig re0 down` on f0, curl a LAN name (f1 takes
-over in a few seconds), `doas ifconfig re0 up`.
+From the conf repository root on a client with CA trust, kubectl access
+and the lab route, run `python3 f3s/tests/lan-ingress.py`. It checks live
+Argo CD ingress pairs, service routing, DNS, TLS, redirects and expected
+HTTP responses. For a failover exercise, first confirm three ready
+Traefik endpoints on distinct nodes. Withdraw one HTTPS target temporarily
+from the active relay, retest the VIP, restore the target and confirm all
+three are up. The CARP address also serves NFS. Leave host interfaces up.

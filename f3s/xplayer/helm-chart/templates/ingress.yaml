@@ -18,3 +18,28 @@ spec:
                 name: xplayer-service
                 port:
                   number: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: xplayer-ingress-lan
+  namespace: services
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - xplayer.f3s.lan.buetow.org
+      secretName: f3s-lan-tls
+  rules:
+    - host: xplayer.f3s.lan.buetow.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: xplayer-service
+                port:
+                  number: 8080
