@@ -13,8 +13,8 @@ vault or keychain means an interactive `login` (Proton password + 2FA).
 
 Self-built from the pinned upstream source tag, since
 `shenxn/protonmail-bridge` stopped publishing at 3.19.0-1. Current:
-`registry.lan.buetow.org:30001/protonbridge:3.27.2-1` (tag v3.27.2, commit
-3e9f85aa3c676a573b64b1d90829970ded26dbfa; golang 1.26.9-trixie build,
+`registry.lan.buetow.org:30001/protonbridge:3.27.3-1` (tag v3.27.3, commit
+4bc8b5de314532a03d5a02fedbed919adb8740eb, golang 1.26.9-trixie build,
 debian trixie-slim runtime, both by digest). The install layout matches the old
 image so the PV state carries over.
 
@@ -34,7 +34,13 @@ certificate lives in the vault and must not change.
 The Bridge still self-updates into `dot-local`; the launcher runs such an
 update only when it is strictly newer than the image's own version.
 
-## Rollback
+## Rollback from 3.27.3
+
+Stop the writer before restoring the matching vault and keychain backup
+with the previous `3.27.2-1` image. Preserve subsequent changes first.
+Check the pinned certificate and both mail protocols after recovery.
+
+## Historical rollback from 3.27.2
 
 The Argo CD Application (`f3s/argocd-apps/services/protonbridge.yaml`) is
 applied with `kubectl apply` and only points at `helm-chart/` on master, so a
