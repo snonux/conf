@@ -91,7 +91,7 @@ Check what is actually served:
 
 ```sh
 kubectl get certificate -A
-for ns in cert-manager services cicd; do
+for ns in cert-manager services cicd infra; do
   kubectl -n $ns get secret f3s-lan-tls -o jsonpath='{.data.tls\.crt}' \
     | base64 -d | openssl x509 -noout -enddate
 done

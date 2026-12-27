@@ -82,3 +82,26 @@ spec:
     rotationPolicy: Always # cert-manager >= 1.18 default; explicit to silence the webhook warning
   duration: 2160h # 90 days
   renewBefore: 360h # 15 days
+---
+# infra namespace: pkgrepo LAN ingress.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: f3s-lan-wildcard
+  namespace: infra
+spec:
+  secretName: f3s-lan-tls
+  issuerRef:
+    name: selfsigned-ca-issuer
+    kind: ClusterIssuer
+    group: cert-manager.io
+  commonName: "*.f3s.lan.buetow.org"
+  dnsNames:
+    - "*.f3s.lan.buetow.org"
+    - "f3s.lan.buetow.org"
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    rotationPolicy: Always # cert-manager >= 1.18 default; explicit to silence the webhook warning
+  duration: 2160h # 90 days
+  renewBefore: 360h # 15 days

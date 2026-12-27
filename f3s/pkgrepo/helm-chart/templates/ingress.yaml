@@ -18,3 +18,28 @@ spec:
                 name: pkgrepo-service
                 port:
                   number: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: pkgrepo-ingress-lan
+  namespace: infra
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - pkgrepo.f3s.lan.buetow.org
+      secretName: f3s-lan-tls
+  rules:
+    - host: pkgrepo.f3s.lan.buetow.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: pkgrepo-service
+                port:
+                  number: 80

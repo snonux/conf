@@ -34,10 +34,21 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
+        - bgtutor-mcp.f3s.lan.buetow.org
         - bgtutor.f3s.lan.buetow.org
       secretName: f3s-lan-tls
   rules:
     - host: bgtutor.f3s.lan.buetow.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: bgtutor-service
+                port:
+                  number: 80
+    - host: bgtutor-mcp.f3s.lan.buetow.org
       http:
         paths:
           - path: /
