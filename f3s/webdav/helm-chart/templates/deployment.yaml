@@ -56,7 +56,7 @@ spec:
         # httpd.conf keeps the image's User/Group www-data lines: they only
         # apply when httpd starts as root, and the webdav container runs as
         # UID/GID 65534 from its securityContext, so they are ignored.
-        image: docker.io/library/httpd:2.4.71@sha256:07e4ec0094d8bca9765fae74ce33d2be5341884048f265ff9dc1d1177a4256c9
+        image: docker.io/library/httpd:2.4.72@sha256:1d8c9f08f254f0c26dd44956602919754ee47cc82290f6ab57ea8b89ee9490fc
         command:
         - /bin/bash
         - -c
@@ -76,7 +76,7 @@ spec:
           mountPath: /lock-dir
       containers:
       - name: webdav
-        image: docker.io/library/httpd:2.4.71@sha256:07e4ec0094d8bca9765fae74ce33d2be5341884048f265ff9dc1d1177a4256c9
+        image: docker.io/library/httpd:2.4.72@sha256:1d8c9f08f254f0c26dd44956602919754ee47cc82290f6ab57ea8b89ee9490fc
         # Memory from the 14-day peak working set (15Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
