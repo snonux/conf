@@ -524,10 +524,7 @@ fake_host=rocky
 sed -i "s/^glibc $BEFORE/glibc $AFTER/" "$work/rpmdb"
 run_script || fail "standalone rocky: script failed"
 expect_no_reboot "standalone rocky"
-grep -q '^-y upgrade' "$work/dnf.log" || fail "standalone rocky: packages skipped"
-# Temporary HomelabFS hold (2026-12-16); remove with the script's block.
-grep -qxF -e '-y upgrade --exclude=kernel*,podman*,crun*' "$work/dnf.log" \
-	|| fail "standalone rocky: HomelabFS package hold missing"
+grep -qxF -e '-y upgrade' "$work/dnf.log" || fail "standalone rocky: expected unfiltered upgrade"
 grep -q 'standalone rocky requires explicit maintenance approval' "$state/log" \
 	|| fail "standalone rocky: manual policy not logged"
 

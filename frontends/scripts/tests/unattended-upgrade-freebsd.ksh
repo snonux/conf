@@ -15,7 +15,14 @@ sed -e "s@^PATH=.*@PATH=$work/bin:/usr/bin:/bin@" -e "s@/var/@$work/var/@g" \
 
 stub() { { print '#!/bin/sh'; cat; } >"$work/bin/$1"; chmod +x "$work/bin/$1"; }
 stub hostname <<'X'
-echo f0
+cat "$work/host"
+X
+stub pkg <<'X'
+case $1 in
+config) echo FreeBSD:15:amd64;;
+upgrade) echo "pkg $*" >>"$work/calls";;
+*) exit 1;;
+esac
 X
 stub sync <<'X'
 exit 0
@@ -35,7 +42,7 @@ exit 0
 X
 # The r-node API answers 401 to an anonymous request; "down" prints 000.
 stub curl <<'X'
-case "$*" in *:6443*) cat "$work/api";; *) exit 1;; esac
+case "$*" in *:6443*) cat "$work/api";; */freebsd/*) echo meta.conf;; *) exit 1;; esac
 X
 stub vm <<'X'
 echo "vm $*" >>"$work/calls"
@@ -52,6 +59,7 @@ X
 reset() {
 	rm -rf "$work/var" "$work/on" "$work/stuck" "$work/start-fails"
 	mkdir -p "$work/var/log" "$work/var/run" "$work/var/lib/unattended-upgrade" "$work/on"
+	print f0 >"$work/host"
 	print 2026-12-22 >"$work/var/lib/unattended-upgrade/last-daily" # no pkg run
 	: >"$work/calls"; print 15.1-RELEASE-p3 >"$work/installed"; print 401 >"$work/api"
 	touch "$work/on/rocky"
@@ -90,5 +98,12 @@ reset; touch "$work/on/fedora" "$work/stuck"; run daily
 check "a guest that will not stop prevents the reboot" not called reboot
 check "guests already stopped are started again" called "vm start fedora"
 check "a refused reboot leaves no marker" not test -e "$marker"
+
+reset; print f3 >"$work/host"; rm "$work/var/lib/unattended-upgrade/last-daily"
+check "f3 daily succeeds" run daily
+check "f3 upgrades packages including the custom repo" called "pkg upgrade -y"
+check "f3 never reboots for a pending kernel" not called reboot
+: >"$work/calls"; run daily
+check "f3 does not upgrade twice in one day" not called "pkg upgrade -y"
 
 ((failures == 0)) && print "all passed" || { print "$failures failed"; exit 1; }
