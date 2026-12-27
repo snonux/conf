@@ -84,9 +84,9 @@ stub upstream and local nginx, using the production config and pinned image;
 it does not contact the cluster. The chart archive includes its dependencies.
 
 ```sh
-helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version 93.1.0 --destination /tmp
-podman pull docker.io/library/nginx:1.30.8-alpine@sha256:8eb04fe3b385090e9aa02961f77398ad09b6bf33ab07f6669a5bb7acce22c0d3
-HELM_CHART=/tmp/kube-prometheus-stack-93.1.0.tgz python3 -m unittest discover -s f3s/prometheus/tests -v
+helm pull oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack --version 96.11.0 --destination /tmp
+podman pull docker.io/library/nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+HELM_CHART=/tmp/kube-prometheus-stack-96.11.0.tgz python3 -m unittest discover -s f3s/prometheus/tests -v
 just --justfile f3s/prometheus/Justfile --dry-run firing-alerts
 ```
 
