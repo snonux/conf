@@ -1,6 +1,6 @@
 # Navidrome
 
-Subsonic-compatible music server, `deluan/navidrome:0.65.0` (pinned by
+Subsonic-compatible music server, `deluan/navidrome:0.66.0` (pinned by
 digest; the same index as upstream's new official `navidrome/navidrome`),
 port 4533.
 Namespace `services`, ArgoCD app `navidrome`, runs on any r-node (both

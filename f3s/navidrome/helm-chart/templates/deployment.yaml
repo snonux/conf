@@ -61,12 +61,9 @@ spec:
           allowPrivilegeEscalation: false
         # 0.64 and later need the unix-excl DbPath from configmap.yaml on
         # this NFS DB; with the default DSN they stall logins (task 444, see
-        # README). Pinned by digest (the multi-arch index, identical to
-        # navidrome/navidrome:0.65.0, upstream's new official repository).
-        # Rollback to 0.64.2 needs the pre-upgrade database backup
-        # (/data/navidrome-before-0.65.0.db, task cs4) as well, because 0.65
-        # migrates the schema and its down migrations do not restore it.
-        image: deluan/navidrome:0.65.0@sha256:9e53a54af883627d7c4ca54a7a11c804e4b89844544eb715656fa93badce0ce4
+        # README). Rollback to 0.65.0 needs the pre-upgrade database
+        # backup as 0.66.0 converts timestamps to Unix milliseconds.
+        image: deluan/navidrome:0.66.0@sha256:3df0fca81d2b81d3ccff31ab654dff091f87925aaf88ff1724fc4a6baed2e04f
         # Memory from the 14-day peak working set (67Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
