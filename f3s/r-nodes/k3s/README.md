@@ -106,8 +106,10 @@ Then `rnodes_k3s_metrics_server` installs identical
 Deployment move to this AddOn; the other six packaged files keep their
 original RBAC, Service and APIService ownership.
 
-The k3s 1.37.2 copy changes only the pinned v0.9.1 image and
-maxUnavailable=0. Preserve its UID 1000, kubelet certificate checks, arguments
+The k3s 1.37.2 copy changes only the image and maxUnavailable=0.
+Task uf5 pins v0.9.2 directly from registry.k8s.io because the Rancher
+mirror lacked that tag. The k3s 1.37.4 bundle still ships v0.9.1.
+Preserve UID 1000, kubelet certificate checks, arguments
 and aggregation configuration. Do not add an insecure TLS option to get a
 rollout working. Verify fresh metrics for all three nodes, pod metrics,
 APIService availability and unauthenticated API rejection after rollout and a
