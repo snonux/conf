@@ -28,9 +28,16 @@ sentinel check. Valkey instead has a liveness probe that also writes to
 
 ## First install
 
+On the storage host, check the exported dataset is mounted and writable
+before creating any of these paths. Never create a sentinel on a client's
+local filesystem.
+
 ```sh
-mkdir -p /data/nfs/k3svolumes/immich/{library,ml-cache,valkey,postgres}
-chown -R 911:911 /data/nfs/k3svolumes/immich/
+mkdir -p /data/nfs/k3svolumes/immich/{library,ml-cache,valkey,postgres/pg19}
+chown 911:911 /data/nfs/k3svolumes/immich/{library,ml-cache,valkey}
+chown 999:911 /data/nfs/k3svolumes/immich/postgres{,/pg19}
+chmod 0700 /data/nfs/k3svolumes/immich/postgres{,/pg19}
+touch /data/nfs/k3svolumes/immich/postgres/.nfs-sentinel
 kubectl create secret generic immich-db-secret \
   --from-literal=password='...' -n services     # before postgres first starts
 kubectl apply -f ../argocd-apps/services/immich.yaml
@@ -63,7 +70,9 @@ The database container mounts only the `pg19` subdirectory of the same
 PVC. Its data lives at `pg19/19/f3s` relative to the PVC. The init container
 still checks the NFS sentinel at the root. The PG19 image refuses to
 initialize a new cluster alongside the PG16 files at the root. The PG18
-data in `18/f3s` remains available for rollback.
+data in `18/f3s` remains available for rollback. Pre-create `pg19` as
+UID 999. Kubelet otherwise creates it root-owned with mode 0700 on this
+volume, preventing the PostgreSQL process from entering the directory.
 
 Before the switch, the same database dump restored on both PostgreSQL
 versions with matching counts for all 85 tables and no invalid indexes.
