@@ -3,7 +3,7 @@
 
 NAMESPACE := "cicd"
 RELEASE_NAME := "argo-rollouts"
-CHART_VERSION := "2.43.9"
+CHART_VERSION := "2.44.2"
 
 install:
     helm repo add argo https://argoproj.github.io/argo-helm || true
