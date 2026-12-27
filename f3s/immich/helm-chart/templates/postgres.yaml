@@ -1,4 +1,4 @@
-# PostgreSQL 18 with VectorChord 1.1.1 and pgvector 0.8.7.
+# PostgreSQL 19 with VectorChord 1.5.0 and pgvector 0.8.7.
 # The PG16 database was dumped and restored into 18/f3s on 2026-10-17;
 # its original files remain at the PVC root. The restore rebuilt vector
 # indexes, so the legacy pgvecto.rs preload and compatibility image are gone.
@@ -54,7 +54,7 @@ spec:
       - name: postgres
         securityContext:
           allowPrivilegeEscalation: false
-        image: registry.lan.buetow.org:30001/immich-postgres:18.7-vchord1.1.1-pgvector0.8.7
+        image: registry.lan.buetow.org:30001/immich-postgres:19.0-vchord1.5.0-pgvector0.8.7
         ports:
         - containerPort: 5432
         env:
@@ -62,11 +62,11 @@ spec:
         # PostgreSQL supports our hard-mounted NFSv4 storage; the server uses
         # synchronous writes (vfs.nfsd.async=0, ZFS sync=standard). The image
         # rejects all NFS by default; retain the established storage layout.
-        # https://www.postgresql.org/docs/18/creating-cluster.html#CREATING-CLUSTER-NFS
+        # https://www.postgresql.org/docs/19/creating-cluster.html#CREATING-CLUSTER-NFS
         - name: IGNORE_DATABASE_FSTYPE
           value: "true"
         - name: PGDATA
-          value: /var/lib/postgresql/18/f3s
+          value: /var/lib/postgresql/19/f3s
         - name: POSTGRES_DB
           value: immich
         - name: POSTGRES_USER
@@ -107,6 +107,9 @@ spec:
         volumeMounts:
         - name: postgres-data
           mountPath: /var/lib/postgresql
+          # Keep PG16 at the PVC root and PG18 in 18/f3s for rollback.
+          # The PG19 entrypoint refuses to initialize beside an old cluster.
+          subPath: pg19
       volumes:
       - name: postgres-data
         persistentVolumeClaim:
