@@ -14,7 +14,7 @@ spec:
     # Patch the bundled K3s Traefik without changing the chart or routing values.
     image:
       repository: docker.io/library/traefik
-      tag: "3.7.20@sha256:8301d6f60957a422f98918aacf2b01482abde3e74ead3719aabdb7c64045fe28"
+      tag: "3.8.3@sha256:1b619d8d1a5b81c0669c88bb131d09e8fbf578f5105e6d4bc516121ef7db0a09"
 
     # Local NodePort routing preserves the frontend source and admits only
     # ready local endpoints. relayd TCP checks select the matching nodes.

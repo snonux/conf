@@ -4,14 +4,12 @@ Argo application `traefik-config` owns the `kube-system/traefik`
 HelmChartConfig and its forwarding/header middlewares. K3s owns the bundled
 Traefik chart and Helm release; change this chart through GitOps.
 
-The image override selects Traefik 3.7.20 by its immutable publisher digest
-(task 244 pinned 3.7.17 on 2026-11-08; lr4 moved to 3.7.20 on 2026-12-02:
-BasicAuth rejects passwords over 1024 bytes, and sanitizePath resolves
-`..;x`, `.;x` and `;x` segments). The existing chart remains bundled with k3s; no CRD,
-entrypoint, service, port, authentication or NetworkPolicy change is needed.
+The image override pins Traefik 3.8.3 by publisher digest (task uf5).
 k3s v1.37.4+k3s1 bundles chart 42.4.1 and defaults to Traefik 3.8.1.
-The image pin still selects 3.7.20. Before moving to 3.8, check the
-Traefik CRDs and ensure any TCPRoute manifests use v1.
+The cluster uses the Ingress and CRD providers. Its existing middlewares
+need no new CRD fields. Check the [3.8 migration guide](https://doc.traefik.io/traefik/migrate/v3/)
+before using new middleware or transport fields. The installed Gateway API
+v1.7.0 CRDs serve TCPRoute at v1.
 
 k3s v1.37.4+k3s1 ships klipper-helm v0.14.2-build20261207 with the
 [client-side apply fix](https://github.com/k3s-io/klipper-helm/pull/151).
