@@ -1,6 +1,6 @@
 # Prometheus stack
 
-kube-prometheus-stack 94.4.0, release `prometheus`, namespace `monitoring`,
+kube-prometheus-stack 96.11.0, release `prometheus`, namespace `monitoring`,
 deployed by ArgoCD from `argocd-apps/monitoring/prometheus.yaml`. That
 Application has two sources: the upstream chart with inline
 `valuesObject`, and `f3s/prometheus/manifests/` (rules, dashboards,
@@ -27,10 +27,10 @@ only through its ArgoCD Application: the chart values are inline, so
 
 The chart source uses ArgoCD's native OCI support at
 `oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack`, with
-`path: .` and tag `94.4.0` (OCI digest
-`sha256:e7ca07e11caf1ff7db5196ca3b2472e87554eb3439721160716b34e66dc3a9d9`,
+`path: .` and tag `96.11.0` (OCI digest
+`sha256:ffcc222ba0fb7e5a634475df6b6d4636dca8a4b69b3238a355e8a0ac5dce064a`,
 archive SHA-256
-`f8f4ee31db0aa4501dee9464fcf945aadd3ce2f7b8b2cedbf07cfa36eff5f764`).
+`ac896d7acdda6d1e90abef05eb2006720c225deeb0eff77ac204b1ae65b61e03`).
 This replaced intermittent HTTP 504s from GitHub's chart release-asset URL;
 no repository credential is needed for this public source. Before a chart
 bump, render both versions with the inline values (`helm template

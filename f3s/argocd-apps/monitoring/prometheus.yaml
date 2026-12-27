@@ -10,13 +10,11 @@ spec:
 
   sources:
     # Source 1: Official OCI chart; avoids GitHub release-asset HTTP 504s.
-    # 94.4.0 (task as4): Alertmanager 0.35.1, node-exporter 1.13.1,
-    # operator 0.95.2. Chart 94 stops automounting the SA token into the
-    # Alertmanager pods (they never call the API), so Alertmanager restarts
-    # once; the CRDs only changed their version annotation.
+    # 96.11.0 uses distroless images for Prometheus, Alertmanager and
+    # node-exporter. Keep the matching CRDs with the chart (server-side apply).
     - repoURL: oci://ghcr.io/prometheus-community/charts/kube-prometheus-stack
       path: .
-      targetRevision: 94.4.0
+      targetRevision: 96.11.0
       helm:
         releaseName: prometheus
         valuesObject:

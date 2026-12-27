@@ -2,7 +2,7 @@
 
 Requires PyYAML, Helm, Podman and the pinned nginx image already pulled.
 HELM_CHART must point to the kube-prometheus-stack chart archive pinned in
-argocd-apps/monitoring/prometheus.yaml (94.4.0).
+argocd-apps/monitoring/prometheus.yaml.
 Never contacts Kubernetes or the production Prometheus API.
 """
 
