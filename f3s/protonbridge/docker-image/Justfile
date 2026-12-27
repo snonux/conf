@@ -2,8 +2,8 @@
 # Bump: VERSION + COMMIT (git ls-remote https://github.com/ProtonMail/proton-bridge.git refs/tags/vX.Y.Z)
 # and a new REVISION suffix for a rebuild of the same version; never reuse a
 # tag that is running.
-VERSION := "3.27.2"
-COMMIT := "3e9f85aa3c676a573b64b1d90829970ded26dbfa"
+VERSION := "3.27.3"
+COMMIT := "4bc8b5de314532a03d5a02fedbed919adb8740eb"
 REVISION := "1"
 TAG := VERSION + "-" + REVISION
 # The registry NodePort refuses the laptop: push through a port-forward

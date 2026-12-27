@@ -43,7 +43,7 @@ spec:
         # All state is written to /bridge-data (the PVC) so it persists across restarts.
         # No-op on subsequent starts (idempotency checks on pubring.kbx + password-store).
         # Same self-built image as the main container (gpg + pass).
-        image: registry.lan.buetow.org:30001/protonbridge:3.27.2-1
+        image: registry.lan.buetow.org:30001/protonbridge:3.27.3-1
         command:
         - /bin/sh
         - -c
@@ -101,7 +101,7 @@ spec:
         # shenxn/protonmail-bridge stopped publishing at 3.19.0-1. Same install
         # layout and HOME as the old image, so the vault, the pass keychain and
         # the self-update dir on the PV carry over unchanged.
-        image: registry.lan.buetow.org:30001/protonbridge:3.27.2-1
+        image: registry.lan.buetow.org:30001/protonbridge:3.27.3-1
         # Memory from the 14-day peak working set (347Mi), limit well above
         # it so normal spikes are never OOM-killed (audit 2026-09-25 #19).
         resources:
