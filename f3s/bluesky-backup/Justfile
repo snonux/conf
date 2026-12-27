@@ -1,6 +1,7 @@
 NAMESPACE := "services"
 APP_NAME := "bluesky-backup"
 CRONJOB := "bluesky-backup"
+IMAGE := "registry.lan.buetow.org:30001/goat:0.2.11-1"
 
 # Show CronJob + recent Job status
 status:
@@ -61,5 +62,5 @@ argocd-status:
 # List the snapshots on the NFS volume (read-only helper pod).
 ls:
     kubectl run bluesky-backup-ls -n {{NAMESPACE}} --rm -i --restart=Never \
-        --image=registry.lan.buetow.org:30001/goat:0.2.10-1 --command \
-        --overrides='{"spec":{"containers":[{"name":"ls","image":"registry.lan.buetow.org:30001/goat:0.2.10-1","command":["/bin/sh","-c","ls -la /backup/snapshots; du -sh /backup/*"],"volumeMounts":[{"name":"b","mountPath":"/backup","readOnly":true}]}],"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"bluesky-backup-pvc"}}]}}' -- true
+        --image={{IMAGE}} --command \
+        --overrides='{"spec":{"containers":[{"name":"ls","image":"{{IMAGE}}","command":["/bin/sh","-c","ls -la /backup/snapshots; du -sh /backup/*"],"volumeMounts":[{"name":"b","mountPath":"/backup","readOnly":true}]}],"volumes":[{"name":"b","persistentVolumeClaim":{"claimName":"bluesky-backup-pvc"}}]}}' -- true
