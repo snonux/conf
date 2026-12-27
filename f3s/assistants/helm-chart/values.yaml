@@ -16,8 +16,8 @@ assistants:
   deviceProxyHost: "traefik-pods.kube-system.svc.cluster.local."
   image:
     repository: registry.lan.buetow.org:30001/assistants
-    tag: "20261226-9"
-    digest: "sha256:da485b186c93bbe1b336fdbbfbbadfc61d03e9aa694dbfae465e948d2309af08"
+    tag: "20261227-1"
+    digest: "sha256:9d90085acaa302db67534b625727f0da4d4ab4d8196700253777c9fb887207de"
 
   # The bots' browser (0.5, docs/browserd.md of the checkout): Chromium in
   # a pod of its own, which only the server talks to. Its image is built
@@ -30,8 +30,8 @@ assistants:
     enabled: true
     image:
       repository: registry.lan.buetow.org:30001/assistants-browser
-      tag: "20261223-3"
-      digest: "sha256:7543404787a82997267379e0a9c5cdb536ca1002b8d59bd9136ccffd0c88705e"
+      tag: "20261227-1"
+      digest: "sha256:b81ff068850da35689579e8ad58e4d12b4378fc52bf0282628d5ae164627b9a0"
 
   # Secret assistants-secrets (keys password, ollama-api-key,
   # openrouter-api-key, browser-token, vault-key) is not in git.
