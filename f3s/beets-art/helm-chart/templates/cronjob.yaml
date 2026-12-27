@@ -91,7 +91,7 @@ spec:
               # re-pulled from ghcr whenever the image had been garbage-
               # collected from the node and failed the run on a ghcr 429
               # (audit 2026-09-26). Bump deliberately.
-              image: lscr.io/linuxserver/beets:2.14.1-ls362
+              image: lscr.io/linuxserver/beets:2.15.0-ls367@sha256:5f276c6d1622ee0e07c2d232afc0ab28705ae949700b95ffa4b94ef80506da2a
               imagePullPolicy: IfNotPresent
               env:
                 # BEETSDIR must be writable: beets stores its incremental
