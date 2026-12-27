@@ -11,7 +11,7 @@ change to an existing installation; applying ingress.yaml does not delete the
 old public ingress.
 
 The chart version is pinned in the Justfile (`CHART_VERSION`, currently
-`10.20.4` = Argo CD v3.6.4, verified on 2026-12-02). Bump it on purpose;
+`10.20.14` = Argo CD v3.6.7). Bump it on purpose;
 `just upgrade` never floats to the latest chart.
 
 10.15.0 → 10.20.4 (task lr4, 2026-12-02) passed the server dry run and an
@@ -31,8 +31,8 @@ OutOfSync. Backups and the previous chart are stored privately under
 `~/.local/state/conf/j34-app-upgrades-20261107/`; the previous Helm revision is
 21. No source push was performed.
 
-Redis is explicitly overridden to `8.10.3-alpine` in `values.yaml`.
-Verified 2026-11-08: Helm revision 23 is deployed; only the Redis Deployment
+Redis is explicitly overridden to `8.12.2-alpine` in `values.yaml`.
+On 2026-11-08, Helm revision 23 deployed `8.10.3-alpine`. Only the Redis Deployment
 spec changed. Runtime version, authenticated PING, a unique SET/GET/DEL
 roundtrip and rejection of missing/incorrect credentials passed. Existing
 Secret data and Application/Project specs were preserved (motionEye's

@@ -13,7 +13,7 @@ redis:
   enabled: true
   image:
     # Pin the stable Redis patch independently of the ArgoCD chart default.
-    tag: 8.10.3-alpine
+    tag: 8.12.2-alpine
   # Memory from the 14-day peak working set (36Mi), limit well above it
   # (audit 2026-09-25 #19).
   resources:
