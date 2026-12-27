@@ -18,7 +18,7 @@ spec:
     # and uses bjw-s common v5: diff the render before bumping it.
     - repoURL: oci://ghcr.io/immich-app/immich-charts/immich
       path: .
-      targetRevision: 0.13.4
+      targetRevision: 0.14.0
       helm:
         releaseName: immich
         values: |
@@ -29,10 +29,10 @@ spec:
                 containers:
                   main:
                     image:
-                      # Override the chart's Valkey 9.1.0 with the stable security patch
-                      # (9.1.4: CVE-2026-130822).
-                      tag: 9.1.4-alpine
-                      digest: sha256:56729e68bdda139cbd3f6a2538683dc3523325fc5711ea1a379938f1b37893f0
+                      # Keep the Alpine variant and pin the publisher digest
+                      # independently of chart defaults.
+                      tag: 9.2.2-alpine
+                      digest: sha256:63acba13b60aa26caba528dd1db935fc635607daf043cd49f76162187059784c
                     probes:
                       # NFS-aware liveness: valkey-cli must PONG AND a write to the
                       # NFS-backed /data volume must succeed. Catches the "reads OK but
@@ -94,7 +94,7 @@ spec:
                       # v3.x needs VectorChord (pgvecto.rs is gone); immich-postgres
                       # preloads vchord.so. Migrations are forward-only: take a
                       # quiesced pg_dump before changing this tag (../../immich/README.md).
-                      tag: v3.4.2
+                      tag: v4.0.1
             resources:
               requests:
                 cpu: 500m
@@ -163,7 +163,7 @@ spec:
                       # v3.x needs VectorChord (pgvecto.rs is gone); immich-postgres
                       # preloads vchord.so. Migrations are forward-only: take a
                       # quiesced pg_dump before changing this tag (../../immich/README.md).
-                      tag: v3.4.2
+                      tag: v4.0.1
                     env:
                       MACHINE_LEARNING_MODEL_INTRA_OP_THREADS: "4"
                       MACHINE_LEARNING_MODEL_INTER_OP_THREADS: "1"

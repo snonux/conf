@@ -3,11 +3,11 @@
 Photo/video backup, `https://immich.f3s.buetow.org` (LAN ingress in
 `ingress-lan.yaml`). Namespace `services`. ArgoCD app `immich` has two
 sources: `f3s/immich/helm-chart` (PVs/PVCs, PostgreSQL with pgvector,
-Traefik middleware, LAN ingress) and upstream chart `immich` 0.13.4 from
+Traefik middleware, LAN ingress) and upstream chart `immich` 0.14.0 from
 `oci://ghcr.io/immich-app/immich-charts/immich` (release `immich`: server,
 machine learning, Valkey). Server and machine learning images are pinned to
-`v3.4.2` in the ArgoCD application. Valkey is `9.1.4-alpine`, pinned by
-digest. PostgreSQL is 18.7 with VectorChord 1.1.1 and pgvector 0.8.7.
+`v4.0.1` in the ArgoCD application. Valkey is `9.2.2-alpine`, pinned by
+digest. PostgreSQL is 19.0 with VectorChord 1.5.0 and pgvector 0.8.7.
 
 The Application is applied with `kubectl apply` (no app-of-apps), so a
 change to `../argocd-apps/services/immich.yaml` (chart version, image tags,
@@ -56,6 +56,32 @@ kubectl exec -n services -it deployment/immich-postgres -- \
 kubectl rollout restart deployment -l app.kubernetes.io/instance=immich -n services
 kubectl rollout restart deployment/immich-postgres -n services
 ```
+
+## Immich 4 and PostgreSQL 19 (2026-12-27, task uf5)
+
+The database container mounts only the `pg19` subdirectory of the same
+PVC. Its data lives at `pg19/19/f3s` relative to the PVC. The init container
+still checks the NFS sentinel at the root. The PG19 image refuses to
+initialize a new cluster alongside the PG16 files at the root. The PG18
+data in `18/f3s` remains available for rollback.
+
+Before the switch, the same database dump restored on both PostgreSQL
+versions with matching counts for all 85 tables and no invalid indexes.
+The isolated API workers started on their respective restores, 3.4.2 on
+PG18 and 4.0.1 on PG19. Chart 0.14.0 resolves its schemas locally with
+Helm 4.3.3, which rejects 0.13.4's external schema reference.
+
+For recovery, first pause Argo auto-sync, stop the server and ML workers
+and preserve any new writes. Restore the previous database deployment
+from `a07e7745` (including the old volume mount and PGDATA) to use the
+retained PG18 cluster. If needed, restore the quiesced dump to a fresh
+PG18 cluster instead. Restore the matching Valkey state with the old
+image while writers are stopped. Use the archived 0.13.4 render for the
+old workloads if the controller cannot render that chart. Check counts,
+indexes, mount markers and the version before resuming traffic. Reconcile
+new writes and ensure Git renders the recovered state before resuming sync.
+The private backups and renders are in `~/.local/state/conf/uf5-20261227/`
+on earth. Never roll back the entire shared NFS dataset for this app.
 
 ## Upgrade to v3.4.2, chart 0.13.4, PostgreSQL 18.7 (2026-12-03, task bs4)
 
