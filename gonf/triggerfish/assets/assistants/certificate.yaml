@@ -5,7 +5,7 @@ metadata:
   namespace: services
 spec:
   secretName: assistants-guest-tls
-  dnsNames: [assistants.lan.buetow.org, assistants-vm.f3s.lan.buetow.org]
+  dnsNames: [assistants.lan.buetow.org, assistants.f3s.lan.buetow.org]
   ipAddresses: ["10.20.0.129"]
   issuerRef:
     name: selfsigned-ca-issuer

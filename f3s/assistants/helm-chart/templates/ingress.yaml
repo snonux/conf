@@ -25,7 +25,7 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: assistants.f3s.buetow.org
+    - host: assistants2.f3s.buetow.org
       http:
         paths:
           - path: /
@@ -48,10 +48,10 @@ spec:
   ingressClassName: traefik
   tls:
     - hosts:
-        - assistants.f3s.lan.buetow.org
+        - assistants2.f3s.lan.buetow.org
       secretName: f3s-lan-tls
   rules:
-    - host: assistants.f3s.lan.buetow.org
+    - host: assistants2.f3s.lan.buetow.org
       http:
         paths:
           - path: /

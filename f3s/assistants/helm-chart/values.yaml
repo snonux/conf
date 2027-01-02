@@ -48,7 +48,7 @@ assistants:
   # Share links are made with the public name, also when the client
   # that makes one talks to the LAN name.
   shares:
-    publicURL: https://assistants.f3s.buetow.org
+    publicURL: https://assistants2.f3s.buetow.org
 
   env:
     - {name: ASSISTANTS_MAIL_SEND, value: "1"}

@@ -50,7 +50,7 @@ Environment=ASSISTANTS_SYNC_FULL=1
 Environment=ASSISTANTS_SYNC_MAIL=1
 Environment=ASSISTANTS_MAIL_SEND=1
 Environment=ASSISTANTS_DEVICE_PROXY_CIDR=10.89.0.1/32
-Environment=ASSISTANTS_PUBLIC_URL=https://assistants-vm.f3s.buetow.org
+Environment=ASSISTANTS_PUBLIC_URL=https://assistants.f3s.buetow.org
 END
 sed -i "s/ (manual start only)//" /etc/systemd/system/assistants.target
 cat >> /etc/systemd/system/assistants.target <<'END'

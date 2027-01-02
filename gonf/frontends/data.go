@@ -90,8 +90,8 @@ var f3sHosts = []string{
 	"radicale.f3s.buetow.org",
 	"syncthing.f3s.buetow.org",
 	"term.f3s.buetow.org",
+	"assistants2.f3s.buetow.org",
 	"assistants.f3s.buetow.org",
-	"assistants-vm.f3s.buetow.org",
 	"outside.f3s.buetow.org",
 	"koreader.f3s.buetow.org",
 	"filebrowser.f3s.buetow.org",
@@ -146,9 +146,9 @@ var (
 	// siteRelaydUpstreams are f3s sites relayd forwards to a dedicated
 	// table instead of its generic f3s routing.
 	siteRelaydUpstreams = map[string]string{
-		"f3s.buetow.org":               "f3s_static_proxy",
-		"anki.f3s.buetow.org":          "f3s_anki",
-		"assistants-vm.f3s.buetow.org": "assistants_vm",
+		"f3s.buetow.org":            "f3s_static_proxy",
+		"anki.f3s.buetow.org":       "f3s_anki",
+		"assistants.f3s.buetow.org": "assistants_vm",
 		// motionEye runs on pi2 (gonf motioneye), not in k3s, so eye
 		// goes straight to pi2's wg0 address and stays up while f3s is off.
 		"eye.f3s.buetow.org": "f3s_eye",

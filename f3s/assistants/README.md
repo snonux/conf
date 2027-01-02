@@ -1,9 +1,14 @@
 # assistants on f3s
 
 Personal LLM bots (https://github.com/snonux/assistants, checkout
-`~/git/assistants`) at https://assistants.f3s.buetow.org and
-https://assistants.f3s.lan.buetow.org. Namespace `services`, Deployment
+`~/git/assistants`) at https://assistants2.f3s.buetow.org and
+https://assistants2.f3s.lan.buetow.org. Namespace `services`, Deployment
 `assistants`: one pod, two containers from one image.
+
+k3s coordinates replication and runs schedules. The Rocky VM peer serves
+https://assistants.f3s.buetow.org and https://assistants.f3s.lan.buetow.org
+via the frontend tunnels and direct LAN DNS respectively. Both deployments
+use the same password entry. Each generates share links with its own public name.
 
 Since 0.5 a second Deployment, `assistants-browser`: one pod with the
 browser daemon and its Chromium (`assistants-browserd`, the image

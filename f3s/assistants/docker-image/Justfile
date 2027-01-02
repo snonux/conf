@@ -75,6 +75,6 @@ e2e:
     #!/bin/bash
     set -euo pipefail
     rd() { foostore read --backend keepass --exact --raw --non-interactive --field Password -- "$1"; }
-    export ASSISTANTS_URL=https://assistants.f3s.lan.buetow.org
+    export ASSISTANTS_URL=https://assistants2.f3s.lan.buetow.org
     export ASSISTANTS_TOKEN="$(rd pass/assistants.f3s.buetow.org.txt)"
     cd "{{ASSISTANTS_DIR}}" && E2E_LAN_IP=10.20.0.138 go test -tags e2e -count=1 -timeout 20m ./e2e/
