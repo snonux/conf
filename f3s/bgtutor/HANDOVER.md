@@ -1,7 +1,7 @@
 # Deploy and verify bgtutor on f3s
 
 The current deployment uses the standalone `~/git/bgtutor-mcp` checkout,
-release 0.32.0, and `~/git/bgtutor-assets/citizenship-test`. The public connector
+release 0.33.0, and `~/git/bgtutor-assets/citizenship-test`. The public connector
 URL and existing bearer secret stay the same. See `README.md` for image builds,
 content upload and smoke-test commands; see server `CITIZENSHIP.md` for teaching.
 

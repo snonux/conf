@@ -2,26 +2,26 @@
 
 The standalone [bgtutor-mcp](https://github.com/snonux/bgtutor-mcp) server runs
 in citizenship mode at `https://bgtutor-mcp.f3s.buetow.org/mcp`.
-Release **0.32.0** uses prepared content from
+Release **0.33.0** uses prepared content from
 [bgtutor-assets](https://github.com/snonux/bgtutor-assets), `citizenship-test/`.
 
 The connected AI teaches interactive classes using 36 grammar chapters,
 reading/listening practice and interview preparation. Six complete practice
 and official sample exams have separate answer-key grading. See the server's
-`CITIZENSHIP.md` for the teaching plan. The 18 tools include vocabulary drills
-and a mistake log for review quizzes. Podcast mode remains
+`CITIZENSHIP.md` for the teaching plan. The 19 tools include vocabulary drills
+and a mistake log for review quizzes, plus automatic study checkpoints. Podcast mode remains
 available by starting a separate server with `BGTUTOR_MODE=podcast`.
 
 ## Runtime
 
 - Namespace `services`, Deployment `bgtutor`, Service `bgtutor-service`.
-- Image `registry.lan.buetow.org:30001/bgtutor:0.32.0`
+- Image `registry.lan.buetow.org:30001/bgtutor:0.33.0`
   (Go 1.27.4, MCP SDK 1.9.1, Debian 13 distroless runtime).
 - Secret `bgtutor-secret`, key `BGTUTOR_TOKEN`; retain it when updating.
 - NFS volume `/data/nfs/k3svolumes/bgtutor/data`, mounted at `/data`.
 - Prepared content is in `citizenship-test/`; personal files are
   `vocabulary/saved.json`, `vocabulary/mistakes.json` and
-  `citizenship-progress/saved.json`.
+  `citizenship-progress/saved.json`, `citizenship-progress/study.json` and usage totals.
 - A sentinel init container checks NFS, followed by `validate-citizenship`,
   which validates prepared tests before the app starts.
 - One replica with `Recreate` prevents concurrent personal-data writers.

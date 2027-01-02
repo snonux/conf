@@ -77,7 +77,7 @@ def verify_content(client, version):
     assert info["version"] == version, "release version"
     assert "ONE question and wait" in initialized["instructions"], "live teaching instructions"
     names = {tool["name"] for tool in client.rpc("tools/list")["tools"]}
-    expected = {"list_citizenship_materials", "get_citizenship_plan", "get_citizenship_lesson",
+    expected = {"sync_study_progress", "list_citizenship_materials", "get_citizenship_plan", "get_citizenship_lesson",
                 "record_citizenship_progress", "get_citizenship_question", "check_citizenship_answer",
                 "get_citizenship_exam", "grade_citizenship_exam", "save_vocabulary",
                 "list_vocabulary", "delete_vocabulary", "get_vocabulary_drill",
@@ -138,7 +138,7 @@ def verify_notebook(client):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="https://bgtutor-mcp.f3s.buetow.org")
-    parser.add_argument("--version", default="0.32.0")
+    parser.add_argument("--version", default="0.33.0")
     parser.add_argument("--write", action="store_true", help="verify vocabulary writes with a temporary entry")
     args = parser.parse_args()
     token = os.environ.get("BGTUTOR_TOKEN")
