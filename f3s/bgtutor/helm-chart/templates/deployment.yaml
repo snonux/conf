@@ -55,7 +55,7 @@ spec:
           readOnly: true
       # Fail before serving if uploaded citizenship assets are incomplete.
       - name: validate-citizenship
-        image: registry.lan.buetow.org:30001/bgtutor:0.31.1-runtime20261227-sdk191@sha256:ed64165859d9fa2cde305e5e34be418b00fc5a905d4fdcdbd08911c3c29079c5
+        image: registry.lan.buetow.org:30001/bgtutor:0.32.0@sha256:74f69c427765b1c3e40515bae43acc524e5b7eb86d90ebd86986cb9200b7d561
         command: ["/usr/local/bin/bgtutor", "validate"]
         args: ["--mode", "citizenship", "--data-dir", "/data"]
         securityContext:
@@ -69,7 +69,7 @@ spec:
           readOnly: true
       containers:
       - name: bgtutor
-        image: registry.lan.buetow.org:30001/bgtutor:0.31.1-runtime20261227-sdk191@sha256:ed64165859d9fa2cde305e5e34be418b00fc5a905d4fdcdbd08911c3c29079c5
+        image: registry.lan.buetow.org:30001/bgtutor:0.32.0@sha256:74f69c427765b1c3e40515bae43acc524e5b7eb86d90ebd86986cb9200b7d561
         imagePullPolicy: Always
         # The image entrypoint is "bgtutor serve"; BGTUTOR_DATA_DIR and
         # BGTUTOR_ADDR are set here explicitly so the chart documents them.

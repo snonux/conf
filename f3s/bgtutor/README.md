@@ -2,7 +2,7 @@
 
 The standalone [bgtutor-mcp](https://github.com/snonux/bgtutor-mcp) server runs
 in citizenship mode at `https://bgtutor-mcp.f3s.buetow.org/mcp`.
-Release **0.31.1** uses prepared content from
+Release **0.32.0** uses prepared content from
 [bgtutor-assets](https://github.com/snonux/bgtutor-assets), `citizenship-test/`.
 
 The connected AI teaches interactive classes using 36 grammar chapters,
@@ -15,7 +15,7 @@ available by starting a separate server with `BGTUTOR_MODE=podcast`.
 ## Runtime
 
 - Namespace `services`, Deployment `bgtutor`, Service `bgtutor-service`.
-- Image `registry.lan.buetow.org:30001/bgtutor:0.31.1-runtime20261227-sdk191`
+- Image `registry.lan.buetow.org:30001/bgtutor:0.32.0`
   (Go 1.27.4, MCP SDK 1.9.1, Debian 13 distroless runtime).
 - Secret `bgtutor-secret`, key `BGTUTOR_TOKEN`; retain it when updating.
 - NFS volume `/data/nfs/k3svolumes/bgtutor/data`, mounted at `/data`.
@@ -26,6 +26,10 @@ available by starting a separate server with `BGTUTOR_MODE=podcast`.
   which validates prepared tests before the app starts.
 - One replica with `Recreate` prevents concurrent personal-data writers.
 - ArgoCD app `bgtutor` in `cicd` follows conf `master` on Forgejo.
+
+Connected clients also sync daily API usage estimates at authenticated
+`POST /usage`. Preserve the private ledger in
+`citizenship-progress/api-usage.json` with the other learner records.
 
 Requests to `/mcp` require `Authorization: Bearer <token>` or
 `?token=<token>`. `/healthz` is public. TLS ends at the f3s frontends;

@@ -138,7 +138,7 @@ def verify_notebook(client):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="https://bgtutor-mcp.f3s.buetow.org")
-    parser.add_argument("--version", default="0.31.1")
+    parser.add_argument("--version", default="0.32.0")
     parser.add_argument("--write", action="store_true", help="verify vocabulary writes with a temporary entry")
     args = parser.parse_args()
     token = os.environ.get("BGTUTOR_TOKEN")
