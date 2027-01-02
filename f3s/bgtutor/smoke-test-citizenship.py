@@ -83,7 +83,15 @@ def verify_content(client, version):
                 "list_vocabulary", "delete_vocabulary", "get_vocabulary_drill",
                 "record_vocabulary_review", "log_mistake", "get_mistake_quiz",
                 "record_mistake_review", "list_mistakes", "delete_mistake"}
+    expected.update({"list_scenarios", "start_conversation", "resume_conversation",
+                     "get_conversation_context", "introduce_complication", "save_conversation_progress",
+                     "finish_conversation", "get_conversation_stats", "list_episodes", "get_paragraph", "read_episode"})
     assert names == expected, "tool discovery"
+    scenes = client.tool("list_scenarios")["scenarios"]
+    assert len(scenes) >= 30
+    assert client.tool("start_conversation", {"scenario": "restaurant"})["scene"]["id"] == "restaurant"
+    assert client.tool("get_conversation_stats")["suggested_level"]
+    print(f"PASS {len(scenes)} Everyday Bulgarian scenarios, start and stats")
     catalog = client.tool("list_citizenship_materials")
     rules = [item for item in catalog["materials"] if item["material_id"].startswith("study/grammar-rules/") and not item["material_id"].endswith("/README")]
     assert len(rules) >= 36, "grammar curriculum"
@@ -138,7 +146,7 @@ def verify_notebook(client):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", nargs="?", default="https://bgtutor-mcp.f3s.buetow.org")
-    parser.add_argument("--version", default="0.33.0")
+    parser.add_argument("--version", default="0.34.0")
     parser.add_argument("--write", action="store_true", help="verify vocabulary writes with a temporary entry")
     args = parser.parse_args()
     token = os.environ.get("BGTUTOR_TOKEN")
